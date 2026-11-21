@@ -365,6 +365,42 @@ class GrinNodeAPI {
     }
   }
 
+  // Foreign get_kernel(excess, min_height, max_height): is this kernel on chain? Answers
+  // { found: true, height } or { found: false } ONLY on a parsed node answer — {"Ok":…} or the
+  // node's own {"Err":"NotFound"}. Anything else (transport, auth, envelope error, another Err)
+  // throws, so a caller that refunds on "not found" can never refund on "could not look".
+  // `minHeight` bounds the search from below: without it the node walks the whole kernel MMR
+  // under its read lock. A NotFound only means "not on THIS node's chain": callers that act on
+  // it check the node is synced first (WithdrawalScheduler._trustedNodeTip).
+  async findKernel(excess, minHeight = null) {
+    const min = Number.isInteger(minHeight) && minHeight >= 0 ? minHeight : null;
+    try {
+      const r = await this._foreignRpcCall('get_kernel', [String(excess), min, null]);
+      return { found: true, height: r && r.height != null ? Number(r.height) : null };
+    } catch (err) {
+      if (err && err.nodeReplied === true && err.chainStatement === true && err.notFound === true) {
+        return { found: false };
+      }
+      throw this._rewrap(`Failed to look up kernel: ${err.message}`, err);
+    }
+  }
+
+  // Foreign get_unconfirmed_transactions: does this node's tx pool hold a transaction carrying
+  // this kernel excess? Matched on the serialised pool entries rather than one field path, so a
+  // PoolEntry shape change can only make it answer true (refuse), never a silent false.
+  // Throws when the node does not answer with a list.
+  async mempoolHasKernel(excess) {
+    let r;
+    try {
+      r = await this._foreignRpcCall('get_unconfirmed_transactions', []);
+    } catch (err) {
+      throw this._rewrap(`Failed to read the node tx pool: ${err.message}`, err);
+    }
+    if (!Array.isArray(r)) throw new Error('Failed to read the node tx pool: the answer is not a list');
+    const needle = String(excess).toLowerCase();
+    return { present: JSON.stringify(r).toLowerCase().includes(needle), size: r.length };
+  }
+
   async validateChain() {
     try {
       const result = await this._ownerRpcCall('validate_chain', []);

@@ -432,7 +432,12 @@ function migrateWithdrawals() {
       // operator withdrawal, and NO network fee was ever booked to the ledger before this column,
       // so 0 is the correct value: the first revenue withdrawal books the whole history at once.
       dest_address: 'TEXT DEFAULT NULL',
-      fee_booked: 'REAL NOT NULL DEFAULT 0.0'
+      fee_booked: 'REAL NOT NULL DEFAULT 0.0',
+      // Wallet tx-log id + the reversed row's kernel (see CREATE TABLE). Legacy rows: NULL — the
+      // watchdog fills wallet_tx_id for rows it still watches; no legacy row is 'reversed'.
+      wallet_tx_id: 'INTEGER DEFAULT NULL',
+      reversed_kernel: 'TEXT DEFAULT NULL',
+      reversed_kernel_min_height: 'INTEGER DEFAULT NULL'
     };
     for (const [name, def] of Object.entries(additions)) {
       if (!have.has(name)) {
@@ -837,7 +842,10 @@ function createSchema() {
       --   pool_busy          the pool wallet could not cover it (NotEnoughFunds), nothing sent
       --   unknown            a Held payout later proven absent (or refunded by the operator)
       --   wallet_offline_cleared  a wallet_offline the operator un-counted (pause clear)
-      -- NULL on every non-Tor row and on legacy Tor rows.
+      --   tx_not_mined       status 'reversed' (any rail): the pool marked it paid, its
+      --                      transaction never mined and was cancelled in the pool wallet, and
+      --                      the operator returned the amount to the balance
+      -- NULL on every other non-Tor row and on legacy Tor rows.
       fail_code TEXT DEFAULT NULL,
       -- The CLI error / output tail behind fail_code (≤ 500 chars). ADMIN-ONLY: it can carry pool
       -- wallet figures (NotEnoughFunds) and must never reach a public route.
@@ -869,7 +877,21 @@ function createSchema() {
       -- ledger books those costs in one batch each time the operator withdraws revenue
       -- (WithdrawalScheduler._bookNetworkFees). fee − fee_booked on confirmed rows = fees the
       -- ledger has not booked yet; reconciliation adds exactly that back to its coverage gaps.
-      fee_booked REAL NOT NULL DEFAULT 0.0
+      fee_booked REAL NOT NULL DEFAULT 0.0,
+      -- The pool wallet's TxLogEntry id for this payout's slate (grin-wallet txs -i <id>),
+      -- recorded by the paid-payout watchdog the first time it finds the slate in the tx log.
+      -- Local to THIS wallet: a restored or replaced wallet numbers its log afresh. Admin-only.
+      wallet_tx_id INTEGER DEFAULT NULL,
+      -- Status 'reversed' only (WithdrawalScheduler.reversePaidPayout): the kernel of the
+      -- cancelled transaction. The kernel watch asks the node for it every pass for 60 days after
+      -- the reversal, because a cancel frees the inputs in this wallet but a node that still holds the signed
+      -- transaction can mine it; if it ever mines, the miner was paid twice (alert
+      -- reversed_payout_mined). Admin-only.
+      reversed_kernel TEXT DEFAULT NULL,
+      -- The lowest height that kernel could sit at (tip at reversal − the payout's age in blocks −
+      -- a margin of max(1440, 10 % of that age)), passed as get_kernel's min_height so neither the reversal nor the
+      -- watch makes the node scan the whole kernel MMR.
+      reversed_kernel_min_height INTEGER DEFAULT NULL
     )`,
 
     `CREATE INDEX IF NOT EXISTS idx_withdrawal_address ON withdrawals(grin_address, status)`,

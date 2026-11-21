@@ -407,9 +407,9 @@ module.exports = function createAdminSecurityRoutes(ctx, guards) {
     }
   });
 
-  // Close an alert that nothing resolves on its own (AlertMonitor.MANUAL_RESOLVE_TYPES): today only
-  // slate_refunded_but_mined, the "paid twice?" alarm the Health page's Grin Wallet card shows until
-  // the operator has reconciled it by hand. Step-up + audited, and a note is REQUIRED — closing it
+  // Close an alert that nothing resolves on its own (AlertMonitor.MANUAL_RESOLVE_TYPES), such as
+  // slate_refunded_but_mined and reversed_payout_mined, the "paid twice?" alarms the Health page's
+  // Grin Wallet card shows until the operator has reconciled them by hand. Step-up + audited, and a note is REQUIRED — closing it
   // silences a money alarm, so the audit row must say what the operator found. Any other type is
   // refused (409): those are resolved by the code that raised them.
   router.post('/api/admin/alerts/:alertId/resolve', freshAdmin, (req, res) => {

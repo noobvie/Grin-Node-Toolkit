@@ -313,6 +313,9 @@ module.exports = function createAccountRoutes(ctx) {
   // A scheduler payout touches the ledger two or three times: the 'lock' at request (spendable
   // → locked), then EITHER the settling 'debit' pair at confirm (locked → gone, net +
   // withdrawal_fee) OR a 'reversal' (locked → spendable) when it fails, expires or is cancelled.
+  // A PAID payout the operator later reversed (its transaction never mined) comes back as two
+  // credits, 'withdrawal_reversed' (what was to arrive) + 'withdrawal_fee_reversed' (the flat fee);
+  // being credits, they land in `in` with no special case.
   // Only the lock and the reversal move the spendable balance, so those two are the legs shown:
   //   in  = credits + payout reversals (the money coming back)
   //   out = payout LOCKS (the full gross amount, fee included) + debits that draw on spendable
@@ -385,7 +388,7 @@ module.exports = function createAccountRoutes(ctx) {
       const rows = db.prepare(
         `SELECT event_type, amount, balance_before, balance_after, locked_before, locked_after,
                 reference_type, reference_id, created_at,
-                CASE WHEN reference_type = 'withdrawal' THEN
+                CASE WHEN reference_type IN ('withdrawal', 'withdrawal_reversed', 'withdrawal_fee_reversed') THEN
                   (SELECT w.method FROM withdrawals w
                     WHERE w.id = balance_log.reference_id AND w.grin_address = balance_log.grin_address)
                 END AS payout_method
@@ -554,6 +557,8 @@ module.exports = function createAccountRoutes(ctx) {
       const now = Math.floor(Date.now() / 1000);
       // Earnings = true credits only. A payout reversal is "money in" for the ledger card but
       // NOT earnings — counting it would inflate the table every time a payout is cancelled.
+      // The same goes for a REVERSED paid payout's two credits (withdrawal_reversed /
+      // withdrawal_fee_reversed): they hand back the miner's own money.
       const sums = db.prepare(
         `SELECT
            COALESCE(SUM(CASE WHEN created_at > ? THEN amount END), 0) AS h1,
@@ -561,7 +566,8 @@ module.exports = function createAccountRoutes(ctx) {
            COALESCE(SUM(CASE WHEN created_at > ? THEN amount END), 0) AS d7,
            COALESCE(SUM(CASE WHEN created_at > ? THEN amount END), 0) AS d30
          FROM balance_log
-         WHERE grin_address = ? AND event_type = 'credit'`
+         WHERE grin_address = ? AND event_type = 'credit'
+           AND reference_type NOT IN ('withdrawal_reversed', 'withdrawal_fee_reversed')`
       ).get(now - 3600, now - 86400, now - 7 * 86400, now - 30 * 86400, addr);
       const in30 = db.prepare(
         `SELECT COALESCE(SUM(amount), 0) AS s FROM balance_log

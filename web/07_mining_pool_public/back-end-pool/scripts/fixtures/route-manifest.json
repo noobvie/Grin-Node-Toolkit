@@ -463,6 +463,17 @@
  },
  {
   "method": "post",
+  "path": "/api/admin/withdrawals/:id/reverse",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
   "path": "/api/admin/withdrawals/:id/cancel",
   "chain": [
    "rateLimiter.middleware('admin')",

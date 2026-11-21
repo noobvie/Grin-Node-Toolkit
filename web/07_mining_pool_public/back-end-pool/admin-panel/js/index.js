@@ -41,6 +41,7 @@ const STATUS_BADGE = {
   nostr_failed:      '<span class="badge badge-error">Failed (Goblin)</span>',
   slatepack_expired: '<span class="badge badge-dim">Expired</span>',
   cancelled:         '<span class="badge badge-dim">Cancelled</span>',
+  reversed:          '<span class="badge badge-warn">Reversed</span>',
 };
 
 async function loadAdminDashboard() {

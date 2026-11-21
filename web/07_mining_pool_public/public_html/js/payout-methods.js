@@ -57,7 +57,10 @@
     retry_scheduled: 'being checked',
     finalizing: 'settling',
     cancelled: 'cancelled',
-    slatepack_expired: 'expired — balance returned'
+    slatepack_expired: 'expired — balance returned',
+    // Any rail: marked paid, but the transaction never confirmed on the Grin network, so the pool
+    // cancelled it and returned the full amount, fee included (fail_code 'tx_not_mined').
+    reversed: 'not mined — full amount returned'
   };
   var BASE_PENDING = {
     retry_scheduled: 'being checked — the pool is confirming whether it went out; your amount stays reserved and nothing is sent twice',

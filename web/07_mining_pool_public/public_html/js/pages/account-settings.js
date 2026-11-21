@@ -1397,6 +1397,8 @@
                 say(o.text, o.tone === undefined ? 'err' : o.tone);
                 torNo = o.offer ? 'failed' : null;
                 renderSlatepackOffer(lastSummary);
+            } else if (row && row.status === 'reversed') {
+                say('✗ This payout never confirmed on the Grin network, so the pool cancelled it and returned the full amount, fee included, to your balance. You can request a new payout.', 'err');
             } else if (row && /_failed$/.test(String(row.status))) {
                 say('✗ Payout failed — the full amount is back in your balance.', 'err');
             } else {
@@ -1694,6 +1696,10 @@
             'debit/donation': 'donation',
             'debit/dormant_sweep': 'balance disposed (abandoned → prize pool)',
             'reversal/withdrawal': 'payout returned',
+            // A payout marked paid whose transaction never mined: the pool cancelled it and put
+            // the whole amount back, the flat fee as its own line.
+            'credit/withdrawal_reversed': 'payout reversed — not mined',
+            'credit/withdrawal_fee_reversed': 'payout fee returned',
             'reversal/block': 'orphan clawback',
             'reversal/jackpot': 'jackpot clawback'
         };

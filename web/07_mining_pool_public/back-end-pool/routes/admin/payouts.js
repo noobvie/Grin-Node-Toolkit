@@ -174,6 +174,46 @@ module.exports = function createAdminPayoutsRoutes(ctx, guards) {
     }
   });
 
+  // Reverse a PAID payout whose transaction never mined and was cancelled in the pool wallet:
+  // the full amount, flat withdrawal fee included, back to the miner's balance (status
+  // 'reversed', fail_code 'tx_not_mined'). Step-up, the payout id typed back (confirm_id), a
+  // REQUIRED reason and an audit row. The scheduler re-checks every gate (wallet tx log, kernel
+  // not on chain, not in the node's tx pool) and refuses on anything it cannot check. Never a
+  // re-send, and no withdrawal cooldown starts.
+  router.post('/api/admin/withdrawals/:id/reverse', freshAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'bad withdrawal id' });
+      if (String((req.body && req.body.confirm_id) || '').trim() !== String(id)) {
+        return res.status(400).json({ error: 'type the payout id to confirm a reversal' });
+      }
+      const reason = String((req.body && req.body.reason) || '').trim().slice(0, 280);
+      if (!reason) return res.status(400).json({ error: 'a reason is required — it goes in the audit log' });
+      if (!withdrawalScheduler) return res.status(503).json({ error: 'withdrawal scheduler not running' });
+      const r = await withdrawalScheduler.reversePaidPayout(id, { adminId: req.user.user_id, reason });
+      // The money has moved by now (and the withdrawal_events row names the admin, the reason and
+      // the evidence), so a failed audit insert must not answer 500 and invite a second click: it
+      // is logged loudly and reported as audit_logged false.
+      let auditLogged = true;
+      try {
+        db.prepare(`
+          INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details, ip)
+          VALUES (?, 'withdrawal_reverse', 'withdrawal', ?, ?, ?)
+        `).run(req.user.user_id, String(id), JSON.stringify({ amount: r.amount, returned: r.returned,
+          fee_returned: r.fee_returned, network_fee_unbooked: r.network_fee_unbooked, wallet_tx_id: r.wallet_tx_id,
+          kernel: r.kernel, kernel_min_height: r.kernel_min_height, node_tip: r.node_tip,
+          mempool_size: r.mempool_size, reason }), req.ip);
+      } catch (e) {
+        auditLogged = false;
+        console.error(`⚠️  [reverse] payout ${id} WAS reversed by admin #${req.user.user_id}, but its admin_audit_log row ` +
+          `failed: ${e.message} (the withdrawal_events row records it)`);
+      }
+      res.json({ ...r, audit_logged: auditLogged });
+    } catch (err) {
+      res.status(err.code && err.code >= 400 && err.code < 600 ? err.code : 500).json({ error: err.message });
+    }
+  });
+
   // Cancel a never-sent withdrawal (tor_checking). tor_held is deliberately NOT cancellable (its one
   // send may have landed — see force-refund above), and neither is a legacy retry_scheduled row:
   // cancelling refunded it with no wallet check, and the startup migration settles those.
@@ -658,7 +698,8 @@ module.exports = function createAdminPayoutsRoutes(ctx, guards) {
   // Operator revenue statement, one row per UTC day — the export an accountant asks
   // for. fee-revenue.csv above is per BLOCK and multiplies by TODAY's fee %, so it is an estimate;
   // this one reads what was actually booked:
-  //   income      pool_fee credits from block rewards + flat withdrawal fees (the ledger)
+  //   income      pool_fee credits from block rewards + flat withdrawal fees (the ledger), net of
+  //               the fees handed back when a paid payout was reversed (on the reversal's day)
   //   diverted    fee cut moved to the prize pool (not the operator's)
   //   network     real chain fees the pool wallet paid on that day's payouts (withdrawals.fee,
   //               by confirm day — when the cost was INCURRED, not when it was booked)
@@ -678,7 +719,8 @@ module.exports = function createAdminPayoutsRoutes(ctx, guards) {
       };
       const LED = (amt) => `
         COALESCE(SUM(CASE WHEN event_type='credit' AND reference_type='pool_fee'       THEN ${amt} END),0) AS block,
-        COALESCE(SUM(CASE WHEN event_type='credit' AND reference_type='withdrawal_fee' THEN ${amt} END),0) AS wfee,
+        COALESCE(SUM(CASE WHEN event_type='credit' AND reference_type='withdrawal_fee' THEN ${amt}
+                          WHEN event_type='debit'  AND reference_type='withdrawal_fee_reversed' THEN -${amt} END),0) AS wfee,
         COALESCE(SUM(CASE WHEN event_type='debit'  AND reference_type='fee_cut'        THEN ${amt} END),0) AS diverted`;
       const add = (r) => { const s = slot(r.d); s.block += r.block; s.wfee += r.wfee; s.diverted += r.diverted; };
       if (H > 0) {

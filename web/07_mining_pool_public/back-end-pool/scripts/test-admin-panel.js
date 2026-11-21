@@ -85,9 +85,10 @@ console.log('\n[2] §J14-2 — index.html vs the withdrawals schema');
   const declared = [...badgeMap.matchAll(/^\s*([a-z_]+):/gm)].map((x) => x[1]);
   // tor_held: a Tor payout whose one attempt has an unknown outcome. retry_scheduled
   // stays while a legacy row can still exist (the scheduler migrates them at its first pass).
+  // reversed: a paid payout whose tx never mined, returned by the operator (reversePaidPayout).
   const statuses = ['tor_checking', 'tor_sending', 'tor_held', 'retry_scheduled', 'slatepack_pending',
                     'finalizing', 'confirmed', 'tor_failed', 'slatepack_failed',
-                    'nostr_failed', 'slatepack_expired', 'cancelled'];
+                    'nostr_failed', 'slatepack_expired', 'cancelled', 'reversed'];
   const missing = statuses.filter((s) => !declared.includes(s));
   ok('every status the scheduler can write has a badge on the dashboard',
      !!badgeMap && missing.length === 0, missing.join(', '));

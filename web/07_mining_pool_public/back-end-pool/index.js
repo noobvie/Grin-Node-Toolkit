@@ -486,6 +486,9 @@ async function initializePool() {
 
     // Pass the Owner-API wallet so the scheduler can drive the slatepack payout rail.
     withdrawalScheduler = new WithdrawalScheduler(config, wallet);
+    // The node client answers the chain questions a paid-payout reversal and its kernel watch
+    // ask (get_kernel, the tx pool). Without it both refuse / skip: never a guess.
+    withdrawalScheduler.grinNode = (blockMonitor && blockMonitor.grinNode) || null;
     withdrawalScheduler.start();
 
     // Goblin/Nostr payout bridge (design §15). OFF unless nostr_payouts_enabled. Constructed

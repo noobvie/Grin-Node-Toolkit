@@ -8,7 +8,8 @@ let _filter = 'all';
 
 // Auth gate (httpOnly-cookie aware): redirects to /login.html if not an admin, else wires
 // up the topbar username + Logout. Pool name + testnet banner are handled by admin-shell.js.
-// stepup.js provides adminFetch() for the step-up-gated cancel / Held re-check / forced-refund actions.
+// stepup.js provides adminFetch() for the step-up-gated cancel / Held re-check / forced-refund /
+// reverse actions.
 // payouts-common.js provides escHtml/fmtGrin/fmtTs/shortAddr, flash() (→ #pay-msg, the
 // data-payout-msg element), the freeze kill-switch and PAYOUT_ACTIVE_STATUSES.
 API.guardAdminPage();
@@ -33,6 +34,9 @@ const STATUS = {
   nostr_failed:      ['badge-error', 'Failed'],
   slatepack_expired: ['badge-dim',   'Expired'],
   cancelled:         ['badge-dim',   'Cancelled'],
+  // Marked paid, its transaction never mined, cancelled in the pool wallet, and returned to the
+  // miner's balance by the operator (Reverse to miner).
+  reversed:          ['badge-warn',  'Reversed'],
 };
 // The payout's rail (withdrawals.method, NOT NULL DEFAULT 'tor'). 'nostr' is the Goblin rail and
 // 'manual' an admin's out-of-band payout. An unknown value renders raw rather than vanishing.
@@ -43,7 +47,7 @@ const railOf = (w) => (w.method ? (RAIL[w.method] || w.method) : '');
 const CHAIN = {
   settling:     ['badge-dim',   'mining…',          'Paid under an hour ago - not seen mined yet, which is normal'],
   unmined:      ['badge-warn',  'not mined',        'Marked paid over an hour ago but not seen mined. The pool re-broadcasts the stored transaction hourly - see Health / Alerts'],
-  cancelled:    ['badge-error', 'cancelled in wallet', 'The pool wallet CANCELLED this transaction - the miner was debited but NOT paid. Settle it by hand (see the payout_unmined alert)'],
+  cancelled:    ['badge-error', 'cancelled in wallet', 'The pool wallet CANCELLED this transaction - the miner was debited but NOT paid. Use Reverse to miner (↶) to return the amount to the balance'],
   absent:       ['badge-error', 'not in wallet',    'The pool wallet has no record of this slate - check the wallet that sent it and the explorer before acting'],
   unverifiable: ['badge-warn',  'unverifiable',     'No slate id was captured for this payout, so the wallet cannot be asked whether it mined'],
 };
@@ -57,6 +61,7 @@ const FAIL_CODE = {
   pool_send_path:         'POOL send path — the wallet answered our probe',
   pool_busy:              'POOL wallet could not cover it',
   unknown:                'Held, then proven not sent',
+  tx_not_mined:           'paid, never mined — cancelled in the pool wallet and reversed to the balance',
 };
 
 // An operator revenue withdrawal leaves the 'pool_fee' bucket for the operator's own wallet
@@ -94,7 +99,8 @@ const payTable = AdminTable.create({
   note: 'Payout records are kept permanently — this view loads the 100 most recent.',
   text: w => [w.id, w.grin_address, w.dest_address, isRevenue(w) ? 'operator revenue' : '', w.status,
               (STATUS[w.status] || [])[1], w.method, railOf(w),
-              w.cancel_reason, w.fail_code, w.fail_detail, (CHAIN[w.chain_state] || [])[1]].join(' '),
+              w.cancel_reason, w.fail_code, w.fail_detail, (CHAIN[w.chain_state] || [])[1],
+              w.slate_id, w.wallet_tx_id != null ? 'tx ' + w.wallet_tx_id + ' #' + w.wallet_tx_id : ''].join(' '),
   row: w => {
     const [cls, status] = STATUS[w.status] || ['badge-dim', w.status];
     const rail = railOf(w);
@@ -103,12 +109,33 @@ const payTable = AdminTable.create({
     const chainBadge = chain
       ? ` <span class="badge ${chain[0]}" title="${escHtml(chain[2])}">${escHtml(chain[1])}</span>`
       : '';
+    // The pool wallet's tx-log id for this payout's slate (recorded by the paid-payout watchdog),
+    // so the entry to inspect is named here instead of found by hand among the coinbase rows of
+    // `grin-wallet txs`. The copy button copies the exact command.
+    const txId = w.wallet_tx_id != null ? Number(w.wallet_tx_id) : null;
+    const txLine = (txId != null || w.slate_id)
+      ? `<div class="mono" style="font-size:.75rem;color:var(--text-dim);margin-top:.2rem;">` +
+        (txId != null
+          ? `wallet tx #${txId} <button class="btn-icon" data-action="copy-text" data-text="grin-wallet txs -i ${txId}" data-tip="Copy: grin-wallet txs -i ${txId}" aria-label="Copy the grin-wallet txs command">📋</button>`
+          : '')
+        + (w.slate_id
+          ? `<span title="slate ${escHtml(w.slate_id)}">${txId != null ? ' · ' : ''}slate ${escHtml(String(w.slate_id).slice(0, 8))}…</span>`
+          : '')
+        + '</div>'
+      : '';
     // No Retry: a Tor payout is tried once (the route answers 410). Cancel only where the server
     // allows it: a never-sent tor_checking row. Never Held (its send may have landed), never a
     // legacy retry_scheduled row, and never tor_failed — it was refunded when it failed, so
     // cancel had nothing to return and only relabelled it (the server answers 409).
     const canCancel = w.status === 'tor_checking';
     const isHeld    = w.status === 'tor_held';
+    // Reverse to miner: a PAID, kernel-less miner payout with a captured slate id (the server needs
+    // it to ask the wallet) that the watchdog sees CANCELLED in the pool wallet — or one past the
+    // watchdog's 30-day window (chain_state null), which nothing watches any more. The server
+    // re-checks every gate (tx log, node health, kernel not on chain, not in the node tx pool, no
+    // recent repost) and refuses anything else.
+    const canReverse = w.status === 'confirmed' && !isRevenue(w) && !w.kernel_excess && !!w.slate_id &&
+      (w.chain_state === 'cancelled' || w.chain_state == null);
     // Signed payment proof — the dispute document (recipient's own signature over amount +
     // kernel + sender). Only a confirmed Tor or Slatepack payout can have one (mirrors PROOF_METHODS in
     // lib/withdrawal-scheduler.js); a row whose backfill has not
@@ -120,6 +147,7 @@ const payTable = AdminTable.create({
       actions += `<button class="btn-icon" data-action="recheck-held" data-id="${w.id}" data-tip="Re-check now: read the wallet's tx log for this payout (no send)" aria-label="Re-check this held payout">🔎</button>`;
       actions += `<button class="btn-icon btn-icon-danger" data-action="force-refund-held" data-id="${w.id}" data-amount="${fmtGrin(w.amount)}" data-tip="Forced refund: only once you have proven it never reached the chain (step-up, typed payout ID)" aria-label="Force-refund this held payout">↩</button>`;
     }
+    if (canReverse) actions += `<button class="btn-icon btn-icon-danger" data-action="open-reverse" data-id="${w.id}" data-tip="Reverse to miner: return the full amount (fee included) to the balance — the server first proves the cancelled tx is not on chain and not in the node's tx pool" aria-label="Reverse this payout to the miner">↶</button>`;
     if (canCancel) actions += `<button class="btn-icon btn-icon-danger" data-action="cancel-withdrawal" data-id="${w.id}" data-amount="${fmtGrin(w.amount)}" data-tip="Cancel this payout (refunds the balance)" aria-label="Cancel this payout">❌</button>`;
     actions = actions
       ? `<div class="row-actions">${actions}</div>`
@@ -140,7 +168,7 @@ const payTable = AdminTable.create({
       <td class="mono">${w.id}</td>
       <td>${addrCell(w)}</td>
       <td class="mono">${fmtGrin(w.amount)}</td>
-      <td><span class="badge ${cls}"${reason}>${escHtml(label)}</span>${chainBadge}</td>
+      <td><span class="badge ${cls}"${reason}>${escHtml(label)}</span>${chainBadge}${txLine}</td>
       <td>${why}</td>
       <td>${fmtTs(w.created_at)}</td>
       <td>${fmtTs(w.confirmed_at)}</td>
@@ -242,6 +270,69 @@ async function forceRefundHeld(id, amount) {
       false);
     refresh();
   } catch (err) { flash(err.message, true); }
+}
+
+// Reverse to miner — the in-page dialog (#reverse-panel on payments.html). A reason is REQUIRED
+// and the payout ID is typed back; the click goes through adminFetch, so a stale session gets the
+// step-up dialog first. One form instead of chained native prompts, which a browser can suppress
+// and read as a cancel. The server re-checks every gate and moves nothing on a refusal.
+let _reverseId = null;
+function openReverse(id) {
+  const w = _withdrawals.find((x) => Number(x.id) === Number(id));
+  if (!w) return;
+  _reverseId = Number(w.id);
+  document.getElementById('rv2-title').textContent =
+    `Reverse payout #${w.id} — ${fmtGrin(w.amount)} ツ back to ${shortAddr(w.grin_address)}`;
+  document.getElementById('rv2-facts').textContent =
+    `Slate ${w.slate_id || '—'}` + (w.wallet_tx_id != null ? ` · pool wallet tx #${w.wallet_tx_id}` : '');
+  document.getElementById('rv2-reason').value = '';
+  document.getElementById('rv2-id').value = '';
+  document.getElementById('rv2-id').placeholder = String(w.id);
+  document.getElementById('rv2-result').textContent = '';
+  const panel = document.getElementById('reverse-panel');
+  panel.hidden = false;
+  panel.scrollIntoView({ block: 'nearest' });
+  document.getElementById('rv2-reason').focus();
+}
+function closeReverse() {
+  _reverseId = null;
+  document.getElementById('reverse-panel').hidden = true;
+}
+async function submitReverse() {
+  const id = _reverseId;
+  const out = document.getElementById('rv2-result');
+  const btn = document.getElementById('rv2-submit');
+  if (!id) return;
+  const reason = document.getElementById('rv2-reason').value.trim();
+  const typed = document.getElementById('rv2-id').value.trim();
+  if (!reason) { out.textContent = 'a reason is required — it goes in the audit log'; out.style.color = 'var(--warn)'; return; }
+  if (typed !== String(id)) { out.textContent = `type the payout ID (${id}) to confirm`; out.style.color = 'var(--warn)'; return; }
+  btn.disabled = true;
+  out.textContent = 'checking the wallet and the node…'; out.style.color = 'var(--text-dim)';
+  try {
+    const res = await adminFetch('/api/admin/withdrawals/' + id + '/reverse', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm_id: typed, reason })
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+    closeReverse();
+    flash(`Payout ID ${id} reversed: ${fmtGrin(body.returned)} ツ back to the miner's balance` +
+      (body.fee_returned > 0 ? ` (withdrawal fee ${fmtGrin(body.fee_returned)} ツ included)` : '') +
+      `. Wallet tx #${body.wallet_tx_id} is cancelled, its kernel is not on chain, and the node's tx pool does not hold it. ` +
+      'The pool keeps watching that kernel and raises a critical alert if it ever mines.', false);
+    refresh();
+  } catch (err) {
+    out.textContent = err.message; out.style.color = 'var(--danger)';
+  } finally { btn.disabled = false; }
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    flash(`Copied: ${text}`, false);
+  } catch (e) {
+    flash(`Copy failed — run: ${text}`, true);
+  }
 }
 
 async function cancelWithdrawal(id, amount) {
@@ -551,6 +642,10 @@ document.addEventListener('click', (e) => {
     case 'force-refund-held':      forceRefundHeld(Number(el.dataset.id), Number(el.dataset.amount)); break;
     case 'cancel-withdrawal':      cancelWithdrawal(Number(el.dataset.id), Number(el.dataset.amount)); break;
     case 'close-address-alert':    closeAddressAlert(Number(el.dataset.id)); break;
+    case 'open-reverse':           openReverse(Number(el.dataset.id)); break;
+    case 'close-reverse':          closeReverse(); break;
+    case 'submit-reverse':         submitReverse(); break;
+    case 'copy-text':              copyText(el.dataset.text || ''); break;
   }
 });
 document.addEventListener('input', (e) => {

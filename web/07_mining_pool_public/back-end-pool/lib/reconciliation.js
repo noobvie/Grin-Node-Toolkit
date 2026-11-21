@@ -35,13 +35,16 @@ async function computeReconciliation(db, wallet, forceRefresh = true) {
 
   // External money flow over a window (cutoff=0 → lifetime). Internal transfers
   // (fee_cut / donation / streak / join_bonus / jackpot / prize_award / withdrawal lock)
-  // net to zero across accounts and are excluded from IN/OUT.
+  // net to zero across accounts and are excluded from IN/OUT. A REVERSED paid payout
+  // (WithdrawalScheduler.reversePaidPayout) never left the wallet: its credit/withdrawal_reversed
+  // cancels its debit/withdrawal inside `payouts`, so paid-to-miners stays what really went out.
   const FLOW_CASES = (amt) => `
       COALESCE(SUM(CASE WHEN event_type='credit'   AND reference_type='block'        THEN ${amt} END),0) AS in_block,
       COALESCE(SUM(CASE WHEN event_type='credit'   AND reference_type='pool_fee'     THEN ${amt} END),0) AS in_fee,
       COALESCE(SUM(CASE WHEN event_type='credit'   AND reference_type='admin_inject' THEN ${amt} END),0) AS in_inject,
       COALESCE(SUM(CASE WHEN event_type='credit'   AND reference_type='topup'        THEN ${amt} END),0) AS in_topup,
-      COALESCE(SUM(CASE WHEN event_type='debit'    AND reference_type='withdrawal'   THEN ${amt} END),0) AS out_payout,
+      COALESCE(SUM(CASE WHEN event_type='debit'    AND reference_type='withdrawal'   THEN ${amt}
+                        WHEN event_type='credit'   AND reference_type='withdrawal_reversed' THEN -${amt} END),0) AS out_payout,
       COALESCE(SUM(CASE WHEN event_type='debit'    AND reference_type='operator_withdrawal' THEN ${amt} END),0) AS out_operator,
       COALESCE(SUM(CASE WHEN event_type='reversal' AND reference_type='block'        THEN ${amt} END),0) AS out_orphan`;
   const flowStmt = db.prepare(
@@ -149,10 +152,15 @@ async function computeReconciliation(db, wallet, forceRefresh = true) {
   // pool already held, so they are intentionally absent from the flow statement's in/out.
   // 'network_fee' = payout chain fees booked against the bucket (WithdrawalScheduler
   // _bookNetworkFees, in each revenue withdrawal); 'operator_withdrawal' = revenue sent out.
+  // A reversed paid payout hands its flat fee back to the miner (debit/withdrawal_fee_reversed)
+  // and un-books its chain fee if a revenue withdrawal had booked it (credit/network_fee_reversed):
+  // the cancelled transaction paid neither, so both net out of these figures.
   const FEE_CASES = (amt) => `
-    SELECT COALESCE(SUM(CASE WHEN event_type='credit' AND reference_type IN ('pool_fee','withdrawal_fee') THEN ${amt} END),0) AS collected,
+    SELECT COALESCE(SUM(CASE WHEN event_type='credit' AND reference_type IN ('pool_fee','withdrawal_fee') THEN ${amt}
+                             WHEN event_type='debit'  AND reference_type='withdrawal_fee_reversed' THEN -${amt} END),0) AS collected,
            COALESCE(SUM(CASE WHEN event_type='debit'  AND reference_type='fee_cut'  THEN ${amt} END),0) AS diverted,
-           COALESCE(SUM(CASE WHEN event_type='debit'  AND reference_type='network_fee' THEN ${amt} END),0) AS network_booked,
+           COALESCE(SUM(CASE WHEN event_type='debit'  AND reference_type='network_fee' THEN ${amt}
+                             WHEN event_type='credit' AND reference_type='network_fee_reversed' THEN -${amt} END),0) AS network_booked,
            COALESCE(SUM(CASE WHEN event_type='debit'  AND reference_type='operator_withdrawal' THEN ${amt} END),0) AS withdrawn`;
   const feeAgg = composite(
     `${FEE_CASES('amount')} FROM balance_log WHERE grin_address='pool_fee' AND created_at >= ?`,
@@ -354,7 +362,8 @@ async function auditWalletSends(db, wallet, opts = {}) {
   // tor_failed is NOT: a Tor row is failed only on wallet proof that nothing was sent, and its
   // balance is returned. A confirmed send whose only match is
   // such a row — say a forced refund whose unconfirmed tx later mined — paid a miner twice, and
-  // counting it as "recorded" hid exactly that.
+  // counting it as "recorded" hid exactly that. 'reversed' is left out for the same reason: its
+  // amount went back to the balance, so its send confirming later is a double pay.
   const rows = db.prepare(`
     SELECT id, amount, fee, fee_charged, method, slate_id, created_at, confirmed_at, status FROM withdrawals
     WHERE status IN ('confirmed','tor_sending','tor_held','cancelled','slatepack_pending','finalizing')

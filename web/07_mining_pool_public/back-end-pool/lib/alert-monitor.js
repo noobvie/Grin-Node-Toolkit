@@ -1042,12 +1042,18 @@ class AlertMonitor {
   //     once per payout and resolved by NOTHING automatic — only the operator knows when it has
   //     been reconciled — so it is a MANUAL_RESOLVE_TYPES alert: the card carries its id in
   //     `manual_alerts`, and the page's "Mark reconciled" closes it (resolveManual).
+  //   reversed_payout_mined (critical) — a paid payout the operator REVERSED (its cancelled tx
+  //     never mined) whose kernel later appeared on chain: the miner was paid twice
+  //     (watchReversedKernels). One alert lists every such payout found since it was opened;
+  //     MANUAL_RESOLVE_TYPES, like the one above.
+  //   reversed_kernel_watch_failing (warning) — that watch failed several passes in a row (node
+  //     unsynced, stalled or not answering); resolved by the scheduler on the next pass that works.
   // 'critical' = up but wrong: it outranks a degraded card, but never masks a wallet that is
   // actually down ('error'). Admin-only surface — never call this for a public route.
   static foldPayoutAlerts(db, card) {
     if (!card) return card;
     for (const type of ['payout_held', 'payout_unmined', 'tor_send_path', 'slate_finalized_elsewhere',
-      'slate_expiry_unverified', 'slate_refunded_but_mined']) {
+      'slate_expiry_unverified', 'slate_refunded_but_mined', 'reversed_payout_mined', 'reversed_kernel_watch_failing']) {
       const a = db.prepare(
         `SELECT id, level, message, occurrence_count FROM alerts WHERE type = ? AND status = 'active' ORDER BY id DESC LIMIT 1`
       ).get(type);
@@ -1106,7 +1112,7 @@ class AlertMonitor {
 // Alerts nothing resolves automatically: the operator closes them after acting (see resolveManual).
 // Keep this list short — every entry is an alarm a click can silence.
 // operator_revenue_address_changed: the operator confirms the change was theirs, then closes it.
-const MANUAL_RESOLVE_TYPES = ['slate_refunded_but_mined', 'operator_revenue_address_changed'];
+const MANUAL_RESOLVE_TYPES = ['slate_refunded_but_mined', 'reversed_payout_mined', 'operator_revenue_address_changed'];
 AlertMonitor.MANUAL_RESOLVE_TYPES = MANUAL_RESOLVE_TYPES;
 
 module.exports = AlertMonitor;

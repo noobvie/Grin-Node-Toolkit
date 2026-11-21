@@ -32,11 +32,37 @@
           <button class="tab-btn"        data-filter="tor_failed"      data-action="set-filter">Failed (refunded)</button>
           <button class="tab-btn"        data-filter="confirmed"       data-action="set-filter">Paid</button>
           <button class="tab-btn"        data-filter="cancelled"       data-action="set-filter">Cancelled</button>
+          <button class="tab-btn"        data-filter="reversed"        data-action="set-filter">Reversed</button>
         </div>
         <span style="flex:1 1 auto;"></span>
         <button id="freeze-toggle" class="btn btn-sm btn-outline" data-action="toggle-payouts" style="display:none;"></button>
         <a class="btn btn-sm btn-outline" href="/api/admin/export/payouts.csv">⤓ Payouts CSV</a>
         <a class="btn btn-sm btn-outline" href="/api/admin/export/fee-revenue.csv">⤓ Fee-revenue CSV</a>
+      </div>
+
+      <!-- Reverse to miner (payments.js openReverse): opened by the ↶ button on a paid row whose
+           transaction the pool wallet cancelled. Reason + the payout ID typed back, then step-up. -->
+      <div class="card" id="reverse-panel" hidden style="margin-bottom:.8rem;">
+        <div class="card-title" id="rv2-title">Reverse payout</div>
+        <div class="mono" id="rv2-facts" style="font-size:.8rem;color:var(--text-dim);margin-bottom:.5rem;word-break:break-word;"></div>
+        <div style="font-size:.85rem;margin-bottom:.6rem;">
+          Returns the full amount, withdrawal fee included, to the miner's balance. The server first
+          re-reads the pool wallet's tx log (the slate must be cancelled, never a live send), asks the
+          node that the kernel is not on chain, and that its tx pool does not hold the transaction.
+          Any check it cannot make refuses. Nothing is sent: the miner requests a new payout.
+        </div>
+        <label>Reason (audit log)
+          <input type="text" id="rv2-reason" class="input" maxlength="280" autocomplete="off"
+                 placeholder="e.g. tx never mined, cancelled with grin-wallet cancel -i 942">
+        </label>
+        <label style="margin-top:.4rem;">Type the payout ID to confirm
+          <input type="text" id="rv2-id" class="input" autocomplete="off" inputmode="numeric">
+        </label>
+        <div style="margin-top:.6rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-danger" id="rv2-submit" data-action="submit-reverse">Reverse to miner</button>
+          <button class="btn btn-sm btn-outline" data-action="close-reverse">Cancel</button>
+          <span id="rv2-result" style="font-size:.85rem;"></span>
+        </div>
       </div>
 
       <div class="card" style="padding:0;">

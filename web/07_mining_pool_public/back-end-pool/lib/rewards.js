@@ -314,8 +314,16 @@ class RewardDistributor {
 
   async rewardStats() {
     try {
+      // A reversed paid payout's credits (and pool_fee's un-booked chain fee) hand back money that
+      // was already in the ledger, so they are not "credited" in this sense; and the flat fee its
+      // confirm credited to pool_fee is taken back out (debit/withdrawal_fee_reversed).
       const totalPaid = this.db.prepare(
-        "SELECT COALESCE(SUM(amount), 0) as total FROM balance_log WHERE event_type = 'credit'"
+        `SELECT COALESCE(SUM(CASE
+                  WHEN event_type = 'credit' AND reference_type NOT IN
+                       ('withdrawal_reversed', 'withdrawal_fee_reversed', 'network_fee_reversed') THEN amount
+                  WHEN event_type = 'debit' AND reference_type = 'withdrawal_fee_reversed' THEN -amount
+                END), 0) as total
+           FROM balance_log`
       ).get();
 
       // Exclude reserved pseudo-addresses (pool_fee, prize_pool) from miner-facing stats.

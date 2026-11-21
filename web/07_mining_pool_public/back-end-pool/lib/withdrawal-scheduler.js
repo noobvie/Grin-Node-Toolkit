@@ -82,6 +82,19 @@ const REPOST_EVERY_S = 3600;
 const REPOST_MAX_PER_TICK = 3;
 const MAX_REPOSTS = 24;
 
+// Paid-payout reversal (reversePaidPayout / watchReversedKernels). A node tip older than
+// REVERSE_TIP_MAX_AGE_S reads as stalled; a repost journaled under REVERSE_REPOST_QUIET_S ago blocks
+// a reversal; get_kernel searches from max(KERNEL_MIN_HEIGHT_MARGIN, KERNEL_MIN_HEIGHT_DRIFT × the
+// payout's age in blocks) blocks before the payout's request (_kernelMinHeight); the watch runs
+// REVERSED_WATCH_DAYS after the reversal and warns after REVERSED_WATCH_FAIL_ALERT failed passes in
+// a row.
+const REVERSE_TIP_MAX_AGE_S = 600;
+const REVERSE_REPOST_QUIET_S = 900;
+const KERNEL_MIN_HEIGHT_MARGIN = 1440;
+const KERNEL_MIN_HEIGHT_DRIFT = 0.1;
+const REVERSED_WATCH_DAYS = 60;
+const REVERSED_WATCH_FAIL_ALERT = 3;
+
 // An expired slatepack is refunded even when grin-wallet's cancel_tx fails (it needs a reachable
 // node), so the row carries slate_cancel_pending = 1 and retryExpiredSlateCancels re-asks every
 // tick. At most SLATE_CANCEL_BATCH rows per tick, stopping at the first failure — a dead node fails
@@ -253,6 +266,8 @@ class WithdrawalScheduler {
         // Self-throttled + no-op when nothing's pending.
         await this.backfillKernelProofs();
         await this.backfillPaymentProofs();
+        // Read-only: a reversed payout whose kernel later mines is a double pay (alert only).
+        await this.watchReversedKernels();
       } catch (err) {
         console.error(`[ERROR] Withdrawal scheduler error: ${err.message}`);
       }
@@ -1286,6 +1301,41 @@ class WithdrawalScheduler {
   }
 
 
+  // Record the pool wallet's tx-log id (TxLogEntry.id, the `grin-wallet txs -i <id>` handle) on
+  // every recent payout row whose slate the log holds, so the admin payments page can name the
+  // entry to inspect instead of the operator scanning a log full of coinbase rows. Sender-side
+  // entries only (TxSent, or TxSentCancelled after cancel_tx); a live TxSent wins over a
+  // cancelled one. Written once (wallet_tx_id IS NULL): the id is local to this wallet, and a
+  // later read from a restored wallet must not overwrite the one the row was sent from.
+  // Display only — nothing that moves money reads it.
+  _recordWalletTxIds(txs) {
+    if (!Array.isArray(txs) || !txs.length) return;
+    try {
+      const bySlate = new Map();
+      for (const t of txs) {
+        if (!t || !t.tx_slate_id || !Number.isInteger(Number(t.id))) continue;
+        const type = String(t.tx_type || '');
+        if (type !== 'TxSent' && type !== 'TxSentCancelled') continue;
+        const sid = String(t.tx_slate_id);
+        const prev = bySlate.get(sid);
+        if (!prev || (type === 'TxSent' && String(prev.tx_type) !== 'TxSent')) bySlate.set(sid, t);
+      }
+      if (!bySlate.size) return;
+      const rows = this.db.prepare(
+        `SELECT id, slate_id FROM withdrawals
+          WHERE slate_id IS NOT NULL AND wallet_tx_id IS NULL AND created_at >= ?
+          ORDER BY id DESC LIMIT 500`
+      ).all(Math.floor(Date.now() / 1000) - 30 * 86400);
+      const upd = this.db.prepare('UPDATE withdrawals SET wallet_tx_id = ? WHERE id = ? AND wallet_tx_id IS NULL');
+      for (const w of rows) {
+        const t = bySlate.get(String(w.slate_id));
+        if (t) upd.run(Number(t.id), w.id);
+      }
+    } catch (e) {
+      console.warn(`[wallet-tx-id] not recorded: ${e.message}`);
+    }
+  }
+
   // ─── On-chain kernel proof (payment-proof deep-link surface) ────────────────
   // Fill in the kernel excess of each confirmed payout so the account page can deep-link it to a
   // chain explorer (grincoin.org/kernel/<excess>). READ-ONLY w.r.t. balances — it only writes
@@ -1340,9 +1390,13 @@ class WithdrawalScheduler {
           bySlate.set(String(t.tx_slate_id), t.kernel_excess);
         }
       }
+      this._recordWalletTxIds(txs);
 
+      // status = 'confirmed' re-checked at write time: `pending` was read before the wallet await,
+      // and a row reversed meanwhile must keep a NULL kernel_excess — the reversed-kernel watch
+      // only looks at rows without one, so writing it here would silently end that watch.
       const upd = this.db.prepare(
-        'UPDATE withdrawals SET kernel_excess = ? WHERE id = ? AND kernel_excess IS NULL'
+        "UPDATE withdrawals SET kernel_excess = ? WHERE id = ? AND kernel_excess IS NULL AND status = 'confirmed'"
       );
       let filled = 0;
       for (const w of pending) {
@@ -1388,7 +1442,7 @@ class WithdrawalScheduler {
     // Sender-side entries only. A payout slate has exactly one, as TxSent or (after cancel_tx
     // rewrote it) TxSentCancelled; prefer a confirmed TxSent should the log ever hold two.
     const sent = new Map();
-    const cancelled = new Set();
+    const cancelled = new Map();
     for (const t of txs) {
       if (!t || !t.tx_slate_id) continue;
       const sid = String(t.tx_slate_id);
@@ -1397,7 +1451,7 @@ class WithdrawalScheduler {
         const prev = sent.get(sid);
         if (!prev || (t.confirmed && !prev.confirmed)) sent.set(sid, t);
       } else if (type === 'TxSentCancelled') {
-        cancelled.add(sid);
+        if (!cancelled.has(sid)) cancelled.set(sid, t);
       }
     }
 
@@ -1483,9 +1537,10 @@ class WithdrawalScheduler {
           'that the node is synced and read the repost note for the node\'s reason. `grin-wallet txs` shows ' +
           'the entry; `grin-wallet repost -i <id>` is the same step by hand.',
         cancelled: 'The pool wallet cancelled this transaction, so its inputs were released and the coins ' +
-          'never left — the miner was debited but NOT paid. Confirm with `grin-wallet txs` ' +
-          '(TxSentCancelled) and on the explorer, then settle it by hand: credit the balance back or pay ' +
-          'again. There is no automatic refund.',
+          'never left — the miner was debited but NOT paid. Use "Reverse to miner" on the row in Admin → ' +
+          'Payments: it re-reads the wallet tx log, asks the node that the kernel is neither on chain nor in its ' +
+          'tx pool, then returns the full amount (withdrawal fee included) to the balance. There is no ' +
+          'automatic refund.',
         absent: 'The pool wallet holds no entry for this slate: a restored or replaced wallet, or a slate id ' +
           'captured wrongly. Look for the payment on the wallet that actually sent it and on the explorer ' +
           'before doing anything. Never re-pay without proof it did not land.',
@@ -1544,22 +1599,53 @@ class WithdrawalScheduler {
       const txLogId = Number(tx && tx.id);
       if (!Number.isInteger(txLogId) || txLogId < 0) continue;
 
-      done++;
-      let outcome;
+      // The candidates come from a tx-log read taken before this loop's awaits, and the operator
+      // may cancel the tx in the wallet and reverse the payout in between. Rebroadcasting it then
+      // would let a payout already credited back to the miner mine. So, per row: the row must
+      // still be in `status` without a kernel, a FRESH tx-log read (no node refresh) must still
+      // show this entry as a live, unconfirmed TxSent, and the row is marked in flight for the
+      // whole step — reversePaidPayout refuses while it is.
+      if (!this._repostStillDue(w.id, status)) continue;
+      const inFlight = this._repostInFlight || (this._repostInFlight = new Set());
+      inFlight.add(Number(w.id));
       try {
-        const r = await this.walletTor.repostTx(txLogId);
-        outcome = `${r && r.ok ? 'ran' : 'failed'}: ${String((r && r.output) || '').trim().slice(-200) || '(no output)'}`;
-      } catch (e) {
-        outcome = `failed: ${String(e.message || e).slice(0, 200)}`;
+        if (this.wallet && typeof this.wallet.getTransactions === 'function') {
+          let fresh = null;
+          try { fresh = await this.wallet.getTransactions(false); } catch (e) { fresh = null; }
+          const entry = Array.isArray(fresh) ? fresh.find((t) => t && Number(t.id) === txLogId) : null;
+          if (!entry || String(entry.tx_type || '') !== 'TxSent' || entry.confirmed) {
+            console.warn(`[unmined] withdrawal ${w.id}: repost skipped — tx log id ${txLogId} is ` +
+              `${!Array.isArray(fresh) ? 'unreadable right now' : !entry ? 'gone' : entry.confirmed ? 'confirmed' : String(entry.tx_type)}`);
+            continue;
+          }
+        }
+        if (!this._repostStillDue(w.id, status)) continue;
+
+        done++;
+        let outcome;
+        try {
+          const r = await this.walletTor.repostTx(txLogId);
+          outcome = `${r && r.ok ? 'ran' : 'failed'}: ${String((r && r.output) || '').trim().slice(-200) || '(no output)'}`;
+        } catch (e) {
+          outcome = `failed: ${String(e.message || e).slice(0, 200)}`;
+        }
+        const note = `repost: slate ${w.slate_id || (tx && tx.tx_slate_id)} (tx log id ${txLogId}) ${h.n + 1}/${MAX_REPOSTS} — ${outcome}`;
+        try { journal.run(w.id, status, status, note); } catch (e) { /* journal is best-effort; the rate check re-reads it */ }
+        ran.add(Number(w.id));
+        console.warn(status === 'tor_held'
+          ? `[held] withdrawal ${w.id}: its round-tripped Tor send has not mined — ${note}`
+          : `[unmined] withdrawal ${w.id}: marked paid but not mined — ${note}`);
+      } finally {
+        inFlight.delete(Number(w.id));
       }
-      const note = `repost: slate ${w.slate_id || (tx && tx.tx_slate_id)} (tx log id ${txLogId}) ${h.n + 1}/${MAX_REPOSTS} — ${outcome}`;
-      try { journal.run(w.id, status, status, note); } catch (e) { /* journal is best-effort; the rate check re-reads it */ }
-      ran.add(Number(w.id));
-      console.warn(status === 'tor_held'
-        ? `[held] withdrawal ${w.id}: its round-tripped Tor send has not mined — ${note}`
-        : `[unmined] withdrawal ${w.id}: marked paid but not mined — ${note}`);
     }
     return ran;
+  }
+
+  // Is this row still the one _repostUnmined picked: the same status and no kernel yet?
+  _repostStillDue(withdrawalId, status) {
+    const r = this.db.prepare('SELECT status, kernel_excess FROM withdrawals WHERE id = ?').get(withdrawalId);
+    return !!r && r.status === status && !r.kernel_excess;
   }
 
   // Admin payments view: where a PAID row stands on chain. null for any row that is not
@@ -3616,6 +3702,337 @@ class WithdrawalScheduler {
     return { success: true, withdrawal_id: withdrawalId, tx_log: prior.outcome,
              slate_id: (prior.tx && prior.tx.tx_slate_id) || null, amount: w.amount,
              wallet_history: history, cancelled_slate: cancelledSlate };
+  }
+
+  // ─── Reverse a PAID payout whose transaction never mined ───────────────────
+  // A payout turns 'confirmed' when its send returns, before it mines (see _watchUnmined). When
+  // the transaction never mines and the operator cancels it in the pool wallet, the coins never
+  // left, but the miner's balance was already debited. This is the operator's way back: the row
+  // becomes 'reversed' (fail_code 'tx_not_mined') and the miner gets back everything the confirm
+  // took, the flat withdrawal fee included. Operator-only (step-up + typed id + reason at the
+  // route); never automatic, because "cancelled in this wallet" alone does not prove the signed
+  // transaction cannot still mine somewhere.
+  //
+  // Every gate is re-checked here, in this order, and each refusal moves no money:
+  //   the row is confirmed, has no kernel, is a miner's (not the operator revenue bucket), has a
+  //   slate id no other row carries;
+  //   a FRESH wallet tx-log read shows that slate as TxSentCancelled and never as TxSent, and the
+  //   cancelled entry carries a kernel;
+  //   the node is worth asking (_trustedNodeTip: synced, peered, tip under 10 min old) — a lagging
+  //   or stalled node answers NotFound for a kernel that has mined;
+  //   get_kernel (bounded below by _kernelMinHeight) → NotFound, and the node's tx pool holds no
+  //   transaction with that kernel;
+  //   no repost of the row is running, and none ran in the last REVERSE_REPOST_QUIET_S.
+  // Any node answer that is not a parsed Ok / NotFound refuses (fail closed). Allowed while
+  // payouts are frozen: it credits a balance and sends nothing.
+  // Never a re-send: the miner asks for a new payout like any other. No withdrawal cooldown
+  // starts (operator decision); the kernel watch (watchReversedKernels) covers a late mine.
+  async reversePaidPayout(withdrawalId, { adminId = null, reason = null } = {}) {
+    const fail = (msg, code) => { const e = new Error(msg); e.code = code; throw e; };
+    const w = this.db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(withdrawalId);
+    if (!w) fail('withdrawal not found', 404);
+    if (w.status !== 'confirmed') fail(`only a paid payout can be reversed (status: ${w.status})`, 409);
+    if (w.kernel_excess) fail('this payout has a kernel on record — it MINED; it was paid and cannot be reversed', 409);
+    if (w.grin_address === POOL_FEE_ADDRESS) {
+      fail('an operator revenue withdrawal cannot be reversed here — settle it by hand', 409);
+    }
+    if (!w.slate_id) fail('no slate id was captured for this payout, so the wallet cannot be asked about it — settle it by hand', 409);
+    if (this._slateHeldByOther(w.id, w.slate_id)) {
+      fail(`slate ${w.slate_id} is also recorded on another payout — refusing to decide which one it paid`, 409);
+    }
+    if (!this.wallet || typeof this.wallet.getTransactions !== 'function') {
+      fail('the wallet Owner API is not configured — the tx log cannot be checked, so the reversal is refused', 503);
+    }
+    if (!this.grinNode || typeof this.grinNode.findKernel !== 'function' || typeof this.grinNode.mempoolHasKernel !== 'function') {
+      fail('the node API is not available — the chain cannot be checked, so the reversal is refused', 503);
+    }
+
+    let txs;
+    try { txs = await this.wallet.getTransactions(true); }
+    catch (e) { fail(`the wallet tx log could not be read (${e.message}) — refusing to reverse blind`, 503); }
+    if (!Array.isArray(txs)) fail('the wallet tx log could not be read — refusing to reverse blind', 503);
+    const sid = String(w.slate_id);
+    const mine = txs.filter((t) => t && String(t.tx_slate_id || '') === sid);
+    const live = mine.find((t) => String(t.tx_type || '') === 'TxSent');
+    if (live) {
+      fail(live.confirmed
+        ? `the wallet shows this payout's send (tx ${live.id}) CONFIRMED on chain — it was paid; do not reverse`
+        : `the wallet still holds this payout's send (tx ${live.id}) as live, not cancelled. The pool re-broadcasts it hourly. ` +
+          `Cancel it in the pool wallet (grin-wallet cancel -i ${live.id}) only once you have checked it is not in the node's ` +
+          'tx pool, then reverse', 409);
+    }
+    const cancelled = mine.find((t) => String(t.tx_type || '') === 'TxSentCancelled');
+    if (!cancelled) {
+      fail(`the wallet tx log holds no cancelled entry for slate ${sid} — a reversal needs the cancelled transaction as evidence`, 409);
+    }
+    const kernel = cancelled.kernel_excess ? String(cancelled.kernel_excess) : '';
+    if (!/^[0-9a-f]{66}$/i.test(kernel)) {
+      fail(`the cancelled entry (tx ${cancelled.id}) carries no kernel, so the chain cannot be asked whether it mined — settle it by hand`, 409);
+    }
+
+    const tip = await this._trustedNodeTip();
+    if (!tip.ok) fail(`${tip.why} — its "not on chain" cannot be trusted, so the reversal is refused; try again once the node is healthy`, 503);
+    const minHeight = this._kernelMinHeight(tip.height, w);
+    let onChain;
+    try { onChain = await this.grinNode.findKernel(kernel, minHeight); }
+    catch (e) { fail(`the node could not say whether kernel ${kernel.slice(0, 12)}… is on chain (${e.message}) — refusing`, 503); }
+    if (onChain.found) {
+      fail(`kernel ${kernel.slice(0, 12)}… IS on chain${onChain.height != null ? ` at height ${onChain.height}` : ''} — ` +
+        'this payout was paid even though the wallet shows it cancelled; do not reverse', 409);
+    }
+    let pool;
+    try { pool = await this.grinNode.mempoolHasKernel(kernel); }
+    catch (e) { fail(`the node tx pool could not be read (${e.message}) — refusing`, 503); }
+    if (pool.present) {
+      fail(`the node's tx pool still holds this transaction (kernel ${kernel.slice(0, 12)}…) — it can still mine. ` +
+        'Wait until it leaves the pool, then reverse', 409);
+    }
+
+    // Repost guards, read synchronously right before the claim so nothing can start in between:
+    // a repost of this row running now (_repostUnmined marks it), or one journaled recently, may
+    // have put the transaction back in a tx pool the node above did not show.
+    if (this._repostInFlight && this._repostInFlight.has(Number(w.id))) {
+      fail('the pool is re-broadcasting this payout right now (a repost is in flight) — wait for it, then reverse', 409);
+    }
+    const lastRepost = this.db.prepare(
+      `SELECT MAX(created_at) AS t FROM withdrawal_events WHERE withdrawal_id = ? AND note LIKE 'repost:%'`
+    ).get(w.id).t;
+    const sinceRepost = lastRepost ? Math.floor(Date.now() / 1000) - Number(lastRepost) : Infinity;
+    if (sinceRepost < REVERSE_REPOST_QUIET_S) {
+      fail(`the pool re-broadcast this payout ${Math.floor(sinceRepost / 60)} min ago — a node may still hold it. ` +
+        `Reverse once ${REVERSE_REPOST_QUIET_S / 60} min have passed since that repost`, 409);
+    }
+
+    const evidence = `tx log #${cancelled.id} TxSentCancelled; kernel ${kernel} not on chain (searched from height ` +
+      `${minHeight}, node tip ${tip.height}); not in the node tx pool (${pool.size} entries)`;
+    const note = `reversed by admin #${adminId}${reason ? `: ${String(reason).slice(0, 200)}` : ''} — ${evidence}`;
+    const r = this._reverseConfirmedLedger(w.id, {
+      note, adminId, kernel, minHeight, walletTxId: Number(cancelled.id),
+      detail: `paid, never mined; cancelled in the pool wallet and reversed by the operator (${evidence})`,
+    });
+    if (!r) fail('the payout changed state meanwhile — refresh and look again', 409);
+    console.warn(`[reverse] withdrawal ${w.id}: paid payout REVERSED by admin #${adminId} — ` +
+      `${r.returned} GRIN back to ${w.grin_address} (${evidence})`);
+    return { success: true, withdrawal_id: w.id, amount: w.amount, returned: r.returned,
+             fee_returned: r.feeReturned, network_fee_unbooked: r.networkFeeReturned,
+             wallet_tx_id: Number(cancelled.id), kernel, kernel_min_height: minHeight, node_tip: tip.height,
+             mempool_size: pool.size };
+  }
+
+  // Is this node's "not on chain" worth anything? A node that is syncing, has no peers, or whose
+  // tip stopped advancing answers get_kernel NotFound for a kernel the network has already
+  // mined. Asks get_status (synced = sync_status 'no_sync', peer_count > 0) and the tip header's
+  // timestamp (under REVERSE_TIP_MAX_AGE_S old; a 10-minute gap between Grin blocks happens about
+  // once in 20 000 blocks, so a false refusal is rare and costs only a retry).
+  // Returns { ok: true, height } or { ok: false, why }. Never throws.
+  async _trustedNodeTip() {
+    const n = this.grinNode;
+    if (!n || typeof n.getStatus !== 'function' || typeof n.getHeader !== 'function') {
+      return { ok: false, why: 'the node client cannot report its sync state' };
+    }
+    let st;
+    try { st = await n.getStatus(); } catch (e) { return { ok: false, why: `the node status could not be read (${e.message})` }; }
+    if (!st || !st.ok) return { ok: false, why: `the node did not answer get_status (${(st && st.error) || 'no answer'})` };
+    if (!st.synced || st.sync_status !== 'no_sync') return { ok: false, why: `the node is not synced (sync_status ${st.sync_status || 'unknown'})` };
+    if (!(Number(st.peer_count) > 0)) return { ok: false, why: 'the node has no peers' };
+    const height = Number(st.height);
+    if (!Number.isInteger(height) || height <= 0) return { ok: false, why: 'the node reports no tip height' };
+    let hdr;
+    try { hdr = await n.getHeader(height); } catch (e) { return { ok: false, why: `the node's tip header could not be read (${e.message})` }; }
+    const ts = Date.parse(hdr && hdr.timestamp);
+    if (!Number.isFinite(ts)) return { ok: false, why: "the node's tip header carries no timestamp" };
+    const age = Math.floor((Date.now() - ts) / 1000);
+    if (age > REVERSE_TIP_MAX_AGE_S) {
+      return { ok: false, why: `the node's tip (height ${height}) is ${Math.floor(age / 60)} min old — the node looks stalled` };
+    }
+    return { ok: true, height, age };
+  }
+
+  // get_kernel's min_height for a payout: the tip, less the payout's age in 60 s blocks (counted
+  // from the request, before which its transaction cannot exist), less a margin for block-time
+  // drift; never below 0. The margin grows with the age — max(KERNEL_MIN_HEIGHT_MARGIN,
+  // ⌈ageBlocks × KERNEL_MIN_HEIGHT_DRIFT⌉) — because over months blocks can run a few percent
+  // faster than 60 s, and a fixed margin would then put the real kernel BELOW min_height, where the
+  // node answers NotFound for a kernel that mined. Without a bound the node walks the whole kernel
+  // MMR under its read lock.
+  _kernelMinHeight(tipHeight, w) {
+    const ageS = Math.max(0, Math.floor(Date.now() / 1000) - Number(w.created_at || 0));
+    const ageBlocks = Math.ceil(ageS / 60);
+    const margin = Math.max(KERNEL_MIN_HEIGHT_MARGIN, Math.ceil(ageBlocks * KERNEL_MIN_HEIGHT_DRIFT));
+    return Math.max(0, Number(tipHeight) - ageBlocks - margin);
+  }
+
+  // The ledger half of reversePaidPayout, as ONE transaction opened by a guarded claim
+  // (confirmed → reversed, still kernel-less), so a reversal and the kernel backfill can never
+  // both land, and two reversals can never both credit. Every row field it uses for an amount
+  // is read INSIDE the transaction, after the claim: reversePaidPayout awaits the wallet and the
+  // node first, and a revenue withdrawal can book this payout's chain fee (fee_booked) meanwhile.
+  //
+  // It writes the mirror image of what the confirm wrote (_releaseLockAndDebit), read back from
+  // the ledger itself rather than recomputed, so a clamped confirm is undone exactly:
+  //   miner    credit 'withdrawal_reversed'      = Σ debit/withdrawal      for this payout
+  //   miner    credit 'withdrawal_fee_reversed'  = Σ debit/withdrawal_fee  for this payout
+  //   pool_fee debit  'withdrawal_fee_reversed'  = Σ credit/withdrawal_fee for this payout
+  //   pool_fee credit 'network_fee_reversed'     = fee_booked, when a revenue withdrawal already
+  //            booked this payout's chain fee (_bookNetworkFees); the cancelled tx never paid it
+  // Credits and debits only, so the integrity invariant holds with no special case. pool_fee MAY
+  // go negative (the fee was already withdrawn as revenue): that is the truth, as in
+  // _bookNetworkFees. Returns null when the claim lost. Throws a coded error (and writes nothing)
+  // when the confirm's debit is missing (409), debited nothing (409), or the DB fails (500).
+  _reverseConfirmedLedger(withdrawalId, { note, adminId, kernel, minHeight, walletTxId, detail }) {
+    const r9 = (v) => parseFloat((Number(v) || 0).toFixed(9));
+    const coded = (msg, code) => { const e = new Error(msg); e.code = code; e.ledgerRefusal = true; return e; };
+    try {
+      let out = null;
+      this.db.transaction(() => {
+        const claimed = this.db.prepare(
+          "UPDATE withdrawals SET status = 'reversed', fail_code = 'tx_not_mined', fail_detail = ?, " +
+          'reversed_kernel = ?, reversed_kernel_min_height = ?, wallet_tx_id = COALESCE(wallet_tx_id, ?) ' +
+          "WHERE id = ? AND status = 'confirmed' AND kernel_excess IS NULL"
+        ).run(String(detail).slice(0, 500), kernel, Number.isInteger(minHeight) ? minHeight : null,
+          Number.isInteger(walletTxId) ? walletTxId : null, withdrawalId);
+        if (claimed.changes !== 1) return;
+        const w = this.db.prepare('SELECT id, grin_address, fee_booked FROM withdrawals WHERE id = ?').get(withdrawalId);
+
+        const sum = (addr, event, ref) => this.db.prepare(
+          `SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM balance_log
+            WHERE grin_address = ? AND event_type = ? AND reference_type = ? AND reference_id = ?`
+        ).get(addr, event, ref, w.id);
+        const netRow = sum(w.grin_address, 'debit', 'withdrawal');
+        const net = r9(netRow.s);
+        const fee = r9(sum(w.grin_address, 'debit', 'withdrawal_fee').s);
+        const feeCredited = r9(sum(POOL_FEE_ADDRESS, 'credit', 'withdrawal_fee').s);
+        const booked = r9(Math.max(0, Number(w.fee_booked) || 0));
+        if (!netRow.n) {
+          throw coded(`payout ${w.id}: the confirm's ledger debit is not in the raw ledger (pruned or never written) — settle it by hand`, 409);
+        }
+        if (!(net > 0)) {
+          throw coded(`payout ${w.id}: its confirm sent nothing to the miner (net debit ${net}) — nothing to return through ` +
+            'this path; settle it by hand', 409);
+        }
+
+        const log = this.db.prepare(`
+          INSERT INTO balance_log
+          (grin_address, event_type, amount, balance_before, balance_after,
+           locked_before, locked_after, reference_type, reference_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        const move = (addr, event, ref, amount) => {
+          if (!(amount > 0)) return;
+          this.db.prepare('INSERT OR IGNORE INTO miner_accounts (grin_address, balance) VALUES (?, 0)').run(addr);
+          const a = this.db.prepare('SELECT balance, balance_locked FROM miner_accounts WHERE grin_address = ?').get(addr);
+          const delta = event === 'credit' ? amount : -amount;
+          this.db.prepare('UPDATE miner_accounts SET balance = balance + ?, updated_at = unixepoch() WHERE grin_address = ?')
+            .run(delta, addr);
+          log.run(addr, event, amount, a.balance, r9(a.balance + delta), a.balance_locked, a.balance_locked, ref, w.id);
+        };
+        move(w.grin_address, 'credit', 'withdrawal_reversed', net);
+        move(w.grin_address, 'credit', 'withdrawal_fee_reversed', fee);
+        move(POOL_FEE_ADDRESS, 'debit', 'withdrawal_fee_reversed', feeCredited);
+        move(POOL_FEE_ADDRESS, 'credit', 'network_fee_reversed', booked);
+
+        this.db.prepare(`
+          INSERT INTO withdrawal_events (withdrawal_id, from_status, to_status, triggered_by, actor_id, note)
+          VALUES (?, 'confirmed', 'reversed', 'admin', ?, ?)
+        `).run(w.id, adminId, note);
+        out = { returned: r9(net + fee), feeReturned: fee, networkFeeReturned: booked };
+      })();
+      return out;
+    } catch (err) {
+      if (err && err.ledgerRefusal) throw err;
+      console.error(`⚠️  Error reversing paid withdrawal ${withdrawalId}: ${err && err.message} — nothing was written`);
+      throw coded(`reversal failed: ${err && err.message} — nothing was written; check the pool log`, 500);
+    }
+  }
+
+  // Kernel watch for REVERSED payouts: a cancel frees the inputs in this wallet, but a node that
+  // still holds the signed transaction can mine it, and then the miner holds the coins AND the
+  // returned balance. Every pass (throttled to 10 min) asks the node for each reversed row's
+  // kernel (from its stored min_height), for REVERSED_WATCH_DAYS after the REVERSAL (its
+  // confirmed → reversed event; the paid time for a row that has none). A pass counts only when the node is worth asking
+  // (_trustedNodeTip). A kernel found on chain is written to kernel_excess (the chain's truth;
+  // the row stays 'reversed', so nothing re-credits or re-debits) and raises the critical
+  // reversed_payout_mined alert, which lists every payout found since it was opened and only the
+  // operator closes (AlertMonitor.MANUAL_RESOLVE_TYPES): the clawback is theirs to decide.
+  // REVERSED_WATCH_FAIL_ALERT failed passes in a row (node unhealthy or not answering) raise a
+  // rolling warning, reversed_kernel_watch_failing, resolved by the next pass that works.
+  // Read-only toward balances.
+  async watchReversedKernels() {
+    if (!this.grinNode || typeof this.grinNode.findKernel !== 'function') return;
+    if (this._lastReversedScan && (Date.now() - this._lastReversedScan) < 600000) return;
+    const now = Math.floor(Date.now() / 1000);
+    const rows = this.db.prepare(
+      `SELECT w.id, w.grin_address, w.amount, w.method, w.slate_id, w.reversed_kernel, w.reversed_kernel_min_height
+         FROM withdrawals w
+        WHERE w.status = 'reversed' AND w.kernel_excess IS NULL AND w.reversed_kernel IS NOT NULL
+          AND COALESCE((SELECT MAX(e.created_at) FROM withdrawal_events e
+                         WHERE e.withdrawal_id = w.id AND e.from_status = 'confirmed' AND e.to_status = 'reversed'),
+                       w.confirmed_at, w.created_at) >= ?
+        ORDER BY w.id ASC LIMIT 100`
+    ).all(now - REVERSED_WATCH_DAYS * 86400);
+    this._lastReversedScan = Date.now();
+    if (!rows.length) { this._reversedWatchPassed(); return; }
+
+    const tip = await this._trustedNodeTip();
+    if (!tip.ok) { this._reversedWatchFailed(tip.why); return; }
+    for (const w of rows) {
+      let k;
+      const minH = Number.isInteger(w.reversed_kernel_min_height) ? w.reversed_kernel_min_height : null;
+      try { k = await this.grinNode.findKernel(w.reversed_kernel, minH); }
+      catch (e) { this._reversedWatchFailed(e.message); return; }
+      if (!k.found) continue;
+      const won = this.db.prepare(
+        "UPDATE withdrawals SET kernel_excess = ? WHERE id = ? AND status = 'reversed' AND kernel_excess IS NULL"
+      ).run(w.reversed_kernel, w.id).changes === 1;
+      if (!won) continue;
+      console.error(`⚠️  [reverse] payout #${w.id} (${w.amount} GRIN to ${w.grin_address}) was REVERSED and its transaction ` +
+        `has now MINED${k.height != null ? ` at height ${k.height}` : ''} — the miner was paid twice`);
+      try {
+        this.db.prepare(
+          `INSERT INTO withdrawal_events (withdrawal_id, from_status, to_status, triggered_by, note)
+           VALUES (?, 'reversed', 'reversed', 'scheduler', ?)`
+        ).run(w.id, `reversed-kernel: MINED${k.height != null ? ` at height ${k.height}` : ''} — paid twice`);
+      } catch (e) { /* the alert below still carries it */ }
+      try { this._raiseReversedMinedAlert(w, k); }
+      catch (e) { console.error(`[reverse] failed to record reversed_payout_mined alert: ${e.message}`); }
+    }
+    this._reversedWatchPassed();
+  }
+
+  // The reversed_payout_mined alert keeps EVERY payout found since it was opened: _rollingAlert
+  // rewrites one row in place, so a second double pay inside its 24 h window would otherwise
+  // replace the first one's message and data.
+  _raiseReversedMinedAlert(w, k) {
+    const live = this.db.prepare(
+      "SELECT data FROM alerts WHERE type = 'reversed_payout_mined' AND status = 'active' ORDER BY id DESC LIMIT 1"
+    ).get();
+    let rows = [];
+    try { rows = live && live.data ? (JSON.parse(live.data).rows || []) : []; } catch (e) { rows = []; }
+    rows = rows.filter((r) => Number(r.withdrawal_id) !== Number(w.id));
+    rows.push({ withdrawal_id: w.id, grin_address: w.grin_address, amount: w.amount, kernel: w.reversed_kernel,
+                height: k.height != null ? k.height : null });
+    const list = rows.map((r) => `#${r.withdrawal_id} (${r.amount} GRIN to ${r.grin_address}` +
+      `${r.height != null ? `, mined at height ${r.height}` : ''})`).join(' · ');
+    const msg = `${rows.length} REVERSED payout${rows.length === 1 ? '' : 's'} whose transaction has now MINED — each miner ` +
+      `was paid twice: ${list}. Decide each clawback by hand (their balance, or ask them to return it), then mark this reconciled.`;
+    this._rollingAlert('reversed_payout_mined', 'critical', msg, { rows });
+  }
+
+  _reversedWatchFailed(why) {
+    this._reversedWatchFails = (this._reversedWatchFails || 0) + 1;
+    console.warn(`[reverse] kernel watch pass failed (${this._reversedWatchFails} in a row): ${why}`);
+    if (this._reversedWatchFails < REVERSED_WATCH_FAIL_ALERT) return;
+    try {
+      this._rollingAlert('reversed_kernel_watch_failing', 'warning',
+        `The watch over reversed payouts' kernels has failed ${this._reversedWatchFails} passes in a row (${why}). ` +
+        'While it fails, a reversed payout whose transaction mines (a double pay) goes unnoticed. Check the node.',
+        { consecutive_failures: this._reversedWatchFails, last_error: String(why).slice(0, 300) });
+    } catch (e) { console.error(`[reverse] failed to record reversed_kernel_watch_failing alert: ${e.message}`); }
+  }
+
+  _reversedWatchPassed() {
+    if (this._reversedWatchFails) this._reversedWatchFails = 0;
+    this._resolveAlert('reversed_kernel_watch_failing');
   }
 
   // ─── Legacy retry_scheduled rows (startup, once, idempotent) ────────────────

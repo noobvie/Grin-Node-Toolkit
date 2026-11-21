@@ -51,10 +51,14 @@ const config = { network: 'testnet', withdrawal_fee: 0.04, wallet_send_timeout_m
 // clean first-attempt path too and proves nothing.
 let sends = [];
 let timeline = [];
+// The refresh flag of each harness tx-log read, in order: true = a refreshed (slow, node-scanning)
+// read, false = a local one. Only the refreshed reads are the per-tick cost the watchdog shares.
+let walletRefreshes = [];
 function newScheduler(txLog, { walletReadable = true } = {}) {
   const s = new WithdrawalScheduler(config, {
-    async getTransactions() {
+    async getTransactions(refresh) {
       timeline.push('wallet');
+      walletRefreshes.push(refresh !== false);
       if (!walletReadable) throw new Error('owner API down');
       return txLog;
     },
@@ -768,10 +772,16 @@ console.log('\n[1] §J4-10 — the matcher has three outcomes, not two');
       entry('U-FRESH', { id: 14 }),
     ]);
     const before = moneySnap();
+    walletRefreshes = [];
     await tick(s);
 
-    ok('ONE getTransactions call per tick serves the kernel backfill AND the watchdog',
-      timeline.filter((t) => t === 'wallet').length === 1, timeline.join(','));
+    // The repost guard (_repostUnmined) re-reads the log WITHOUT a refresh just before each repost,
+    // so a tx cancelled since the scan is never re-broadcast; the one REFRESHED read stays shared.
+    ok('ONE refreshed getTransactions call per tick serves the kernel backfill AND the watchdog',
+      walletRefreshes.filter(Boolean).length === 1 && walletRefreshes[0] === true, JSON.stringify(walletRefreshes));
+    ok('…and the only other read is the repost guard\'s local one, right before its repost',
+      timeline.join(',') === 'wallet,wallet,repost:11' && walletRefreshes.length === 2 && walletRefreshes[1] === false,
+      timeline.join(',') + ' ' + JSON.stringify(walletRefreshes));
     ok('…and the backfill still attached the mined kernel in that same pass', rowOf(idMined).kernel_excess === KX);
     const st = (id) => (typeof s.chainStateOf === 'function' ? s.chainStateOf(rowOf(id)) : 'no chainStateOf');
     ok('TxSent, not confirmed → "unmined"', st(idSent) === 'unmined', st(idSent));

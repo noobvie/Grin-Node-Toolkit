@@ -529,6 +529,9 @@ async function initializePool() {
     console.log(`[${new Date().toISOString()}] Authentication manager initialized`);
 
     hashrateTracker = new HashrateTracker(config, minerManager);
+    // Payment history's "of which not yet mined" comes from the scheduler, so it counts exactly
+    // the payouts the rows word 'confirming' or 'delayed' (WithdrawalScheduler.unminedPaidTotals).
+    hashrateTracker.unminedPaid = () => (withdrawalScheduler ? withdrawalScheduler.unminedPaidTotals() : null);
     // Hourly network-hashrate sample for the durable rollup (homepage pool-vs-network trend).
     // Reuses the block monitor's node client; the tracker calls this at most once per completed
     // hour and stores NULL when the node is unreachable. 60s-target formula, same constants as

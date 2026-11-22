@@ -231,6 +231,14 @@
             PoolFmt.setGrinTile($id('acct-balance'), Number(a.balance || 0));
             PoolFmt.setGrinTile($id('acct-locked'), Number(a.balance_locked || 0));
             PoolFmt.setGrinTile($id('acct-paid'), Number(a.total_paid || 0));
+            // The part of Total paid out not yet mined (sent, still confirming or delayed) — the same
+            // rows the history table words that way. Hidden when there is none.
+            const unminedEl = $id('acct-paid-unmined');
+            if (unminedEl) {
+                const um = Number(a.total_paid_unmined) || 0;
+                unminedEl.textContent = um > 0 ? 'of which ' + PoolFmt.grinTile(um) + ' not yet mined' : '';
+                unminedEl.title = um > 0 ? 'Sent but not yet mined on the Grin chain: ' + PoolFmt.grinExact(um) : '';
+            }
             $id('acct-hashrate').textContent = fmtGps(a.hashrate_gps || 0);
             // First paint from the account flag; renderWorkers() refines it to x / y once the
             // per-rig data is in (see renderOnlineState).
@@ -243,7 +251,9 @@
             $id('acct-last-share').textContent = fmtWhen(a.shares && a.shares.last_share_at);
             // Only one payout can be in flight per address, so this is a plain yes/no.
             $id('acct-pending').textContent = a.pending_withdrawals ? 'Yes — 1 in progress' : 'No';
-            $id('acct-paid-count').textContent = Number(a.payouts_count || 0).toLocaleString('en-US');
+            const unminedN = Number(a.payouts_unmined_count) || 0;
+            $id('acct-paid-count').textContent = Number(a.payouts_count || 0).toLocaleString('en-US') +
+                (unminedN > 0 ? ' (' + unminedN.toLocaleString('en-US') + ' not yet mined)' : '');
             $id('acct-min').textContent = fmtGrin(a.min_withdrawal);
             // Donation (design §18.8) — the P-05 row, then the P-09 donor-profile panel. Donor
             // wiring is DOM-only and guarded, so a surprise in either object degrades those two
@@ -1391,7 +1401,14 @@
             if (row && row.status === 'confirmed') {
                 // row.amount is the GROSS the balance was charged, not what arrived (the flat
                 // withdrawal fee stays behind), so it is named as the payout, not as "received".
-                say('✓ Payout of ' + fmtGrin(row.amount) + ' sent to your wallet over Tor.', 'good');
+                // Sent is not paid: the transaction still has to mine (settlement from the server).
+                if (row.settlement === 'mined') {
+                    say('✓ Payout of ' + fmtGrin(row.amount) + ' paid to your wallet over Tor — mined on the Grin chain.', 'good');
+                } else if (row.settlement === 'delayed') {
+                    say('Payout of ' + fmtGrin(row.amount) + ' was sent over Tor but is delayed — the pool is checking it; your funds are safe. Payout ID ' + row.id + '.', 'warn');
+                } else {
+                    say('Payout of ' + fmtGrin(row.amount) + ' sent over Tor — confirming on the Grin network. It shows as paid ✓ in your history once mined, usually within minutes.', 'ok');
+                }
             } else if (row && row.status === 'tor_failed') {
                 const o = torFailOutcome(row.fail_code);
                 say(o.text, o.tone === undefined ? 'err' : o.tone);
@@ -1800,6 +1817,10 @@
                 // fee carry fee_charged 0, which is what they were charged.
                 const fee = Number(row.fee_charged || 0);
                 const paid = row.status === 'confirmed';
+                // Paid is not received until the transaction mined: an unmined paid row shows what
+                // WILL arrive, marked pending in words (not colour only). An older server with no
+                // settlement falls back to the kernel proof, like PayoutMethods.statusLabel.
+                const mined = paid && (row.settlement ? row.settlement === 'mined' : !!row.has_kernel_proof);
                 const pending = PENDING_IN_FLIGHT.indexOf(row.status) !== -1 ||
                                 PENDING_SLOW.indexOf(row.status) !== -1 || row.status === 'slatepack_pending';
                 const cells = [
@@ -1808,7 +1829,7 @@
                     null,   // Method · Status, built below
                     '−' + Number(row.amount || 0).toFixed(4),
                     (paid || pending) ? fee.toFixed(4) : '—',
-                    paid ? (Number(row.amount || 0) - fee).toFixed(4) : '—'
+                    paid ? (Number(row.amount || 0) - fee).toFixed(4) + (mined ? '' : ' pending') : '—'
                 ];
                 cells.forEach((text, i) => {
                     const td = document.createElement('td');
@@ -1821,7 +1842,11 @@
                         td.appendChild(document.createTextNode(' · ' + PayoutMethods.statusLabel(row)));
                     } else {
                         if (i === 3) td.className = 'num amt-out';
-                        else if (i === 4 || i === 5) td.className = 'num';
+                        else if (i === 4) td.className = 'num';
+                        else if (i === 5) {
+                            td.className = paid && !mined ? 'num dim' : 'num';
+                            if (paid && !mined) td.title = 'Not yet mined — this is what reaches your wallet once the transaction is on the Grin chain';
+                        }
                         td.textContent = text;
                     }
                     tr.appendChild(td);
@@ -2249,7 +2274,7 @@
                 const outer = $id('acct-sp-msg');
                 if (r.ok && json && json.success) {
                     spClear();
-                    setMsg(outer, 'Payout ID ' + wid + ' broadcast — confirmed. 🎉', true);
+                    setMsg(outer, 'Payout ID ' + wid + ' broadcast — confirming on the Grin network. It shows as paid ✓ in your history once mined.', true);
                     lookup();
                 } else if (r.status === 409 && /slatepack_expired/.test(apiErr(json, ''))) {
                     // Too late: the pool already cancelled its side and refunded the balance.

@@ -1710,6 +1710,60 @@ class WithdrawalScheduler {
     return now - paidAt < UNMINED_ALERT_S ? 'settling' : 'unmined';
   }
 
+  // Miner-facing and public pages: how far a PAID row has settled, as ONE public-safe word, so no
+  // page calls a payout "paid" before its transaction mined (payout #69 read "paid ✓" for hours
+  // while its transaction could never mine). null for any row that is not 'confirmed'.
+  //   'mined'       a kernel is on record — the only state any page may call paid
+  //   'confirming'  no kernel yet and nothing wrong seen — and every case the pool cannot tell yet:
+  //                 no watchdog scan since the process started, or a row the last scan did not
+  //                 cover. Unknown must never read as a problem.
+  //   'delayed'     a real watchdog scan or node check found a problem: unmined ≥ 1 h, not in the
+  //                 node, rejected, cancelled in the wallet, or absent from the wallet
+  //   'sent'        the pool cannot watch it: no Owner API wallet, no slate id, or older than the
+  //                 30-day watch window — it is neither confirmed nor doubted
+  // The word carries no slate, kernel, tx id, wallet or node detail; chainStateOf is admin-only.
+  settlementOf(w, now = Math.floor(Date.now() / 1000)) {
+    if (!w || w.status !== 'confirmed') return null;
+    if (w.kernel_excess) return 'mined';
+    const state = this.chainStateOf(w, now);
+    if (state === null || state === 'unverifiable') return 'sent';
+    if (state === 'rejected' || state === 'not_in_pool' || state === 'cancelled' || state === 'absent') return 'delayed';
+    if (state === 'unmined') {
+      // chainStateOf falls back to the paid time when the watchdog has no entry for the row —
+      // "not seen mined" by the clock alone. Only a real scan's 'unmined' counts as delayed.
+      const seen = this._paidChainState && this._paidChainState.get(Number(w.id));
+      return seen === 'unmined' ? 'delayed' : 'confirming';
+    }
+    return 'confirming';
+  }
+
+  // The part of a "paid" total that is not yet mined, counted from the SAME word the rows show:
+  // confirmed miner payouts whose settlementOf is 'confirming' or 'delayed'. A row worded 'sent'
+  // (no slate id, no Owner API wallet, past the watch window) is never counted, so a total can
+  // never contradict the labels beside it. `grinAddress` limits it to one account (the account
+  // page's "Total paid out"); null = every miner (payment history). Only the 30-day window is
+  // read: settlementOf words every older kernel-less row 'sent'.
+  //   → { gross: Σ amount, net: Σ (amount − fee_charged), count }
+  unminedPaidTotals(grinAddress = null, now = Math.floor(Date.now() / 1000)) {
+    const sql = `SELECT id, amount, fee_charged, status, kernel_excess, slate_id, created_at, confirmed_at
+                   FROM withdrawals
+                  WHERE status = 'confirmed' AND kernel_excess IS NULL AND grin_address != ?
+                    AND created_at >= ?${grinAddress ? ' AND grin_address = ?' : ''}`;
+    const args = [POOL_FEE_ADDRESS, now - 30 * 86400];
+    if (grinAddress) args.push(grinAddress);
+    let gross = 0, net = 0, count = 0;
+    for (const r of this.db.prepare(sql).all(...args)) {
+      const s = this.settlementOf(r, now);
+      if (s !== 'confirming' && s !== 'delayed') continue;
+      const amount = Number(r.amount) || 0;
+      gross += amount;
+      net += amount - (Number(r.fee_charged) || 0);
+      count++;
+    }
+    const r9 = (v) => parseFloat(v.toFixed(9));
+    return { gross: r9(gross), net: r9(net), count };
+  }
+
   // ─── Signed payment proofs (dispute evidence) ───────────────────────────────
   // The kernel above proves a transaction was MINED; it does not, on its own, prove WHO received
   // it — a kernel carries no addresses, so a pool could point at any kernel and write a miner's

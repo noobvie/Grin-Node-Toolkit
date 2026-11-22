@@ -52,8 +52,8 @@
   // retry_scheduled is LEGACY: a Tor payout is tried once and nothing re-sends it.
   // A row can still sit there until the scheduler's first pass after an upgrade migrates it
   // (confirmed / refunded / held), so it reads as being checked — never as "retrying".
+  // 'confirmed' is absent on purpose: a paid row is worded by SETTLEMENT_LABEL below.
   var BASE_STATUS = {
-    confirmed: 'paid ✓',
     retry_scheduled: 'being checked',
     finalizing: 'settling',
     cancelled: 'cancelled',
@@ -94,8 +94,23 @@
     return (d && d.label) || method || '—';
   }
 
+  // A PAID (status 'confirmed') row is worded from the server's `settlement`, never from the
+  // status alone: the pool marks a payout confirmed when it sends it, before it mines, so "paid ✓"
+  // is kept for a transaction seen on chain. An older server sends no settlement — then only a
+  // kernel proof earns "paid ✓", and anything else reads "sent".
+  var SETTLEMENT_LABEL = {
+    mined: 'paid ✓',
+    confirming: 'sent — confirming on the network',
+    delayed: 'delayed — the pool is checking this payout; your funds are safe',
+    sent: 'sent'
+  };
+
   function statusLabel(row) {
     if (!row) return '—';
+    if (row.status === 'confirmed') {
+      if (row.settlement && SETTLEMENT_LABEL[row.settlement]) return SETTLEMENT_LABEL[row.settlement];
+      return row.has_kernel_proof ? SETTLEMENT_LABEL.mined : SETTLEMENT_LABEL.sent;
+    }
     var d = get(row.method);
     if (d && typeof d.rowLabel === 'function') {
       var s = d.rowLabel(row);

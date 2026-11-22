@@ -124,6 +124,14 @@
 
                 // ── Lifetime transparency tiles (range-independent) ──
                 setGrinStat('ph-paid-all', totals.paid_all);
+                // The part of that total sent but not yet seen mined (last 30 days), so the tile never
+                // presents an unmined payout as settled. Hidden when there is none.
+                const unminedEl = document.getElementById('ph-paid-unmined');
+                if (unminedEl) {
+                    const um = Number(totals.unmined_all) || 0;
+                    unminedEl.textContent = um > 0 ? 'of which ' + PoolFmt.grinTile(um) + ' not yet mined' : '';
+                    unminedEl.title = um > 0 ? (totals.unmined_count || 0) + ' payout(s) sent in the last 30 days and not yet seen mined: ' + PoolFmt.grinExact(um) : '';
+                }
                 setStat('ph-count-all', fmtInt(totals.payout_count || 0));
                 const avgEl = document.getElementById('ph-avg');
                 if (avgEl) {
@@ -223,9 +231,19 @@
             if (w.operator) {
                 return '<span class="status-badge" title="The pool operator withdrawing revenue from the pool fee — not a miner payout">Operator revenue · ' + method + '</span>';
             }
-            return w.has_kernel_proof
-                ? '<span class="status-badge status-active" title="Paid — broadcast and seen mined on the Grin chain">' + method + ' · mined</span>'
-                : '<span class="status-badge" title="Paid — finalized and broadcast by the pool; not yet seen mined (or this pool cannot read its wallet tx log)">' + method + ' · sent</span>';
+            // settlement comes from the server (WithdrawalScheduler.settlementOf); an older server
+            // sends none, and then only a kernel proof reads as mined.
+            const st = w.settlement || (w.has_kernel_proof ? 'mined' : 'sent');
+            if (st === 'mined') {
+                return '<span class="status-badge status-active" title="Paid — broadcast and seen mined on the Grin chain">' + method + ' · mined</span>';
+            }
+            if (st === 'confirming') {
+                return '<span class="status-badge" title="Sent by the pool, confirming on the Grin network — not yet seen mined">' + method + ' · confirming</span>';
+            }
+            if (st === 'delayed') {
+                return '<span class="status-badge status-warn" title="Sent by the pool but not confirmed as expected — the pool is checking this payout">' + method + ' · delayed</span>';
+            }
+            return '<span class="status-badge" title="Sent by the pool; this pool cannot watch the Grin chain for it, so it is not shown as mined">' + method + ' · sent</span>';
         }
         // Long form on desktop, MM-DD HH:MM under 640px (CSS picks one); both UTC.
         function payWhenCell(ts) {

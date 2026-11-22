@@ -344,7 +344,7 @@ header {
 }
 .badge.ok, .badge.badge-online, .badge.healthy,
 .status-badge.status-active { color: var(--ok); background: var(--accent-soft); }
-.badge.warn, .badge.warning { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.badge.warn, .badge.warning, .status-badge.status-warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .badge.bad, .badge.error,
 .status-badge.status-inactive { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .badge.info { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }

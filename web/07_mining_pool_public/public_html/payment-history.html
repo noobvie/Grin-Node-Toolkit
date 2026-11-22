@@ -178,7 +178,7 @@
         <!-- SIX tiles, laid out 6 / 3+3 / 2+2+2 by .cols-6 (reactor.css). Keep the count even:
              the average payout rides under the payout count rather than taking a 7th tile. -->
         <div class="placard figures cols-6" aria-label="Lifetime payment figures">
-            <span class="tone-gold"><i>Total paid all-time</i><b id="ph-paid-all">—</b></span>
+            <span class="tone-gold"><i>Total paid all-time</i><b id="ph-paid-all">—</b><small class="fig-sub" id="ph-paid-unmined"></small></span>
             <span class="tone-info"><i>Payouts all-time</i><b id="ph-count-all">—</b><small class="fig-sub" id="ph-avg">avg —</small></span>
             <!-- The LIVE rate (pool-info), the one new blocks are charged. Not the ledger-derived
                  lifetime rate (totals.fee_percent): that moves toward a new rate block by block,

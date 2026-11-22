@@ -2142,7 +2142,7 @@ async function routeSection() {
     reset();
     const id = seedFailed('pool_send_path', 60);
     db.prepare("UPDATE withdrawals SET fail_detail = 'SECRET-CLI-OUTPUT' WHERE id = ?").run(id);
-    const h = load('get', '/api/account/:addr/withdrawals', { db, rateLimiter });
+    const h = load('get', '/api/account/:addr/withdrawals', { db, rateLimiter, withdrawalScheduler: null });
     const res = await call(h, { params: { addr: ADDR } });
     const row = res.body && res.body.withdrawals && res.body.withdrawals[0];
     ok('RT5. GET /api/account/:addr/withdrawals rows carry fail_code', !!row && row.fail_code === 'pool_send_path', JSON.stringify(row));

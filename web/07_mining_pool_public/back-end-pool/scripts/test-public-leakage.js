@@ -197,6 +197,15 @@ ok('/api/pool/payments never selects dest_address (the operator revenue wallet)'
   paymentsRoute.length > 0 && !/dest_address/.test(paymentsRoute.replace(/\/\/[^\n]*/g, '')));
 ok('§J11-2 /api/pool/payments sends has_kernel_proof as a boolean',
   /has_kernel_proof: !!p\.kernel_excess/.test(paymentsRoute));
+// settlement (mined | confirming | delayed | sent) is derived from the slate id and the watchdog's
+// chain state; the slate id itself is pool-internal payout machinery and must be dropped before
+// the row is spread into the response.
+ok('/api/pool/payments drops slate_id before spreading the row (read only to derive settlement)',
+  /const \{ slate_id, \.\.\.p \} = row;/.test(paymentsRoute) && /settlementOf\(row, now\)/.test(paymentsRoute));
+const acctWdRoute = routeSrc('get', '/api/account/:addr/withdrawals');
+ok('/api/account/:addr/withdrawals drops slate_id before spreading the row',
+  /const \{ slate_id, \.\.\.noSlate \} = rest;/.test(acctWdRoute) &&
+  /const \{ payment_proof, \.\.\.pub \} = noSlate;/.test(acctWdRoute));
 
 const withdrawalsRoute = routeSrc('get', '/api/account/:addr/withdrawals');
 // Testing that `has_kernel_proof` is PRESENT is not the same as testing that the kernel is
@@ -217,8 +226,10 @@ ok('§J11-2 the per-address withdrawals GET never puts the kernel in a response'
   kernelMentions > 0 && kernelMentions === kernelAllowed,
   `${kernelMentions} mention(s), ${kernelAllowed} of them provably non-leaking`);
 ok('§J11-2 its JSON row carries the boolean instead', /has_kernel_proof: !!kernel_excess/.test(wJs));
+// The header ends `…,has_kernel_proof,settlement'`: settlement (a public-safe word) is appended
+// last on purpose, so the kernel column is pinned by name, not by being the final one.
 ok('§J11-2 its CSV header says has_kernel_proof, not kernel_excess',
-  /has_kernel_proof'\]/.test(withdrawalsRoute) && !/,kernel_excess'\]/.test(withdrawalsRoute));
+  /,has_kernel_proof,settlement'\]/.test(withdrawalsRoute) && !/,kernel_excess[,']/.test(withdrawalsRoute));
 
 const proofsRoute = routeSrc('post', '/api/account/:addr/withdrawals/proofs');
 ok('§J11-2 an ownership-gated proofs route exists', proofsRoute.length > 0);

@@ -353,7 +353,7 @@ module.exports = function createPoolRoutes(ctx, app) {
       const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
       const stmt = db.prepare(`
         SELECT id, grin_address, amount, fee_charged, method, status,
-               created_at, confirmed_at, kernel_excess
+               created_at, confirmed_at, kernel_excess, slate_id
         FROM withdrawals WHERE status = 'confirmed'
         ORDER BY confirmed_at DESC LIMIT ?
       `);
@@ -368,13 +368,21 @@ module.exports = function createPoolRoutes(ctx, app) {
       // take is published beside the miners' payouts). Their grin_address is the 'pool_fee'
       // bucket, which masks to nonsense, and their destination is the operator's private wallet —
       // so neither is emitted: the row says `operator: true` and a fixed label instead.
-      const payments = stmt.all(limit).map((p) => {
+      // settlement ('mined' | 'confirming' | 'delayed' | 'sent'): WithdrawalScheduler.settlementOf,
+      // so the feed never presents an unmined payout as a completed one. slate_id is read for that
+      // derivation only and dropped before the row is sent.
+      const now = Math.floor(Date.now() / 1000);
+      const payments = stmt.all(limit).map((row) => {
+        const settlement = (withdrawalScheduler && typeof withdrawalScheduler.settlementOf === 'function')
+          ? withdrawalScheduler.settlementOf(row, now)
+          : (row.kernel_excess ? 'mined' : 'sent');
+        const { slate_id, ...p } = row;
         const kernel = (typeof p.kernel_excess === 'string' && KERNEL_EXCESS_RE.test(p.kernel_excess))
           ? p.kernel_excess.toLowerCase() : null;
         const operator = p.grin_address === 'pool_fee';
         return {
           ...p, grin_address: operator ? 'Pool operator' : maskAddr(p.grin_address), operator,
-          kernel_excess: kernel, has_kernel_proof: !!p.kernel_excess
+          kernel_excess: kernel, has_kernel_proof: !!p.kernel_excess, settlement
         };
       });
       res.json(payments);

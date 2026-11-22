@@ -93,6 +93,13 @@ module.exports = function createAccountRoutes(ctx) {
          WHERE grin_address = ? AND status = 'confirmed'`
       ).get(addr);
       const paid = paidAgg.total;
+      // The part of those not yet mined — the rows the history table words 'confirming' or
+      // 'delayed' (WithdrawalScheduler.unminedPaidTotals) — so "Total paid out" can say "of which
+      // … not yet mined". Gross like total_paid. Without the scheduler: nothing claimed (0).
+      let unminedPaid = { gross: 0, count: 0 };
+      if (withdrawalScheduler && typeof withdrawalScheduler.unminedPaidTotals === 'function') {
+        try { unminedPaid = withdrawalScheduler.unminedPaidTotals(addr); } catch (e) { unminedPaid = { gross: 0, count: 0 }; }
+      }
 
       // Pending set must match the scheduler's one-pending-per-address cap (which includes
       // slatepack_pending and tor_held) — otherwise the UI shows 0 pending while a new request
@@ -185,6 +192,8 @@ module.exports = function createAccountRoutes(ctx) {
         total: acct.balance + acct.balance_locked,
         total_paid: paid,
         payouts_count: paidAgg.cnt || 0,
+        total_paid_unmined: unminedPaid.gross,
+        payouts_unmined_count: unminedPaid.count,
         blocks_found: blocksFound,
         pending_withdrawals: pending,
         pending_withdrawal: pendingRow || null,
@@ -409,6 +418,15 @@ module.exports = function createAccountRoutes(ctx) {
   router.get('/api/account/:addr/withdrawals', rateLimiter.middleware('public'), (req, res) => {
     try {
       const { addr } = req.params;
+      // settlement: how far a PAID row has settled ('mined' | 'confirming' | 'delayed' | 'sent',
+      // null on any other status) — WithdrawalScheduler.settlementOf, so the page says "paid" only
+      // once the transaction mined. slate_id is selected for that derivation only and never sent.
+      // Without the scheduler the only safe words are 'mined' (the caller says a kernel is on
+      // record) and 'sent'.
+      const now = Math.floor(Date.now() / 1000);
+      const settlementOf = (r, t, mined) => (withdrawalScheduler && typeof withdrawalScheduler.settlementOf === 'function'
+        ? withdrawalScheduler.settlementOf(r, t)
+        : (r.status !== 'confirmed' ? null : (mined ? 'mined' : 'sent')));
 
       if (req.query.format === 'csv') {
         // Tight, dedicated throttle on the all-time bulk export (separate from the loose
@@ -419,7 +437,7 @@ module.exports = function createAccountRoutes(ctx) {
 
         const CSV_MAX_ROWS = 50000;
         const rows = db.prepare(
-          `SELECT id, amount, fee_charged, method, status, created_at, confirmed_at, kernel_excess
+          `SELECT id, amount, fee_charged, method, status, created_at, confirmed_at, kernel_excess, slate_id
            FROM withdrawals WHERE grin_address = ?
            ORDER BY created_at DESC, id DESC LIMIT ${CSV_MAX_ROWS}`
         ).all(addr);
@@ -435,17 +453,20 @@ module.exports = function createAccountRoutes(ctx) {
         // (withdrawals.fee) is the pool's expense, paid from the pool wallet — it must NOT sit in
         // a `fee` column here, where it reads as a second, smaller fee contradicting the one charged.
         // Both are blank unless the payout was paid: a failed or expired one charged nothing.
-        const lines = ['id,requested_at_utc,confirmed_at_utc,method,status,amount,withdrawal_fee,received,has_kernel_proof'];
+        // settlement is appended LAST so a consumer that reads columns by position keeps working.
+        const lines = ['id,requested_at_utc,confirmed_at_utc,method,status,amount,withdrawal_fee,received,has_kernel_proof,settlement'];
         for (const r of rows) {
           const paid = r.status === 'confirmed';
           const feeC = Number(r.fee_charged) || 0;
+          const hasKernel = r.kernel_excess ? 'yes' : 'no';
           lines.push([
             r.id,
             new Date(r.created_at * 1000).toISOString(),
             r.confirmed_at ? new Date(r.confirmed_at * 1000).toISOString() : '',
             esc(r.method), esc(r.status), r.amount,
             paid ? feeC : '', paid ? parseFloat((Number(r.amount) - feeC).toFixed(9)) : '',
-            r.kernel_excess ? 'yes' : 'no'
+            hasKernel,
+            esc(settlementOf(r, now, hasKernel === 'yes') || '')
           ].join(','));
         }
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -471,13 +492,15 @@ module.exports = function createAccountRoutes(ctx) {
       // column); fee = the REAL on-chain fee the pool wallet paid, kept for API compatibility but
       // not shown to the miner — it is the pool's cost, not theirs.
       const rows = db.prepare(
-        `SELECT id, amount, fee, fee_charged, method, status, fail_code, created_at, confirmed_at, kernel_excess, payment_proof
+        `SELECT id, amount, fee, fee_charged, method, status, fail_code, created_at, confirmed_at, kernel_excess, payment_proof, slate_id
          FROM withdrawals WHERE grin_address = ?
          ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
       ).all(addr, limit, offset).map((r) => {
         const { kernel_excess, ...rest } = r;
-        const { payment_proof, ...pub } = rest;
-        return { ...pub, has_kernel_proof: !!kernel_excess, has_payment_proof: !!payment_proof };
+        const { slate_id, ...noSlate } = rest;
+        const { payment_proof, ...pub } = noSlate;
+        const settlement = settlementOf(r, now, !!kernel_excess);
+        return { ...pub, has_kernel_proof: !!kernel_excess, has_payment_proof: !!payment_proof, settlement };
       });
       res.json({ grin_address: addr, total, count: rows.length, withdrawals: rows });
     } catch (err) {

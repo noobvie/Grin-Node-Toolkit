@@ -941,7 +941,7 @@ class HashrateTracker {
     const empty = {
       range, bucket_seconds: null, points: [], distribution: [],
       totals: {
-        paid_all: 0, payout_count: 0, avg_payout: 0, last_payout_at: null,
+        paid_all: 0, payout_count: 0, avg_payout: 0, last_payout_at: null, unmined_all: 0, unmined_count: 0,
         fee_all: 0, donations_all: 0, giveaways_all: 0, to_miners_all: 0, fee_percent: 0,
         withdrawal_fees_all: 0, operator_withdrawn_all: 0, operator_withdrawal_count: 0
       }
@@ -1078,6 +1078,14 @@ class HashrateTracker {
                COUNT(*) AS cnt, MAX(confirmed_at) AS last
         FROM withdrawals WHERE status = 'confirmed' AND grin_address != 'pool_fee'
       `).get();
+      // Of those, the payouts not yet MINED, counted from the same word the payout rows show
+      // (WithdrawalScheduler.unminedPaidTotals: settlementOf 'confirming' or 'delayed'), so the
+      // "of which not yet mined" line beside paid_all can never contradict a row's label. index.js
+      // wires `unminedPaid`; without it the tracker claims nothing (0) rather than guessing.
+      let unmined = { net: 0, count: 0 };
+      if (typeof this.unminedPaid === 'function') {
+        try { unmined = this.unminedPaid() || unmined; } catch (e) { unmined = { net: 0, count: 0 }; }
+      }
       // The operator's own take, as actually sent out of the pool_fee bucket (published by
       // operator decision, beside — never inside — what miners were paid).
       const opw = this.db.prepare(`
@@ -1114,6 +1122,8 @@ class HashrateTracker {
       const totals = {
         paid_all: round9(pay.paid),
         payout_count: pay.cnt || 0,
+        unmined_all: round9(Number(unmined.net) || 0),
+        unmined_count: Number(unmined.count) || 0,
         avg_payout: pay.cnt ? round9(pay.paid / pay.cnt) : 0,
         last_payout_at: pay.last || null,
         fee_all: round9(led.fee),

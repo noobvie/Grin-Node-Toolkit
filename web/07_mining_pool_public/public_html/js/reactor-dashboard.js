@@ -819,14 +819,20 @@
   }
 
   // Rail tag for a teletype line, from withdrawals.method. Never a hard-coded
-  // '[TOR OK]': a Slatepack or Goblin payout would print as Tor. The column is
+  // rail name: a Slatepack or Goblin payout would print as Tor. The column is
   // `NOT NULL DEFAULT 'tor'` (db.js — the Tor rail's INSERT relies on that default), so a
   // missing value can only mean an older API response and still reads as Tor. Any other
   // unknown rail prints its own name rather than being passed off as one we know.
   var PAY_RAIL_TAG = { tor: 'TOR', slatepack: 'SLATEPACK', nostr: 'GOBLIN', manual: 'MANUAL' };
-  function payRailTag(method) {
+  // The tag's second word is how far the payout settled (the server's `settlement`): OK only once
+  // mined. An older server sends none, and then only a kernel proof reads as mined.
+  var PAY_SETTLED_TAG = { mined: 'OK', confirming: 'CONFIRMING', delayed: 'DELAYED', sent: 'SENT' };
+  function paySettlement(p) {
+    return (p && PAY_SETTLED_TAG[p.settlement]) ? p.settlement : (p && p.has_kernel_proof ? 'mined' : 'sent');
+  }
+  function payRailTag(method, settlement) {
     var m = String(method || 'tor').toLowerCase();
-    return '[' + (PAY_RAIL_TAG[m] || m.toUpperCase()) + ' OK]';
+    return '[' + (PAY_RAIL_TAG[m] || m.toUpperCase()) + ' ' + (PAY_SETTLED_TAG[settlement] || 'SENT') + ']';
   }
 
   // Payout teletype (addresses are miner-supplied → textContent only).
@@ -878,14 +884,16 @@
         if (ts) ago.title = new Date(ts * 1000).toLocaleString('en-GB',
           { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
         line.appendChild(ago);
-        line.appendChild(document.createTextNode(' PAID '));
+        // PAID only for a payout seen mined; a sent-but-unmined one prints SENT.
+        var settled = paySettlement(p);
+        line.appendChild(document.createTextNode(settled === 'mined' ? ' PAID ' : ' SENT '));
         var b = document.createElement('b');
         b.textContent = Number(p.amount || 0).toFixed(2) + ' GRIN';
         line.appendChild(b);
         line.appendChild(document.createTextNode(' → ' + truncAddr(p.grin_address) + '  '));
         var via = document.createElement('span');
         via.className = 'via';
-        via.textContent = payRailTag(p.method);
+        via.textContent = payRailTag(p.method, settled);
         line.appendChild(via);
         tty.appendChild(line);
       });

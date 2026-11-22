@@ -516,7 +516,7 @@
             <div class="placard figures acct-figures" aria-label="Live account figures">
                 <span class="t-bal"><i>Available balance</i><b id="acct-balance">—</b></span>
                 <span class="tone-warn"><i>Locked / immature</i><b id="acct-locked">—</b></span>
-                <span class="tone-gold"><i>Total paid out</i><b id="acct-paid">—</b></span>
+                <span class="tone-gold"><i>Total paid out</i><b id="acct-paid">—</b><small class="fig-sub" id="acct-paid-unmined"></small></span>
                 <span class="tone-info"><i>Hashrate &middot; 1h</i><b id="acct-hashrate">—</b></span>
                 <span class="tone-ok"><i>Workers online</i><b id="pl-workers">—</b></span>
                 <span class="tone-text t-words"><i>Pending payout</i><b id="pl-pending">—</b></span>
@@ -960,7 +960,7 @@
                             </div>
                             <div class="table-scroll">
                                 <table class="data-table" aria-label="Withdrawal history">
-                                    <thead><tr><th>Requested</th><th>Confirmed</th><th>Method · Status</th><th class="num">Amount</th><th class="num" title="The flat withdrawal fee charged on this payout. It covers the Grin network fee, which the pool wallet pays.">Withdrawal fee</th><th class="num" title="What reached your wallet: the amount minus the withdrawal fee">You received</th><th>Proof</th></tr></thead>
+                                    <thead><tr><th>Requested</th><th title="When the pool sent the payout. It counts as paid once its transaction is mined — see Method · Status">Sent</th><th>Method · Status</th><th class="num">Amount</th><th class="num" title="The flat withdrawal fee charged on this payout. It covers the Grin network fee, which the pool wallet pays.">Withdrawal fee</th><th class="num" title="What reached your wallet: the amount minus the withdrawal fee">You received</th><th>Proof</th></tr></thead>
                                     <tbody id="log-wd"><tr><td colspan="7">—</td></tr></tbody>
                                 </table>
                             </div>

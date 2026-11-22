@@ -23,6 +23,7 @@
  */
 
 const { getHorizon } = require('./ledger-rollup');
+const { detectPhantomCoins } = require('./phantom-coins');
 
 const TOL = 1e-6;
 const r9 = (v) => parseFloat((Number(v) || 0).toFixed(9));
@@ -87,6 +88,7 @@ async function computeReconciliation(db, wallet, forceRefresh = true) {
   let walletReachable = false;
   let walletBalance = { total: 0, held: 0, spendable: 0, locked: 0, immature: 0,
                         awaiting_confirmation: 0, awaiting_finalization: 0 };
+  const scanBefore = wallet ? { gen: wallet.scanGeneration || 0, running: !!wallet.scanRunning } : { gen: 0, running: false };
   if (wallet && typeof wallet.getBalance === 'function') {
     try {
       const summary = await wallet.getBalance(forceRefresh);
@@ -113,6 +115,33 @@ async function computeReconciliation(db, wallet, forceRefresh = true) {
       walletBalance.held = walletBalance.total + walletBalance.locked;
       walletReachable = true;
     } catch (e) { walletReachable = false; }
+  }
+
+  // Phantom coins (lib/phantom-coins.js): rewards of ORPHANED pool blocks the wallet still counts
+  // as Unspent. They sit in `total` and `held` (and in `spendable` once past maturity) but are not
+  // coins — a payout that selects one never mines — so they are taken out of the wallet side here.
+  // Left in, they would hide a real shortfall of the same size from the coverage checks, and the
+  // wallet scan that finally removes them would read as a wallet drop. The raw figures stay in
+  // the payload. A wallet whose outputs cannot be listed gives checked:false and no adjustment.
+  // Locked phantoms (inputs of a payout that can never mine) are in `locked`, so they come out of
+  // held too. `consistent` is false when a wallet scan started or ended between the balance read
+  // and the output list (WalletAPI.scanGeneration): the two reads then describe different wallets,
+  // and the drain detector skips that one comparison rather than read the gap as a drop.
+  let phantom = { checked: false, orphan_heights: 0, count: 0, amount: 0, spendable_amount: 0, locked_amount: 0, consistent: true };
+  if (walletReachable) {
+    const p = await detectPhantomCoins(db, wallet);
+    const scanAfter = wallet ? { gen: wallet.scanGeneration || 0, running: !!wallet.scanRunning } : { gen: 0, running: false };
+    phantom = { checked: p.checked, orphan_heights: p.orphan_heights, count: p.count, amount: p.amount,
+      spendable_amount: p.spendable_amount, locked_amount: p.locked_amount,
+      consistent: !scanBefore.running && !scanAfter.running && scanBefore.gen === scanAfter.gen };
+    if (p.checked && (p.count > 0 || p.locked_amount > 0)) {
+      walletBalance.total_raw = walletBalance.total;
+      walletBalance.held_raw = walletBalance.held;
+      walletBalance.spendable_raw = walletBalance.spendable;
+      walletBalance.total -= p.amount;
+      walletBalance.held -= p.amount + p.locked_amount;
+      walletBalance.spendable -= p.spendable_amount;
+    }
   }
 
   // The wallet is read FIRST, and every DB read below runs with no await between them.
@@ -233,7 +262,7 @@ async function computeReconciliation(db, wallet, forceRefresh = true) {
   return {
     timestamp: new Date().toISOString(),
     wallet: { reachable: walletReachable, ...Object.fromEntries(
-      Object.entries(walletBalance).map(([k, v]) => [k, r9(v)])) },
+      Object.entries(walletBalance).map(([k, v]) => [k, r9(v)])), phantom },
     ledger: {
       spendable_owed: r9(spendableOwed),
       locked_owed: r9(ledger.sum_locked),

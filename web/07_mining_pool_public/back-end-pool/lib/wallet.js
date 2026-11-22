@@ -178,6 +178,47 @@ class WalletAPI {
     return n;
   }
 
+  // The wallet's outputs as `retrieve_outputs` returns them: [{ output: OutputData, commit }]
+  // (OutputData value / height / lock_height arrive as strings or numbers, status as
+  // 'Unspent' | 'Locked' | 'Unconfirmed' | 'Spent' | 'Reverted', is_coinbase as a bool). refresh=false
+  // reads the wallet's own DB and asks the node nothing. Throws on an unexpected shape.
+  async listOutputs({ includeSpent = false, refresh = false } = {}) {
+    const res = await this._call('retrieve_outputs',
+      { token: null, include_spent: !!includeSpent, refresh_from_node: !!refresh, tx_id: null });
+    const list = Array.isArray(res) ? res[1] : null;
+    if (!Array.isArray(list)) throw new Error('unexpected retrieve_outputs shape');
+    return list;
+  }
+
+  // Owner v3 scan(token, start_height, delete_unconfirmed). grin-wallet v5.5 owner::scan first
+  // re-checks EVERY non-spent output against the node (update_outputs with update_all = true,
+  // owner.rs), which is what marks a coin the chain no longer has (an orphaned block's coinbase)
+  // as Spent; then it walks the chain from start_height to restore missing outputs.
+  // delete_unconfirmed = true would also UNLOCK every locked output found on chain and cancel its
+  // transaction (internal/scan.rs) — a live payout's inputs — so this client never sends true.
+  //
+  // scanGeneration / scanRunning let a reader that takes two wallet reads in a row
+  // (lib/reconciliation.js: the balance, then the output list) tell whether a scan ran between them.
+  async scan(startHeight, { timeoutMs = 300000 } = {}) {
+    const h = Number(startHeight);
+    if (!Number.isInteger(h) || h < 1) throw new Error(`bad scan start height ${startHeight}`);
+    this.scanGeneration = (this.scanGeneration || 0) + 1;
+    this.scanRunning = true;
+    try {
+      return await this._call('scan', { token: null, start_height: h, delete_unconfirmed: false }, { timeoutMs });
+    } finally {
+      this.scanRunning = false;
+      this.scanGeneration++;
+    }
+  }
+
+  // The stored (finalized) transaction of a tx-log entry, as Owner v3 get_stored_tx returns it: a
+  // V4 slate whose `coms` lists the inputs (no `p`) and the outputs (with a range proof `p`), or
+  // null when the wallet keeps no transaction for it. Read-only; nothing is posted from it.
+  async getStoredTx(txLogId) {
+    return this._call('get_stored_tx', { token: null, id: Number(txLogId), slate_id: null });
+  }
+
   // 1b. Lock the inputs the slate spends (must run before sharing the slate). Writes the TxSent
   //     entry and the output locks in one batch commit, so either both happen or neither.
   async txLockOutputs(slate) {

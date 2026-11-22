@@ -385,6 +385,23 @@ class GrinNodeAPI {
     }
   }
 
+  // Foreign get_outputs(commits, start_height, end_height, include_proof, include_merkle_proof):
+  // which of these commitments are UNSPENT on chain right now. The node answers with the found
+  // outputs only, so a commitment missing from the answer is spent or never existed. All five
+  // params are sent: the node rejects a shorter positional list (WrongNumberOfArgs).
+  // Returns a Set of lowercase commitments; throws unless the node answers with a list.
+  async unspentOf(commits) {
+    const list = (Array.isArray(commits) ? commits : [commits]).map((c) => String(c).toLowerCase());
+    let r;
+    try {
+      r = await this._foreignRpcCall('get_outputs', [list, null, null, false, false]);
+    } catch (err) {
+      throw this._rewrap(`Failed to look up outputs: ${err.message}`, err);
+    }
+    if (!Array.isArray(r)) throw new Error('Failed to look up outputs: the answer is not a list');
+    return new Set(r.map((o) => String((o && o.commit) || '').toLowerCase()).filter(Boolean));
+  }
+
   // Foreign get_unconfirmed_transactions: does this node's tx pool hold a transaction carrying
   // this kernel excess? Matched on the serialised pool entries rather than one field path, so a
   // PoolEntry shape change can only make it answer true (refuse), never a silent false.

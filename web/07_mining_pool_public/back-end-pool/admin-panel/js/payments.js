@@ -47,6 +47,8 @@ const railOf = (w) => (w.method ? (RAIL[w.method] || w.method) : '');
 const CHAIN = {
   settling:     ['badge-dim',   'mining…',          'Paid under an hour ago - not seen mined yet, which is normal'],
   unmined:      ['badge-warn',  'not mined',        'Marked paid over an hour ago but not seen mined. The pool re-broadcasts the stored transaction hourly - see Health / Alerts'],
+  not_in_pool:  ['badge-warn',  'not in node',      'The node holds this transaction neither on chain nor in its tx pool. While payouts run the pool reposts it and asks again; while frozen it only looks'],
+  rejected:     ['badge-error', 'rejected by node', 'The node refused this transaction twice right after the pool fluffed it - an input the chain does not hold (e.g. an orphaned block reward). It can never mine. Cancel it in the pool wallet (grin-wallet cancel -i <wallet tx>), then Reverse to miner'],
   cancelled:    ['badge-error', 'cancelled in wallet', 'The pool wallet CANCELLED this transaction - the miner was debited but NOT paid. Use Reverse to miner (↶) to return the amount to the balance'],
   absent:       ['badge-error', 'not in wallet',    'The pool wallet has no record of this slate - check the wallet that sent it and the explorer before acting'],
   unverifiable: ['badge-warn',  'unverifiable',     'No slate id was captured for this payout, so the wallet cannot be asked whether it mined'],
@@ -352,7 +354,54 @@ async function cancelWithdrawal(id, amount) {
 }
 
 // The payout kill-switch (renderFreeze / loadPayoutControl / togglePayouts) is in payouts-common.js.
-function refresh() { loadQueueSummary(); loadWithdrawals(); loadPayoutControl(); loadRevenue(); }
+function refresh() { loadQueueSummary(); loadWithdrawals(); loadPayoutControl(); loadRevenue(); loadWalletScans(); }
+
+// ── Pool-wallet scan (lib/wallet-scan.js) ──────────────────────────────────────
+// One line: the last scan and any phantom coins (rewards of orphaned blocks the wallet still counts
+// as spendable). "Scan wallet now" is step-up; the server refuses while a payout is in flight.
+async function loadWalletScans() {
+  const el = document.getElementById('wallet-scan-line');
+  const btn = document.getElementById('wallet-scan-btn');
+  if (!el) return;
+  try {
+    const res = await adminFetch('/api/admin/wallet/scans?limit=1');
+    const s = await res.json();
+    if (!res.ok) throw new Error(s.error || ('HTTP ' + res.status));
+    if (!s.available) { el.textContent = 'Wallet scan: not available (no Owner API wallet)'; if (btn) btn.hidden = true; return; }
+    if (btn) btn.hidden = false;
+    const last = (s.scans || [])[0];
+    const lastText = !last ? 'never run'
+      : `${last.reason} ${fmtTs(last.started_at)} — ${last.finished_at == null ? 'running' : last.ok ? 'ok' : 'FAILED: ' + (last.error || '')}` +
+        (last.ok && last.spendable_before != null && last.spendable_after != null
+          ? ` (spendable ${fmtGrin(last.spendable_before)} → ${fmtGrin(last.spendable_after)} ツ)` : '');
+    const ph = s.phantom && s.phantom.checked && s.phantom.count > 0
+      ? ` · ⚠ ${s.phantom.count} phantom coin${s.phantom.count === 1 ? '' : 's'} (${fmtGrin(s.phantom.amount)} ツ from orphaned blocks)` : '';
+    el.textContent = `Wallet scan: ${lastText}${s.running ? ' · a scan is running' : ''}${ph}`;
+    el.style.color = ph || (last && !last.ok && last.finished_at != null) ? 'var(--warn)' : 'var(--text-dim)';
+  } catch (e) {
+    el.textContent = `Wallet scan: status unavailable (${e.message})`;
+  }
+}
+async function scanWalletNow() {
+  const btn = document.getElementById('wallet-scan-btn');
+  if (!confirm('Scan the pool wallet now?\n\nIt re-checks every coin against the node and marks rewards of orphaned blocks as spent. ' +
+    'It runs even while payouts are frozen, but not while a payout is in flight. Nothing is sent.')) return;
+  if (btn) btn.disabled = true;
+  flash('Scanning the pool wallet… this can take a minute.', false);
+  try {
+    const res = await adminFetch('/api/admin/wallet/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+    const sc = body.scan || {};
+    flash(`Wallet scan done: spendable ${fmtGrin(sc.spendable_before)} → ${fmtGrin(sc.spendable_after)} ツ, ` +
+      `total ${fmtGrin(sc.total_before)} → ${fmtGrin(sc.total_after)} ツ.`, false);
+  } catch (err) {
+    flash(`Wallet scan refused or failed: ${err.message}`, true);
+  } finally {
+    if (btn) btn.disabled = false;
+    loadWalletScans();
+  }
+}
 
 // ── Operator revenue (pool_fee bucket → the operator's saved address) ─────────
 // GET /api/admin/revenue is SQL only (no wallet call), so it rides the 30 s refresh. The
@@ -631,6 +680,7 @@ document.addEventListener('click', (e) => {
   switch (el.dataset.action) {
     case 'set-filter':             setFilter(el.dataset.filter, el); break;
     case 'toggle-payouts':         togglePayouts(); break;
+    case 'scan-wallet':            scanWalletNow(); break;
     case 'fill-revenue-max':       fillRevenueMax(); break;
     case 'withdraw-revenue':       withdrawRevenue(); break;
     case 'save-revenue-address':   saveRevenueAddress(); break;

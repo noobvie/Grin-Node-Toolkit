@@ -896,6 +896,37 @@ function createSchema() {
 
     `CREATE INDEX IF NOT EXISTS idx_withdrawal_address ON withdrawals(grin_address, status)`,
     `CREATE INDEX IF NOT EXISTS idx_withdrawal_retry ON withdrawals(status, next_retry_at)`,
+
+    // Journal of pool-wallet scans (lib/wallet-scan.js): one row per Owner v3 `scan`, written when
+    // it starts and completed when it returns. A scan removes phantom coins (rewards of orphaned
+    // blocks the wallet still counts as Unspent, lib/phantom-coins.js) before a payout selects one.
+    //   reason        'orphan' | 'phantom' | 'daily' | 'manual'
+    //   orphan_max_id the highest orphaned blocks.id when the scan started; a later orphan
+    //                 (a higher id) triggers the next scan
+    //   phantom_count / phantom_amount  what the phantom check saw just before the scan
+    //   phantom_after the named phantom amount right after it; the drain detector credits only the
+    //                 part of the scan's drop it did not name (lib/alert-monitor.js)
+    // Admin-only. Moves no money.
+    `CREATE TABLE IF NOT EXISTS wallet_scans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reason TEXT NOT NULL,
+      triggered_by TEXT NOT NULL DEFAULT 'scheduler',
+      actor_id INTEGER DEFAULT NULL,
+      start_height INTEGER DEFAULT NULL,
+      tip_height INTEGER DEFAULT NULL,
+      started_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      finished_at INTEGER DEFAULT NULL,
+      ok INTEGER NOT NULL DEFAULT 0,
+      error TEXT DEFAULT NULL,
+      total_before REAL DEFAULT NULL,
+      total_after REAL DEFAULT NULL,
+      spendable_before REAL DEFAULT NULL,
+      spendable_after REAL DEFAULT NULL,
+      phantom_count INTEGER DEFAULT NULL,
+      phantom_amount REAL DEFAULT NULL,
+      phantom_after REAL DEFAULT NULL,
+      orphan_max_id INTEGER DEFAULT NULL
+    )`,
     // Public payout feed (GET /api/pool/payments: homepage P-07 teletype, every visitor, every
     // 60 s): WHERE status='confirmed' ORDER BY confirmed_at DESC LIMIT n. Without this index the
     // plan is idx_withdrawal_retry + USE TEMP B-TREE FOR ORDER BY — every confirmed payout the

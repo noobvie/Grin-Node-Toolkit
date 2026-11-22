@@ -32,26 +32,6 @@
  },
  {
   "method": "get",
-  "path": "/api/admin/games-link",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "all",
-  "path": "/api/admin/games/*",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
   "path": "/api/public/price",
   "chain": [
    "rateLimiter.middleware('public')"
@@ -127,6 +107,42 @@
   "path": "/api/public/post/:slug",
   "chain": [
    "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/public/ads",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/public/ads/event",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/games-link",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "all",
+  "path": "/api/admin/games/*",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
   ],
   "handler": "anon"
  },
@@ -344,9 +360,305 @@
  },
  {
   "method": "get",
+  "path": "/api/pool/miners",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/top-block-finders",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/payments",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/unclaimed",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/hashrate/history",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/metrics/history",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/metrics/history/regions",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/payments/history",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/donors",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/prize-pool",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/effort",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/poolstats",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/locations",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/topology",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/network/peers",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/stats/regions",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/pool/connect/suggest",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/stratum/hashrate",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/stratum/top-miners",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/stratum/top-avg-hashrate",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
   "path": "/api/account/:addr/shares",
   "chain": [
    "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/workers",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/hashrate/history",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/balance/log",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/withdrawals",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/withdrawals/proofs",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/earnings",
+  "chain": [
+   "rateLimiter.middleware('public')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/account/:addr/tor-check",
+  "chain": [
+   "rateLimiter.middleware('torcheck')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/withdraw",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/withdraw/:id/finalize",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/withdraw/:id/slatepack",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/nostr-destination",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "delete",
+  "path": "/api/account/:addr/nostr-destination",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/donor-profile/name",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/donor-profile/banner",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/account/:addr/donor-profile/link",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "delete",
+  "path": "/api/account/:addr/donor-profile/:kind",
+  "chain": [
+   "rateLimiter.middleware('withdraw')"
   ],
   "handler": "anon"
  },
@@ -393,6 +705,66 @@
  {
   "method": "get",
   "path": "/api/admin/reward-stats",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/dashboard",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/health",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/health/node",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/health/wallet",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/health/system",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/health/gateways",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -527,71 +899,6 @@
  },
  {
   "method": "get",
-  "path": "/api/admin/stratum/control",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/stratum/pause",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/stratum/extend",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/stratum/resume",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/stratum/window",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "delete",
-  "path": "/api/admin/stratum/window",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
   "path": "/api/admin/dormancy",
   "chain": [
    "rateLimiter.middleware('admin')",
@@ -708,6 +1015,132 @@
  },
  {
   "method": "get",
+  "path": "/api/admin/wallet/scans",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/wallet/scan",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/export/payouts.csv",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/export/fee-revenue.csv",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/export/operator-revenue.csv",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/payments/audit",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/stratum/control",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/stratum/pause",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/stratum/extend",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/stratum/resume",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/stratum/window",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "delete",
+  "path": "/api/admin/stratum/window",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
   "path": "/api/admin/ads",
   "chain": [
    "rateLimiter.middleware('admin')",
@@ -753,22 +1186,6 @@
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
    "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/public/ads",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/public/ads/event",
-  "chain": [
-   "rateLimiter.middleware('public')"
   ],
   "handler": "anon"
  },
@@ -873,338 +1290,42 @@
   "handler": "anon"
  },
  {
+  "method": "post",
+  "path": "/api/admin/assets/upload",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/assets",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "delete",
+  "path": "/api/admin/assets/:filename",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
   "method": "get",
   "path": "/api/admin/blocks",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
    "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/export/payouts.csv",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/export/fee-revenue.csv",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/export/operator-revenue.csv",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/miners",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/top-block-finders",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/payments",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/unclaimed",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/workers",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/hashrate/history",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/hashrate/history",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/metrics/history",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/metrics/history/regions",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/payments/history",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/donors",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/prize-pool",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/effort",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/poolstats",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/balance/log",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/withdrawals",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/withdrawals/proofs",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/earnings",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/account/:addr/tor-check",
-  "chain": [
-   "rateLimiter.middleware('torcheck')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/withdraw",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/withdraw/:id/finalize",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/withdraw/:id/slatepack",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/nostr-destination",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "delete",
-  "path": "/api/account/:addr/nostr-destination",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/donor-profile/name",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/donor-profile/banner",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/account/:addr/donor-profile/link",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "delete",
-  "path": "/api/account/:addr/donor-profile/:kind",
-  "chain": [
-   "rateLimiter.middleware('withdraw')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/locations",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/topology",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/network/peers",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/stats/regions",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/pool/connect/suggest",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/stratum/hashrate",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/stratum/top-miners",
-  "chain": [
-   "rateLimiter.middleware('public')"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/stratum/top-avg-hashrate",
-  "chain": [
-   "rateLimiter.middleware('public')"
   ],
   "handler": "anon"
  },
@@ -1221,47 +1342,6 @@
  {
   "method": "get",
   "path": "/api/admin/audit-log",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/payments/audit",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/poolstats",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/poolstats/update-key",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/poolstats/test",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -1467,7 +1547,7 @@
  },
  {
   "method": "get",
-  "path": "/api/admin/dashboard",
+  "path": "/api/admin/poolstats",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -1476,48 +1556,19 @@
   "handler": "anon"
  },
  {
-  "method": "get",
-  "path": "/api/admin/health",
+  "method": "post",
+  "path": "/api/admin/poolstats/update-key",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
-   "requireAdmin()"
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
   ],
   "handler": "anon"
  },
  {
-  "method": "get",
-  "path": "/api/admin/health/node",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/health/wallet",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/health/system",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/health/gateways",
+  "method": "post",
+  "path": "/api/admin/poolstats/test",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -1811,68 +1862,6 @@
  },
  {
   "method": "get",
-  "path": "/api/admin/settings",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/settings/:section",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/settings/:section",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/settings/:section/restore",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
-  "path": "/api/admin/database/status",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireAdmin()"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "post",
-  "path": "/api/admin/database/cleanup",
-  "chain": [
-   "rateLimiter.middleware('admin')",
-   "ipFilter.middleware('admin')",
-   "requireFreshAuth(300)",
-   "requireTotpEnrolled"
-  ],
-  "handler": "anon"
- },
- {
-  "method": "get",
   "path": "/api/admin/incentives/prize-pool",
   "chain": [
    "rateLimiter.middleware('admin')",
@@ -1989,8 +1978,8 @@
   "handler": "anon"
  },
  {
-  "method": "post",
-  "path": "/api/admin/assets/upload",
+  "method": "get",
+  "path": "/api/admin/settings",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -2000,7 +1989,7 @@
  },
  {
   "method": "get",
-  "path": "/api/admin/assets",
+  "path": "/api/admin/settings/:section",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
@@ -2009,12 +1998,44 @@
   "handler": "anon"
  },
  {
-  "method": "delete",
-  "path": "/api/admin/assets/:filename",
+  "method": "post",
+  "path": "/api/admin/settings/:section",
   "chain": [
    "rateLimiter.middleware('admin')",
    "ipFilter.middleware('admin')",
    "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/settings/:section/restore",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "get",
+  "path": "/api/admin/database/status",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireAdmin()"
+  ],
+  "handler": "anon"
+ },
+ {
+  "method": "post",
+  "path": "/api/admin/database/cleanup",
+  "chain": [
+   "rateLimiter.middleware('admin')",
+   "ipFilter.middleware('admin')",
+   "requireFreshAuth(300)",
+   "requireTotpEnrolled"
   ],
   "handler": "anon"
  },

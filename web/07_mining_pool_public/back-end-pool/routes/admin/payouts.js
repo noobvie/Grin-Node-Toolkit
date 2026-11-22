@@ -627,6 +627,39 @@ module.exports = function createAdminPayoutsRoutes(ctx, guards) {
     } catch (err) { res.status(500).json({ error: err.message }); }
   });
 
+  // ─── POOL-WALLET SCANS (Admin) ─────────────────────────────────────
+  // The wallet scan removes phantom coins — rewards of orphaned blocks the wallet still counts as
+  // spendable (lib/wallet-scan.js, lib/phantom-coins.js). Reading the journal is secureAdmin. "Scan
+  // wallet now" is freshAdmin + audited: it runs even while payouts are frozen (the operator's
+  // explicit act), and still refuses while a payout is in flight or the node cannot be trusted.
+  router.get('/api/admin/wallet/scans', secureAdmin, (req, res) => {
+    try {
+      const scanner = withdrawalScheduler && withdrawalScheduler.walletScanner;
+      if (!scanner) return res.json({ success: true, available: false, scans: [], phantom: null });
+      res.json({ success: true, ...scanner.status(parseInt(req.query.limit, 10) || 10) });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/api/admin/wallet/scan', freshAdmin, async (req, res) => {
+    try {
+      const scanner = withdrawalScheduler && withdrawalScheduler.walletScanner;
+      if (!scanner) return res.status(503).json({ error: 'withdrawal scheduler not running' });
+      const r = await scanner.runNow({ adminId: req.user.user_id });
+      try {
+        db.prepare(`INSERT INTO admin_audit_log (admin_id, action, target_type, target_id, details, ip)
+                    VALUES (?, 'wallet_scan', 'wallet', 'wallet', ?, ?)`)
+          .run(req.user.user_id, JSON.stringify({ ok: r.ok, scan_id: r.row && r.row.id,
+            spendable_before: r.row && r.row.spendable_before, spendable_after: r.row && r.row.spendable_after }), req.ip);
+      } catch (e) { console.error(`[wallet-scan] audit row not written: ${e.message}`); }
+      res.status(r.ok ? 200 : 502).json({ success: !!r.ok, scan: r.row,
+        error: r.ok ? undefined : `the wallet scan failed: ${r.row && r.row.error}` });
+    } catch (err) {
+      res.status(err.code && err.code >= 400 && err.code < 600 ? err.code : 500).json({ error: err.message });
+    }
+  });
+
   const { sendCsv, ADMIN_CSV_MAX_ROWS, adminCsvGate, adminCsvBefore, adminCsvPage } = createCsv(ctx);
 
   // All confirmed payouts.

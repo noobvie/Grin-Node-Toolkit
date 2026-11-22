@@ -1,6 +1,8 @@
 const { getDb } = require('./db');
 const WalletTor = require('./wallet-tor');
 const IncentivesManager = require('./incentives');
+const PayoutAcceptance = require('./payout-acceptance');
+const WalletScanner = require('./wallet-scan');
 
 // Every status that occupies the ONE-pending-per-address slot — across ALL payout rails
 // (Tor, slatepack, and any future method that reuses these states, e.g. the designed Nostr
@@ -175,6 +177,10 @@ class WithdrawalScheduler {
     // (the bridge needs a response handler that calls back into this scheduler, so the two
     // are wired post-hoc to avoid a construction cycle). Null when the feature is off.
     this.nostrBridge = null;
+    // Does the node hold each paid payout's transaction (lib/payout-acceptance.js), and the pool-wallet
+    // scan that removes rewards of orphaned blocks before a payout selects one (lib/wallet-scan.js).
+    this.acceptance = new PayoutAcceptance(this);
+    this.walletScanner = new WalletScanner(this);
     this.incentives = new IncentivesManager(config);
     this.isRunning = false;
     this.checkInterval = 60000;
@@ -268,6 +274,9 @@ class WithdrawalScheduler {
         await this.backfillPaymentProofs();
         // Read-only: a reversed payout whose kernel later mines is a double pay (alert only).
         await this.watchReversedKernels();
+        // Wallet-internal repair, never a send: a scan after an orphaned block, phantom coins, or a
+        // day without one — only with no payout in flight and payouts not frozen (lib/wallet-scan.js).
+        await this.walletScanner.tick();
       } catch (err) {
         console.error(`[ERROR] Withdrawal scheduler error: ${err.message}`);
       }
@@ -1408,6 +1417,9 @@ class WithdrawalScheduler {
       }
 
       await this._watchUnmined(txs);
+      // Then ask the node whether it holds each paid payout's transaction — from 10 min after it was
+      // paid, not 1 h, and without trusting grin-wallet's "successfully posted" (lib/payout-acceptance.js).
+      await this.acceptance.run(txs);
     } catch (err) {
       console.warn(`[kernel-proof] backfill skipped: ${err.message}`);
     }
@@ -1462,7 +1474,12 @@ class WithdrawalScheduler {
       let s;
       let t = null;
       if (!sid) s = 'unverifiable';
-      else if (sent.has(sid)) { t = sent.get(sid); s = t.confirmed ? 'mined' : 'unmined'; }
+      else if (sent.has(sid)) {
+        t = sent.get(sid);
+        s = t.confirmed ? 'mined'
+          : this.acceptance.isRejected(w.id) ? 'rejected'
+            : this.acceptance.lastReading(w.id) === 'not_in_pool' ? 'not_in_pool' : 'unmined';
+      }
       else s = cancelled.has(sid) ? 'cancelled' : 'absent';
       state.set(Number(w.id), s);
       if (s !== 'mined') flagged.push({ w, state: s, tx: t });
@@ -1483,7 +1500,7 @@ class WithdrawalScheduler {
     // debited — but the freeze is the operator's "stop everything outbound" switch, often thrown
     // because the wallet itself is suspect, so it waits for a resume like every other send path.
     if (this.isFrozen()) return;
-    await this._repostUnmined(flagged.filter((f) => f.state === 'unmined'), now);
+    await this._repostUnmined(flagged.filter((f) => f.state === 'unmined' || f.state === 'not_in_pool'), now);
   }
 
   _unminedCandidates(now) {
@@ -1500,16 +1517,18 @@ class WithdrawalScheduler {
   // _rollingAlert) and resolved by the first tick that finds nothing. Critical rows sort first so
   // the list cap can never hide a miner who was not paid behind a merely slow one.
   _raiseUnminedAlert(flagged, now) {
-    const SEVERITY = { cancelled: 0, absent: 1, unmined: 2, unverifiable: 3 };
+    const SEVERITY = { rejected: 0, cancelled: 1, absent: 2, not_in_pool: 3, unmined: 4, unverifiable: 5 };
     const WHAT = {
       unmined:      'sent, not mined',
+      not_in_pool:  'sent, not mined, and the node does not hold it',
+      rejected:     'REJECTED by the node — the miner was NOT paid',
       cancelled:    'CANCELLED in the pool wallet — the miner was NOT paid',
       absent:       'no record of this slate in the pool wallet',
       unverifiable: 'cannot verify — no slate id was captured',
     };
-    const counts = { unmined: 0, cancelled: 0, absent: 0, unverifiable: 0 };
+    const counts = { unmined: 0, not_in_pool: 0, rejected: 0, cancelled: 0, absent: 0, unverifiable: 0 };
     for (const f of flagged) counts[f.state]++;
-    const critical = counts.cancelled + counts.absent;
+    const critical = counts.cancelled + counts.absent + counts.rejected;
     const sorted = [...flagged].sort((a, b) => (SEVERITY[a.state] - SEVERITY[b.state]) || (a.w.id - b.w.id));
     const utc = (s) => `${new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
     const age = (s) => { const m = Math.max(0, Math.floor(s / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
@@ -1536,6 +1555,12 @@ class WithdrawalScheduler {
           `${MAX_REPOSTS} times; see the "repost:" events on the row). If it still does not mine, check ` +
           'that the node is synced and read the repost note for the node\'s reason. `grin-wallet txs` shows ' +
           'the entry; `grin-wallet repost -i <id>` is the same step by hand.',
+        not_in_pool: 'The node holds this transaction neither on chain nor in its tx pool. While payouts run the pool ' +
+          'reposts it at once and asks the node again; while they are frozen it only looks. See the "node-check:" events.',
+        rejected: 'The node refused this transaction twice, each time right after the pool fluffed it — usually an input ' +
+          'the chain does not hold (the reward of an orphaned block, or a coin already spent). It can never mine and is not ' +
+          'reposted any more; the "node-check: missing inputs" event names the inputs when the wallet could tell. Cancel it ' +
+          'in the pool wallet (grin-wallet cancel -i <wallet tx id>), then use "Reverse to miner" on the row.',
         cancelled: 'The pool wallet cancelled this transaction, so its inputs were released and the coins ' +
           'never left — the miner was debited but NOT paid. Use "Reverse to miner" on the row in Admin → ' +
           'Payments: it re-reads the wallet tx log, asks the node that the kernel is neither on chain nor in its ' +
@@ -1595,7 +1620,9 @@ class WithdrawalScheduler {
         }
         continue;
       }
+      // A row the node check (lib/payout-acceptance.js) has judged rejected is never reposted again.
       if (h.last && now - Number(h.last) < REPOST_EVERY_S) continue;
+      if (status === 'confirmed' && this.acceptance && this.acceptance.isRejected(w.id)) continue;
       const txLogId = Number(tx && tx.id);
       if (!Number.isInteger(txLogId) || txLogId < 0) continue;
 
@@ -1608,11 +1635,13 @@ class WithdrawalScheduler {
       if (!this._repostStillDue(w.id, status)) continue;
       const inFlight = this._repostInFlight || (this._repostInFlight = new Set());
       inFlight.add(Number(w.id));
+      let freshEntry = null;
       try {
         if (this.wallet && typeof this.wallet.getTransactions === 'function') {
           let fresh = null;
           try { fresh = await this.wallet.getTransactions(false); } catch (e) { fresh = null; }
           const entry = Array.isArray(fresh) ? fresh.find((t) => t && Number(t.id) === txLogId) : null;
+          if (entry) freshEntry = entry;
           if (!entry || String(entry.tx_type || '') !== 'TxSent' || entry.confirmed) {
             console.warn(`[unmined] withdrawal ${w.id}: repost skipped — tx log id ${txLogId} is ` +
               `${!Array.isArray(fresh) ? 'unreadable right now' : !entry ? 'gone' : entry.confirmed ? 'confirmed' : String(entry.tx_type)}`);
@@ -1623,15 +1652,22 @@ class WithdrawalScheduler {
 
         done++;
         let outcome;
+        let posted = false;
         try {
           const r = await this.walletTor.repostTx(txLogId);
-          outcome = `${r && r.ok ? 'ran' : 'failed'}: ${String((r && r.output) || '').trim().slice(-200) || '(no output)'}`;
+          posted = !!(r && r.ok);
+          outcome = `${posted ? 'ran' : 'failed'}: ${String((r && r.output) || '').trim().slice(-200) || '(no output)'}`;
         } catch (e) {
           outcome = `failed: ${String(e.message || e).slice(0, 200)}`;
         }
         const note = `repost: slate ${w.slate_id || (tx && tx.tx_slate_id)} (tx log id ${txLogId}) ${h.n + 1}/${MAX_REPOSTS} — ${outcome}`;
         try { journal.run(w.id, status, status, note); } catch (e) { /* journal is best-effort; the rate check re-reads it */ }
         ran.add(Number(w.id));
+        // grin-wallet prints "successfully posted" even for a transaction the node refused, so
+        // "ran" proves nothing: ask the node straight away whether it now holds it.
+        if (posted && status === 'confirmed' && this.acceptance) {
+          await this.acceptance.check(w, freshEntry || tx, { afterRepost: true });
+        }
         console.warn(status === 'tor_held'
           ? `[held] withdrawal ${w.id}: its round-tripped Tor send has not mined — ${note}`
           : `[unmined] withdrawal ${w.id}: marked paid but not mined — ${note}`);
@@ -1640,6 +1676,12 @@ class WithdrawalScheduler {
       }
     }
     return ran;
+  }
+
+  // How many payouts are in flight right now (every PENDING_SQL status): their inputs are being
+  // selected, locked or round-tripped, so the wallet scan waits for none (lib/wallet-scan.js).
+  _payoutsInFlight() {
+    return this.db.prepare(`SELECT COUNT(*) AS n FROM withdrawals WHERE ${PENDING_SQL}`).get().n;
   }
 
   // Is this row still the one _repostUnmined picked: the same status and no kernel yet?
@@ -1652,12 +1694,15 @@ class WithdrawalScheduler {
   // 'confirmed'. The kernel column is the proof of 'mined'; the rest comes from the watchdog's
   // last scan (in memory — empty for up to one tick after a restart, when an overdue row reads
   // 'unmined', which is still literally true: not yet SEEN mined).
-  //   'mined' | 'settling' (paid < 1 h ago) | 'unmined' | 'cancelled' | 'absent' | 'unverifiable'
+  //   'mined' | 'settling' (paid < 1 h ago) | 'unmined' | 'not_in_pool' | 'rejected' | 'cancelled' |
+  //   'absent' | 'unverifiable' — 'rejected' as soon as the node check reaches its verdict, even
+  //   inside the first hour (lib/payout-acceptance.js).
   // Rows older than the 30-day watch window without a kernel return null: nobody looks any more.
   chainStateOf(w, now = Math.floor(Date.now() / 1000)) {
     if (!w || w.status !== 'confirmed') return null;
     if (w.kernel_excess) return 'mined';
     if (Number(w.created_at) < now - 30 * 86400) return null;
+    if (this.acceptance && this.acceptance.isRejected(w.id)) return 'rejected';
     const seen = this._paidChainState && this._paidChainState.get(Number(w.id));
     if (seen) return seen;
     if (!w.slate_id || !this.wallet) return 'unverifiable';

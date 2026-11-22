@@ -17,6 +17,9 @@ const { REVENUE_ADDRESS_HOLD_S } = require('./config');
 
 // How long a confirmed payout keeps explaining a wallet drop (see checkMoneyIntegrity).
 const DRAIN_SETTLE_SECS = 6 * 3600;
+// How long the drain comparison may be skipped (an unsure phantom reading, see checkMoneyIntegrity)
+// before wallet_drain_check_blind says the theft detector is not looking.
+const DRAIN_BLIND_ALERT_S = 3600;
 
 // checkNetworkFeeCost: how many recent miner payouts the average real fee is taken over, and the
 // fewest it will judge on (a new pool's first two payouts are not a trend).
@@ -283,7 +286,31 @@ class AlertMonitor {
     // ── Wallet drain (unexplained drop in wallet total beyond confirmed payouts) ──
     // The direct "wallet swiped" signal. New block rewards INCREASE total (drop < 0) → no alert;
     // legit payouts are subtracted out. Only an unexplained fall past the threshold fires.
-    if (this.enabledAlerts.wallet_drain && recon.wallet.reachable) {
+    // A phantom-coin reading that cannot be trusted this tick — a wallet scan ran between the
+    // balance read and the output list, or the list could not be read while orphaned-only heights
+    // exist — would compare a raw held against an adjusted one: a scan removing N phantom rewards
+    // then reads as an N × 60 GRIN drop. Such a tick neither compares nor moves the snapshot.
+    // Skipping must not go on unseen: after DRAIN_BLIND_ALERT_S of skipped ticks a warning
+    // (wallet_drain_check_blind, on the Grin Wallet card) says so, and the next real comparison
+    // resolves it. In memory: a restart takes a fresh snapshot anyway.
+    const ph = recon.wallet && recon.wallet.phantom;
+    const phantomUnsure = !!ph && (ph.consistent === false || (ph.checked === false && Number(ph.orphan_heights) > 0));
+    if (this.enabledAlerts.wallet_drain && recon.wallet.reachable && phantomUnsure) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (this._drainBlindSince == null) this._drainBlindSince = nowSec;
+      const blindFor = nowSec - this._drainBlindSince;
+      if (blindFor >= DRAIN_BLIND_ALERT_S) {
+        await this.triggerAlert('wallet_drain_check_blind', {
+          level: 'warning',
+          message: `The wallet-drain check has been skipped for ${Math.floor(blindFor / 60)} min: ` +
+            (ph.consistent === false ? 'wallet scans keep landing between its two wallet reads'
+              : "the pool wallet's output list cannot be read, so phantom coins from orphaned blocks cannot be told apart") +
+            '. Until it compares again, an out-of-band wallet drop is not caught by this check (the unrecorded-send audit still runs).',
+          data: { since: this._drainBlindSince, consistent: ph.consistent, checked: ph.checked, orphan_heights: ph.orphan_heights }
+        });
+      }
+    }
+    if (this.enabledAlerts.wallet_drain && recon.wallet.reachable && !phantomUnsure) {
       const nowSec = Math.floor(Date.now() / 1000);
       if (this.prevWalletTotal != null && this.prevWalletCheckAt != null) {
         // "Explained" outflow = pool payouts confirmed since the last snapshot PLUS everything
@@ -306,8 +333,27 @@ class AlertMonitor {
           `SELECT COALESCE(SUM(amount + COALESCE(fee,0)),0) AS s FROM withdrawals
            WHERE status IN ('tor_sending','tor_checking','tor_held','retry_scheduled','slatepack_pending','finalizing')`
         ).get().s;
+        // A journaled wallet scan that lowered the raw total removed coins the chain never held.
+        // Only the part the phantom check could NOT name is credited: named phantoms
+        // (phantom_amount before − phantom_after) were already out of the adjusted held, so
+        // crediting them again would hide a real drop of the same size. Scans are taken by id
+        // (every finished one after the last credited), never by a time window, so a scan that
+        // finishes between this check's wallet reads and its time stamp is credited exactly once.
+        let scanned = 0;
+        let lastScanId = this._drainScanCreditedId || 0;
+        for (const r of this.db.prepare(
+          `SELECT id, total_before, total_after, phantom_amount, phantom_after FROM wallet_scans
+            WHERE id > ? AND finished_at IS NOT NULL ORDER BY id`
+        ).all(lastScanId)) {
+          lastScanId = r.id;
+          if (r.total_before == null || r.total_after == null) continue;
+          const named = r.phantom_amount != null && r.phantom_after != null
+            ? Math.max(0, Number(r.phantom_amount) - Number(r.phantom_after)) : 0;
+          scanned += Math.max(0, Number(r.total_before) - Number(r.total_after) - named);
+        }
+        this._drainScanCreditedId = lastScanId;
         const drop = this.prevWalletTotal - recon.wallet.held;
-        const unexplained = drop - paid - inFlight;
+        const unexplained = drop - paid - inFlight - scanned;
         const threshold = Math.max(
           this.thresholds.wallet_drain_grin,
           this.prevWalletTotal * (this.thresholds.wallet_drain_percent / 100)
@@ -316,7 +362,7 @@ class AlertMonitor {
           await this.triggerAlert('wallet_drain', {
             level: 'critical',
             message: `Wallet dropped ${drop.toFixed(4)} GRIN; ${(paid + inFlight).toFixed(4)} explained by pool payouts → ${unexplained.toFixed(4)} unexplained (possible out-of-band send/theft).`,
-            data: { drop, explained_by_payouts: paid, explained_in_flight: inFlight, unexplained, threshold }
+            data: { drop, explained_by_payouts: paid, explained_in_flight: inFlight, explained_by_scans: scanned, unexplained, threshold }
           });
           await this._maybeFreeze(`unexplained wallet drain ${unexplained.toFixed(4)} GRIN`);
         } else {
@@ -331,8 +377,17 @@ class AlertMonitor {
         }
       }
       // Advance the snapshot only when the wallet was reachable (else we'd compare against stale zero).
+      // The first snapshot also marks every scan finished so far as already accounted for.
+      if (this.prevWalletTotal == null) {
+        this._drainScanCreditedId = Number(this.db.prepare(
+          'SELECT MAX(id) AS m FROM wallet_scans WHERE finished_at IS NOT NULL').get().m) || 0;
+      }
       this.prevWalletTotal = recon.wallet.held;
       this.prevWalletCheckAt = nowSec;
+      if (this._drainBlindSince != null) {
+        this._drainBlindSince = null;
+        await this.resolveAlert('wallet_drain_check_blind');
+      }
     }
 
     // ── Unrecorded wallet send (out-of-band `grin-wallet send` — the DIRECT detector) ──
@@ -1048,12 +1103,25 @@ class AlertMonitor {
   //     MANUAL_RESOLVE_TYPES, like the one above.
   //   reversed_kernel_watch_failing (warning) — that watch failed several passes in a row (node
   //     unsynced, stalled or not answering); resolved by the scheduler on the next pass that works.
+  //   payout_rejected (critical) — a paid payout's transaction the node refused twice right after
+  //     the pool fluffed it (lib/payout-acceptance.js); resolved once no such payout is left.
+  //   wallet_phantom_coins (warning) — the wallet counts rewards of orphaned blocks as spendable
+  //     (lib/wallet-scan.js); resolved when the phantom check finds none.
+  //   wallet_phantoms_persist (warning) — a good scan left phantom coins in place (the node was not
+  //     answering during its refresh, or a block is wrongly recorded as orphaned); resolved when the
+  //     phantom check finds none.
+  //   wallet_drain_check_blind (warning) — the drain comparison has been skipped for an hour
+  //     (unsure phantom reading); resolved by checkMoneyIntegrity's next real comparison.
+  //   wallet_scan_overdue (warning) — wallet scans keep failing, or one has been due for a day but
+  //     blocked; resolved by the next successful scan.
   // 'critical' = up but wrong: it outranks a degraded card, but never masks a wallet that is
   // actually down ('error'). Admin-only surface — never call this for a public route.
   static foldPayoutAlerts(db, card) {
     if (!card) return card;
     for (const type of ['payout_held', 'payout_unmined', 'tor_send_path', 'slate_finalized_elsewhere',
-      'slate_expiry_unverified', 'slate_refunded_but_mined', 'reversed_payout_mined', 'reversed_kernel_watch_failing']) {
+      'slate_expiry_unverified', 'slate_refunded_but_mined', 'reversed_payout_mined', 'reversed_kernel_watch_failing',
+      'payout_rejected', 'wallet_phantom_coins', 'wallet_phantoms_persist', 'wallet_scan_overdue',
+      'wallet_drain_check_blind']) {
       const a = db.prepare(
         `SELECT id, level, message, occurrence_count FROM alerts WHERE type = ? AND status = 'active' ORDER BY id DESC LIMIT 1`
       ).get(type);

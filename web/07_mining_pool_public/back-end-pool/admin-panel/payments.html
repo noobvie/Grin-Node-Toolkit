@@ -15,6 +15,11 @@
     <section>
       <!-- Payout kill-switch state (auto-set on a critical money trip, or manual). -->
       <div id="freeze-banner"></div>
+      <!-- Pool-wallet scan status (payments.js loadWalletScans): last scan + phantom coins. -->
+      <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.2rem 0 .6rem;font-size:.82rem;">
+        <span id="wallet-scan-line" style="color:var(--text-dim);overflow-wrap:anywhere;">Wallet scan: …</span>
+        <button id="wallet-scan-btn" class="btn btn-sm btn-outline" data-action="scan-wallet" hidden>Scan wallet now</button>
+      </div>
 
       <h2 data-sec="Payout queue">
         Payout queue

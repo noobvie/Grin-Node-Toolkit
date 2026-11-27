@@ -1,0 +1,10 @@
+[
+  {"category": "Explorer", "name": "Explorer A", "url": "https://explorer.example.org/", "since": "Jan 2019"},
+  {"category": "Explorer", "name": "Explorer H", "url": "https://grincoin.example.mw/", "since": null},
+  {"category": "Exchange", "name": "Exchange B", "url": "https://ex-b.example.com/trade", "since": "Feb 2019", "verified": true},
+  {"category": "Exchange", "name": "Exchange C", "url": "https://ex-c.example.io/", "since": null, "caution": "  Trust concerns were raised; trade small amounts.  "},
+  {"category": "Wallet", "name": "Wallet D", "url": "https://Wallet-D.example.net/", "since": null},
+  {"category": "Shop", "name": "Shop E", "url": "https://shop.example.com/products/x", "since": null, "type": "stock", "in_stock": true},
+  {"category": "Shop", "name": "Shop F", "url": "https://shop2.example.com/products/y", "since": null, "type": "stock"},
+  {"category": "Community", "name": "Down G", "url": "https://down.example.org/", "since": null}
+]

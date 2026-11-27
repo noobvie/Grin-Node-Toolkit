@@ -323,16 +323,16 @@
     }
   }
 
-  // ORPHAN annunciator — orphans FOUND in the last 24 h (orphans_24h from /api/pool/stats),
-  // so the lamp clears on its own a day after the orphaned block. null/absent = unknown
+  // ORPHAN annunciator — orphans DETECTED in the last 60 min (orphans_1h from /api/pool/stats),
+  // so the lamp clears on its own an hour after the detection. null/absent = unknown
   // (failed read, or an older backend): stays unlit rather than claiming "no orphans".
   function renderOrphanLamp(n) {
     if (typeof n !== 'number' || !isFinite(n)) {
       setLamp('an-orphan', '', 'no data', 'Orphan check');
     } else if (n > 0) {
-      setLamp('an-orphan', 'alarm', n + (n === 1 ? ' block' : ' blocks') + ' · last 24 h', 'Orphan detected');
+      setLamp('an-orphan', 'alarm', n + (n === 1 ? ' block' : ' blocks') + ' · last 60 min', 'Orphan detected');
     } else {
-      setLamp('an-orphan', 'ok', 'last 24 hours', 'No orphan detected');
+      setLamp('an-orphan', 'ok', 'last 60 min', 'No orphan detected');
     }
   }
 
@@ -496,7 +496,7 @@
     try {
       var s = await Auth.read('/api/pool/stats');
       if (!s) { renderOrphanLamp(null); return; }
-      renderOrphanLamp(s.orphans_24h);
+      renderOrphanLamp(s.orphans_1h);
       setText('c-miners', String(s.active_miners || 0));
       lastActiveMiners = Number(s.active_miners) || 0;
       applyHashState();
@@ -509,6 +509,8 @@
       setGrinCompact('c-reward', s.confirmed_reward);
       // Still maturing (1,440 confirmations); older backends don't send it.
       setGrinCompact('c-immature', s.immature_reward);
+      // Lifetime miner payouts (confirmed withdrawals); older backends don't send it.
+      if (s.paid_reward != null) setGrinCompact('c-paid', s.paid_reward);
       setText('mi-miners', (s.active_miners || 0) + ' UNITS');
       var q = s.share_quality || {};
       renderLedbar(Number(q.accepted) || 0, Number(q.stale) || 0, Number(q.rejected) || 0);
@@ -528,10 +530,10 @@
   }
 
   // GRIN amounts for the counters: whole GRIN below 1,000, then three significant
-  // figures — 5.28K / 52.8K / 528K / 1.5M / 1.2B. Not fmtCompact — its ' G' for
-  // billions would read "1.2 G GRIN". These are money figures, so the exact amount
+  // figures — 5.28K / 52.8K / 528K / 1.5M / 1.2B / 3.4T. The unit is implied by the tile
+  // label (ツ), so no "GRIN" suffix. These are money figures, so the exact amount
   // always rides on hover.
-  var GRIN_BANDS = [[1, ''], [1e3, 'K'], [1e6, 'M'], [1e9, 'B']];
+  var GRIN_BANDS = [[1, ''], [1e3, 'K'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T']];
   function setGrinCompact(id, amount) {
     var el = $(id);
     if (!el) return;

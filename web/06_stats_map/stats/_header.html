@@ -1,10 +1,13 @@
 <!--
   Shared header for Global Grin Health pages — included via nginx SSI.
   Pages opt out of the data pills with `<body data-no-pills>` (see _header.css).
+  The Support button is wired by js/support.js (also loaded here), which owns the
+  dialog and the "Report a problem" links on ecosystem.html. js/notices.js shows the
+  scheduled banners from data/notices.json under this header on every page.
 -->
 <header>
   <div class="logo">
-    <img src="grin-logo.svg" class="logo-img" alt="Grin" onerror="this.style.display='none'">
+    <img src="grin-logo.svg" class="logo-img" alt="Grin">
     <div class="logo-dot"></div>
     <h1>Global <span>Grin</span> Health</h1>
   </div>
@@ -26,6 +29,7 @@
         <span class="v-btc" id="h-btc-price">₿—</span>
       </span>
       <button class="api-pill-btn" id="api-docs-btn" title="Public API documentation">API</button>
+      <button type="button" class="support-pill-btn" id="support-btn" aria-haspopup="dialog" title="Message the site operator">Support</button>
       <span class="pill-sep">|</span>
       <div class="theme-picker">
         <button class="theme-pill-btn" id="theme-pill-btn" title="Change theme"></button>
@@ -39,11 +43,6 @@
     </div>
   </div>
 </header>
-<script>
-(function () {
-  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  document.querySelectorAll('header nav .nav-btn').forEach(function (a) {
-    if (a.getAttribute('data-nav') === page) a.classList.add('active');
-  });
-})();
-</script>
+<script src="js/support.js" defer></script>
+<script src="js/notices.js" defer></script>
+<script src="js/header.js"></script>

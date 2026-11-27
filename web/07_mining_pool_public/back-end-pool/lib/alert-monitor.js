@@ -738,18 +738,20 @@ class AlertMonitor {
    */
   async checkOrphanedBlocks() {
     try {
-      // blocks.found_at is an INTEGER unixepoch — compare with unixepoch() arithmetic.
+      // Keyed on orphaned_at (INTEGER unixepoch, set by OrphanDetector.orphanBlock), never
+      // found_at: orphans are only marked at confirm depth, ~1 day after the block was found,
+      // so a found_at window barely ever saw one.
       const stmt = this.db.prepare(`
         SELECT COUNT(*) as orphaned_count
         FROM blocks
-        WHERE status = 'orphaned' AND found_at > unixepoch() - 86400
+        WHERE status = 'orphaned' AND orphaned_at > unixepoch() - 86400
       `);
       const result = stmt.get();
 
       if (result.orphaned_count > 0) {
         await this.triggerAlert('block_orphaned', {
           level: 'warning',
-          message: `${result.orphaned_count} orphaned blocks in last 24 hours`,
+          message: `${result.orphaned_count} block${result.orphaned_count === 1 ? '' : 's'} orphaned (detected in the last 24 hours)`,
           data: { orphaned_count: result.orphaned_count }
         });
       } else {

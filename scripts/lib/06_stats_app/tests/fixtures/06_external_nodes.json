@@ -1,0 +1,4 @@
+{
+  "mainnet": {"https": ["api.example.com", "https://main.example.org"], "tor": ["http://abc.onion"]},
+  "testnet": {"https": ["testapi.example.com"], "tor": []}
+}

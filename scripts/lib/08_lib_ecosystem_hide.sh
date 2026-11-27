@@ -5,158 +5,35 @@
 # Sourced, not executed — no shebang (see CLAUDE.md). Uses the caller's colours
 # and info/success/warn/error/pause.
 #
-# WHY A LOCAL FILE
 # The page's entries come from 06_ecosystem_sites.json + 06_ecosystem_dev.json,
-# which ship with the toolkit; a tarball self-update overwrites them, so editing
-# them on the VPS is lost on the next update. The operator's choice lives instead
-# in $ECOHIDE_FILE beside stats.db — a JSON array of URLs that the checker
-# (06_ecosystem_checker.py, `_load_hidden_urls`) drops from both lists on every
-# run. Both sides compare URLs the same way: scheme + host lower-cased, trailing
-# slash stripped. A missing or unparsable file hides nothing on the checker side;
-# here an unparsable file is reported and left untouched, never overwritten.
-#
-# The hidden list takes effect on the next checker run (hourly cron at :00 when
-# Live Updates are on in Global Grin Health, or "Run checker now" below).
+# which ship with the toolkit (a self-update overwrites them), plus entries the
+# operator added in the admin. The operator's choices live in stats.db, so they
+# survive updates. This menu is the SSH way to the same hide / un-hide the web
+# admin offers: it calls the gstats-admin CLI (installed by Global Grin Health),
+# which writes the change with an audit row, then rebuilds the page at once.
 #
 # ⚠ ERREXIT: dispatched as `ecohide_menu || true`, so errexit is off for the
-# whole body. Every create/chmod/chown/move is guarded explicitly.
+# whole body. Every command whose failure matters is checked explicitly.
 # =============================================================================
 
 ECOHIDE_STATS_DIR="/opt/grin/grin-stats"
-ECOHIDE_FILE="$ECOHIDE_STATS_DIR/ecosystem_hidden.json"
 ECOHIDE_CONFIG_ENV="$ECOHIDE_STATS_DIR/config.env"
+ECOHIDE_CLI="/usr/local/bin/gstats-admin"
 ECOHIDE_CHECKER_BIN="/usr/local/bin/grin-ecosystem-checker"
 ECOHIDE_WWW_DATA="/var/www/grin-stats/data"
 
-# The deployed sidecars beside the checker are what the page is built from; the
-# toolkit copy is the fallback before Global Grin Health has been installed.
-ecohide_sites_dir() {
-    local deployed; deployed="$(dirname "$ECOHIDE_CHECKER_BIN")"
-    if [[ -f "$deployed/06_ecosystem_sites.json" ]]; then
-        printf '%s' "$deployed"
-    else
-        printf '%s' "$SCRIPT_DIR/lib"
-    fi
-}
-
-# ecohide_py list   <hidden_file> <sites_json> <dev_json>
-#   → one line per entry: idx<TAB>H|-<TAB>category<TAB>name<TAB>url
-#     Hidden URLs that no longer match any entry are listed last, flagged H,
-#     so they can still be un-hidden.
-# ecohide_py toggle <hidden_file> <url>
-#   → the new hidden list as JSON on stdout (nothing is written here).
-# Exit 2 = the hidden file exists but cannot be read or is not a JSON array;
-#   non-string items are ignored (and dropped on the next write).
-ecohide_py() {
-    python3 -I - "$@" <<'PY'
-import json, sys, urllib.parse
-
-def norm(url):
-    s = str(url).strip()
-    try:
-        p = urllib.parse.urlsplit(s)
-    except ValueError:
-        return s.rstrip("/").lower()
-    return urllib.parse.urlunsplit(
-        (p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, p.fragment))
-
-def load_hidden(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        return []
-    except (OSError, ValueError) as e:
-        print(f"{path}: {e}", file=sys.stderr)
-        sys.exit(2)
-    if not isinstance(data, list):
-        print(f"{path}: expected a JSON array of URLs", file=sys.stderr)
-        sys.exit(2)
-    return [u for u in data if isinstance(u, str) and u.strip()]
-
-def load_entries(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError) as e:
-        print(f"{path}: {e}", file=sys.stderr)
-        return []
-    return [e for e in data if isinstance(e, dict) and e.get("url")] if isinstance(data, list) else []
-
-def clean(v):
-    return str(v if v is not None else "").replace("\t", " ").replace("\n", " ")
-
-action = sys.argv[1]
-hidden = load_hidden(sys.argv[2])
-if action == "list":
-    keys = {norm(u) for u in hidden}
-    entries = []
-    for p in sys.argv[3:]:
-        entries.extend(load_entries(p))
-    seen = set()
-    i = 0
-    for e in entries:
-        i += 1
-        k = norm(e["url"])
-        seen.add(k)
-        print("\t".join([str(i), "H" if k in keys else "-",
-                         clean(e.get("category") or "Other"), clean(e.get("name") or "?"),
-                         clean(e["url"])]))
-    for u in hidden:
-        if norm(u) not in seen:
-            seen.add(norm(u))
-            i += 1
-            print("\t".join([str(i), "H", "(no longer listed)", "-", clean(u)]))
-elif action == "toggle":
-    target = norm(sys.argv[3])
-    kept = [u for u in hidden if norm(u) != target]
-    if len(kept) == len(hidden):
-        kept.append(sys.argv[3])
-    print(json.dumps(kept, indent=2))
-else:
-    print(f"unknown action: {action}", file=sys.stderr)
-    sys.exit(1)
-PY
-}
-
-# Atomic replace: temp file in the SAME directory (so the mv is a rename), the
-# stats dir's owner and 0644 — the list is not secret and the checker may run
-# as root or as that owner.
-ecohide_write() {
-    local content="$1" tmp owner
-    [[ -d "$ECOHIDE_STATS_DIR" ]] || { error "$ECOHIDE_STATS_DIR not found."; return 1; }
-    tmp="$(mktemp "$ECOHIDE_STATS_DIR/.ecosystem_hidden.XXXXXX")" \
-        || { error "Cannot create a temp file in $ECOHIDE_STATS_DIR (run as root?)."; return 1; }
-    printf '%s\n' "$content" > "$tmp" \
-        || { rm -f "$tmp"; error "Cannot write $tmp."; return 1; }
-    chmod 644 "$tmp" \
-        || { rm -f "$tmp"; error "Cannot chmod $tmp."; return 1; }
-    owner="$(stat -c '%u:%g' "$ECOHIDE_STATS_DIR" 2>/dev/null || true)"
-    if [[ -n "$owner" ]]; then
-        chown "$owner" "$tmp" \
-            || { rm -f "$tmp"; error "Cannot chown $tmp to $owner."; return 1; }
-    fi
-    # -T: a directory at the target is an error, not a nest-inside-and-succeed.
-    mv -fT "$tmp" "$ECOHIDE_FILE" \
-        || { rm -f "$tmp"; error "Cannot move the new list into $ECOHIDE_FILE."; return 1; }
-    log "ECOSYSTEM hidden list written: $ECOHIDE_FILE"
-}
-
-ecohide_toggle() {
-    local url="$1" new rc=0
-    new="$(ecohide_py toggle "$ECOHIDE_FILE" "$url")" || rc=$?
-    if (( rc == 2 )); then
-        error "$ECOHIDE_FILE is unreadable or not a JSON array — fix or delete it by hand; it was NOT changed."
-        return 1
-    elif (( rc != 0 )); then
-        error "Could not compute the new hidden list (python3 exit $rc)."
-        return 1
-    fi
-    ecohide_write "$new" || return 1
-}
-
 ecohide_cron_active() {
     crontab -l 2>/dev/null | grep -q "grin_ecosystem_update"
+}
+
+# Rebuild ecosystem.json from the store (no network): the change shows at once.
+ecohide_render() {
+    if "$ECOHIDE_CLI" render >/dev/null; then
+        chown -R www-data:www-data "$ECOHIDE_WWW_DATA" 2>/dev/null || true
+        return 0
+    fi
+    warn "The change is saved, but the page was not rebuilt; the next hourly check rebuilds it."
+    return 1
 }
 
 # Same invocation as Global Grin Health → Import Data → "Run ecosystem check now".
@@ -171,11 +48,17 @@ ecohide_run_checker() {
     fi
     info "Running the ecosystem checker (HTTP + TCP checks — can take a minute or two)..."
     local rc=0
+    # The hourly cron's lock (06_lib_stats_admin.sh): never two runs at once.
     # shellcheck disable=SC2046
-    env $(tr '\n' ' ' < "$ECOHIDE_CONFIG_ENV") python3 "$ECOHIDE_CHECKER_BIN" --update || rc=$?
+    flock -n -E 75 "$ECOHIDE_STATS_DIR/grin_ecosystem.lock" \
+        env $(tr '\n' ' ' < "$ECOHIDE_CONFIG_ENV") python3 "$ECOHIDE_CHECKER_BIN" --update || rc=$?
+    if (( rc == 75 )); then
+        warn "A check is already running (the hourly run); its result shows when it ends."
+        return 0
+    fi
     if (( rc == 0 )); then
         chown -R www-data:www-data "$ECOHIDE_WWW_DATA" 2>/dev/null || true
-        success "Ecosystem check done — the status page now reflects the hidden list."
+        success "Ecosystem check done."
     else
         error "Ecosystem checker failed (exit $rc)."
         return 1
@@ -189,23 +72,21 @@ ecohide_menu() {
         echo -e "${BOLD}${CYAN}  Ecosystem Page Entries  ${DIM}(hide / un-hide rows on ecosystem.html)${RESET}"
         echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
         echo ""
-        if ! command -v python3 &>/dev/null; then
-            error "python3 not found — required to read the entry lists."
-            pause; return 1
-        fi
         if [[ ! -d "$ECOHIDE_STATS_DIR" ]]; then
             warn "$ECOHIDE_STATS_DIR not found — Global Grin Health stats are not installed here."
             pause; return 0
         fi
+        if [[ ! -x "$ECOHIDE_CLI" ]]; then
+            warn "The Global Grin Health admin package is not installed yet ($ECOHIDE_CLI missing)."
+            echo -e "  Open Global Grin Health (main menu 6) once: it applies the toolkit update,"
+            echo -e "  or run Network Stats → Install there."
+            pause; return 0
+        fi
 
-        local src out rc=0
-        src="$(ecohide_sites_dir)"
-        out="$(ecohide_py list "$ECOHIDE_FILE" "$src/06_ecosystem_sites.json" "$src/06_ecosystem_dev.json")" || rc=$?
-        if (( rc == 2 )); then
-            error "$ECOHIDE_FILE is unreadable or not a JSON array — fix or delete it by hand."
-            pause; return 1
-        elif (( rc != 0 )); then
-            error "Could not read the entry lists (python3 exit $rc)."
+        local out rc=0
+        out="$("$ECOHIDE_CLI" list)" || rc=$?
+        if (( rc != 0 )); then
+            error "Could not read the entry list (gstats-admin list exit $rc)."
             pause; return 1
         fi
 
@@ -214,6 +95,9 @@ ecohide_menu() {
         while IFS=$'\t' read -r idx flag cat name url; do
             [[ -n "$idx" ]] || continue
             urls+=("$url"); flags+=("$flag")
+            # gstats-admin lists an override whose entry left the shipped list as "-".
+            [[ "$cat" == "-" ]] && cat="(no longer listed)"
+            [[ -n "$cat" ]] || cat="Other"
             if [[ "$cat" != "$last_cat" ]]; then
                 echo -e "  ${BOLD}${cat}${RESET}"
                 last_cat="$cat"
@@ -227,12 +111,10 @@ ecohide_menu() {
         done <<< "$out"
 
         echo ""
-        echo -e "  ${DIM}Entries from: $src  ·  hidden list: $ECOHIDE_FILE${RESET}"
-        echo -e "  ${DIM}${#urls[@]} entries, $hidden_n hidden.${RESET}"
-        if ecohide_cron_active; then
-            echo -e "  ${DIM}Changes show on the page after the next hourly checker run (cron at :00), or press r.${RESET}"
-        else
-            echo -e "  ${YELLOW}Ecosystem cron is not active — changes show only after a checker run (press r).${RESET}"
+        echo -e "  ${DIM}${#urls[@]} entries, $hidden_n hidden. Stored in stats.db; the web admin (/admin/) shows the same list.${RESET}"
+        echo -e "  ${DIM}A change rebuilds the page at once; r runs the full network check.${RESET}"
+        if ! ecohide_cron_active; then
+            echo -e "  ${YELLOW}Ecosystem cron is not active — site status only updates when you press r.${RESET}"
         fi
         echo ""
         echo -e "  ${GREEN}<number>${RESET}) Hide / un-hide that entry"
@@ -250,15 +132,18 @@ ecohide_menu() {
             *)
                 # 10# — a leading zero ("08") would otherwise be read as octal.
                 if [[ "$c" =~ ^[0-9]+$ ]] && (( ${#c} <= 4 )) && (( 10#$c >= 1 && 10#$c <= ${#urls[@]} )); then
-                    local n=$(( 10#$c - 1 ))
-                    if ecohide_toggle "${urls[$n]}"; then
-                        if [[ "${flags[$n]}" == "H" ]]; then
+                    local n=$(( 10#$c - 1 )) action="hide"
+                    [[ "${flags[$n]}" == "H" ]] && action="unhide"
+                    if "$ECOHIDE_CLI" "$action" "${urls[$n]}" >/dev/null; then
+                        if [[ "$action" == "unhide" ]]; then
                             success "Un-hidden: ${urls[$n]}"
                         else
                             success "Hidden: ${urls[$n]}"
                         fi
+                        ecohide_render || true
                         sleep 1
                     else
+                        error "gstats-admin $action failed (message above)."
                         pause
                     fi
                 else

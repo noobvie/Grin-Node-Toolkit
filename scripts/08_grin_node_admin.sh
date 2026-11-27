@@ -50,7 +50,7 @@ source "$SCRIPT_DIR/lib/grin_node_secrets.sh"
 # with the default" makes backing out CONFIRM the action.
 source "$SCRIPT_DIR/lib/ui_shared_helpers.sh"
 # Ecosystem Page Entries (key E): hide / un-hide rows of the Global Grin Health
-# ecosystem status page through a local list the checker reads.
+# ecosystem status page through the gstats-admin CLI (stats.db).
 source "$SCRIPT_DIR/lib/08_lib_ecosystem_hide.sh"
 
 # ─── GitHub self-update ───────────────────────────────────────────────────────
@@ -1254,6 +1254,14 @@ self_update() {
     rm -rf "$tmp_dir"
     echo ""
     success "Update complete — branch '${branch}' installed."
+    # Global Grin Health runs from installed copies (package, services, nginx
+    # snippets): re-apply them now from the files just installed. The new 06
+    # script does it, so this works for whatever the update changed. No-op when
+    # the stats site is not installed on this box.
+    if [[ -f /opt/grin/grin-stats/config.env && -f "$toolkit_root/scripts/06_global_grin_health.sh" ]]; then
+        bash "$toolkit_root/scripts/06_global_grin_health.sh" --apply-upgrade \
+            || warn "Global Grin Health update reported errors (above); it is retried on the next toolkit start."
+    fi
     success "Restart the toolkit to apply changes."
     log "[8.8] Installed from $tarball_url"
 

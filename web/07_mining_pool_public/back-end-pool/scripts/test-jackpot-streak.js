@@ -199,6 +199,9 @@ const drainPrizePool = () => {
   ok('queued', pending().some((x) => x.block_id === b6.id));
   await sweep();                                  // mismatch → orphanBlock → reverseBlockPayouts
   ok('the block orphaned', db.prepare('SELECT status FROM blocks WHERE id=?').get(b6.id).status === 'orphaned');
+  // The homepage lamp and the operator alert window on this, not found_at.
+  ok('the sweep stamps orphaned_at with the detection time',
+     Math.abs(db.prepare('SELECT orphaned_at - unixepoch() AS d FROM blocks WHERE id=?').get(b6.id).d) <= 5);
   ok('its pending row is gone and nothing was paid or reversed',
      !pending().some((x) => x.block_id === b6.id) && jackpotCredits(F, 9020).c === 0 && jackpotReversals(9020) === 0);
   // A row the reversal hook missed (hand-inserted here) is dropped by the sweep instead of paid.

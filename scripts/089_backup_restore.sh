@@ -26,7 +26,7 @@
 #   · ALL product SQLite DBs — captured via a consistent ONLINE snapshot
 #     (sqlite3 ".backup": safe even while a collector is mid-write; duplication
 #     with a service's own backup is intentional — this is the one-stop archive):
-#       /opt/grin/grin-stats/stats.db          global health — blockchain stats (~100 MB)
+#       /opt/grin/grin-stats/stats.db          global health — stats (~100 MB) + ecosystem admin
 #       /opt/grin/grin-price/grin-price.db     global health — price history
 #       /opt/grin/grinscan/{test,main}/grinscan.db   GrinScan explorer (per net)
 #       /opt/grin/solo-stats/*.db              solo mining — stats / payout ledger
@@ -388,7 +388,7 @@ run_backup() {
     fi
 
     local -A _db_labels=(
-        ["/opt/grin/grin-stats/stats.db"]="Global health — blockchain stats (~100 MB)"
+        ["/opt/grin/grin-stats/stats.db"]="Global health — stats + ecosystem admin (~100 MB)"
         ["/opt/grin/grin-price/grin-price.db"]="Global health — price history"
         ["/opt/grin/grinscan/test/grinscan.db"]="GrinScan explorer — testnet"
         ["/opt/grin/grinscan/main/grinscan.db"]="GrinScan explorer — mainnet"
@@ -715,10 +715,14 @@ run_backup() {
     # backup API (sqlite3 ".backup") into the staging tree under its real path
     # (leading / stripped), so the archive layout is identical to a live copy.
     # ".backup" yields a transactionally-consistent file even while a collector
-    # is writing — no torn pages, no reliance on a timed checkpoint. Falls back
-    # to a WAL checkpoint + live copy if ".backup" can't run. The original
-    # owner/mode is copied onto the snapshot (it is created root-owned), so
-    # restore lands each DB back with the ownership its service expects.
+    # is writing — no torn pages, no reliance on a timed checkpoint. Without the
+    # sqlite3 CLI (not installed on a minimal Debian) the engine's
+    # gbe_snapshot_db takes the same online backup through python3's sqlite3,
+    # which matters most for the WAL-mode stats.db (stats + ecosystem admin):
+    # a plain copy of its main file would miss every write still in the WAL.
+    # The original owner/mode is copied onto the snapshot (it is created
+    # root-owned), so restore lands each DB back with the ownership its service
+    # expects.
     local -a staged_db_rels=()
     local _dbsrc _rel
     for _dbsrc in "${db_sources[@]+"${db_sources[@]}"}"; do
@@ -731,12 +735,14 @@ run_backup() {
             chmod --reference="$_dbsrc" "$stage/$_rel" 2>/dev/null || true
             chown --reference="$_dbsrc" "$stage/$_rel" 2>/dev/null || true
             [[ "$auto" == false ]] && info "  ✓ snapshot $_dbsrc"
+        elif rm -f "$stage/$_rel" && gbe_snapshot_db "$_dbsrc" "$stage/$_rel" \
+             && [[ -s "$stage/$_rel" ]]; then
+            chmod --reference="$_dbsrc" "$stage/$_rel" 2>/dev/null || true
+            chown --reference="$_dbsrc" "$stage/$_rel" 2>/dev/null || true
+            [[ "$auto" == false ]] && info "  ✓ snapshot $_dbsrc (python3 sqlite3)"
         else
-            # Fallback: flush WAL into the main file, then a live copy (cp -a
-            # preserves owner/mode). Best effort — skip if even that fails.
-            command -v sqlite3 &>/dev/null && timeout 10 sqlite3 "$_dbsrc" "PRAGMA wal_checkpoint(FULL);" &>/dev/null || true
-            cp -a "$_dbsrc" "$stage/$_rel" 2>/dev/null || { warn "  Could not snapshot $_dbsrc — skipping."; continue; }
-            [[ "$auto" == false ]] && warn "  ~ live copy (no .backup) $_dbsrc"
+            warn "  Could not snapshot $_dbsrc — skipping."
+            continue
         fi
         staged_db_rels+=("$_rel")
     done
@@ -1404,6 +1410,19 @@ run_restore() {
     # Database files — global health (stats/price) + GrinScan explorer.
     # cp -a preserves the owner/mode that was captured into the archive when the
     # snapshot was taken, so each DB lands back as the user its service expects.
+    # stats.db is open in two services (public + admin server): they are stopped
+    # while it is replaced, and the live DB's -wal/-shm are removed with it, since
+    # a WAL left beside a different main file would be replayed into it.
+    local -a _stats_svcs=()
+    local _svc
+    if [[ -f "$extract_dir/opt/grin/grin-stats/stats.db" ]]; then
+        for _svc in grin-submit grin-stats-admin; do
+            if systemctl is-active --quiet "$_svc" 2>/dev/null; then
+                systemctl stop "$_svc" 2>/dev/null && _stats_svcs+=("$_svc")
+            fi
+        done
+        rm -f /opt/grin/grin-stats/stats.db-wal /opt/grin/grin-stats/stats.db-shm
+    fi
     for _db_rel in \
         "opt/grin/grin-stats/stats.db" \
         "opt/grin/grin-stats/config.env" \
@@ -1418,6 +1437,9 @@ run_restore() {
             success "Restored: $_db_dest"
             log "[RESTORE] $_db_dest"
         fi
+    done
+    for _svc in "${_stats_svcs[@]+"${_stats_svcs[@]}"}"; do
+        systemctl start "$_svc" 2>/dev/null || warn "Could not restart $_svc after restoring stats.db."
     done
 
     # Solo-mining stats DBs — one per network/key, names vary, so glob them.

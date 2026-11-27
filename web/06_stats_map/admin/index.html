@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Stats Admin</title>
+<link rel="stylesheet" href="admin.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main id="login-card" class="card" hidden>
+  <h1>Global Grin Health admin</h1>
+  <form id="login-form" autocomplete="on">
+    <label>Username
+      <input id="login-user" name="username" autocomplete="username" required maxlength="64">
+    </label>
+    <label>Password
+      <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <label>Authenticator code <span class="hint">(if enrolled)</span>
+      <input id="login-totp" name="totp" inputmode="numeric" autocomplete="one-time-code"
+             pattern="[0-9 ]*" maxlength="8">
+    </label>
+    <button type="submit" class="btn">Log in</button>
+    <p id="login-msg" class="msg" role="status" aria-live="polite"></p>
+    <p class="hint">Locked out? Recover over SSH with <code>gstats-admin</code>; there is no email reset.</p>
+  </form>
+</main>
+
+<div id="shell" hidden>
+  <header class="bar">
+    <strong class="brand">Grin Health admin</strong>
+    <nav id="nav" aria-label="Sections">
+      <a href="#/listings" data-route="listings">Listings</a>
+      <a href="#/categories" data-route="categories">Categories</a>
+      <a href="#/community" data-route="community">Community</a>
+      <a href="#/notices" data-route="notices">Notices</a>
+      <a href="#/audit" data-route="audit">Audit</a>
+      <a href="#/inbox" data-route="inbox">Inbox <span id="inbox-badge" class="count" hidden></span></a>
+    </nav>
+    <div class="session">
+      <span class="hint"><span id="session-user"></span> · <span id="session-idle"></span></span>
+      <button id="logout-btn" type="button" class="btn small ghost">Log out</button>
+    </div>
+  </header>
+  <main id="screen" class="screen"></main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

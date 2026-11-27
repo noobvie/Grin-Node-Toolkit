@@ -261,7 +261,8 @@ function migrateBlocks() {
       network_difficulty: 'REAL DEFAULT NULL',
       round_shares: 'REAL DEFAULT NULL',
       fees: 'REAL DEFAULT NULL',
-      fee_percent: 'REAL DEFAULT NULL'
+      fee_percent: 'REAL DEFAULT NULL',
+      orphaned_at: 'INTEGER DEFAULT NULL'
     };
     for (const [name, def] of Object.entries(additions)) {
       if (!have.has(name)) {
@@ -353,18 +354,19 @@ function migrateBlocksNonceToText() {
         network_difficulty REAL DEFAULT NULL,
         round_shares REAL DEFAULT NULL,
         fee_percent REAL DEFAULT NULL,
+        orphaned_at INTEGER DEFAULT NULL,
         created_at INTEGER NOT NULL DEFAULT (unixepoch())
       )`);
-      // fee_percent is copied: migrateBlocks adds it before calling this rebuild.
+      // fee_percent and orphaned_at are copied: migrateBlocks adds them before calling this rebuild.
       db.exec(`INSERT INTO blocks_j5_new
         (id, height, hash, nonce, reward, fees, status, found_by, found_at, confirmed_at,
-         network_difficulty, round_shares, fee_percent, created_at)
+         network_difficulty, round_shares, fee_percent, orphaned_at, created_at)
         SELECT id, height, hash,
                CASE WHEN typeof(nonce) = 'integer' THEN CAST(nonce AS TEXT)
                     WHEN typeof(nonce) = 'text'    THEN nonce
                     ELSE '' END,
                reward, fees, status, found_by, found_at, confirmed_at,
-               network_difficulty, round_shares, fee_percent, created_at
+               network_difficulty, round_shares, fee_percent, orphaned_at, created_at
         FROM blocks`);
       db.exec('DROP TABLE blocks');
       db.exec('ALTER TABLE blocks_j5_new RENAME TO blocks');
@@ -662,6 +664,10 @@ function createSchema() {
       -- rate at maturity, so a fee change while the block matures (~1 day) never reaches it.
       -- NULL = a row from before the column whose rate is not on record.
       fee_percent REAL DEFAULT NULL,
+      -- unixepoch when the maturity sweep marked the block orphaned. The sweep only runs at
+      -- confirm depth (~1 day after found_at), so "orphans lately" must key on THIS, never on
+      -- found_at. NULL on every non-orphaned row and on orphans marked before the column.
+      orphaned_at INTEGER DEFAULT NULL,
       created_at INTEGER NOT NULL DEFAULT (unixepoch())
     )`,
 

@@ -1,0 +1,5 @@
+{
+  "mainnet": ["seed1.example.live", "seed2.example.mw"],
+  "testnet": ["tseed.example.org"],
+  "notes": {"tseed.example.org": "Not available yet — DNS record pending"}
+}

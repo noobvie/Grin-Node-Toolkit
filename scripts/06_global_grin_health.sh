@@ -6,6 +6,7 @@
 #
 #   A) Network Stats + Peer Map   (Python collector → Chart.js + Leaflet)
 #      stats.yourdomain.com       nginx serves /var/www/grin-stats/ (static)
+#      stats.yourdomain.com/admin/ ecosystem admin (lib/06_lib_stats_admin.sh)
 #
 #   B) GrinScan                   (lib/06b_grinscan.sh — Node + SQLite)
 #      mainnet + testnet, mobile friendly, works against a PRUNED node
@@ -99,8 +100,8 @@ CRON_MARKER_EXPLORER="# grin-node-toolkit: grin_explorer"
 MAINNET_PORT=3413
 TESTNET_PORT=13413
 
-# ─── Community node submit server ─────────────────────────────────────────────
-SUBMIT_SERVER_BIN="/usr/local/bin/grin-node-submit"
+# ─── Public server (community node submit, support, report) ──────────────────
+# Runs /usr/local/lib/grin-stats/public_server.py (lib/06_lib_stats_admin.sh).
 SUBMIT_SERVER_PORT=5060
 SUBMIT_SERVER_SERVICE="grin-submit"
 
@@ -128,6 +129,10 @@ pause()   { echo ""; echo -e "${DIM}Press Enter to continue...${RESET}"; read -r
 # If this file is missing, the toolkit is broken; fail loudly rather than silently.
 # shellcheck source=lib/nginx_shared_helpers.sh
 source "$SCRIPT_DIR/lib/nginx_shared_helpers.sh"
+
+# ─── Admin package, services, nginx locations, page CSP (option A) ───────────
+# shellcheck source=lib/06_lib_stats_admin.sh
+source "$SCRIPT_DIR/lib/06_lib_stats_admin.sh"
 
 # ─── Privilege check ──────────────────────────────────────────────────────────
 require_root() {
@@ -314,68 +319,6 @@ ensure_python_whois() {
     return 0
 }
 
-# ─── Install / refresh community node submit server ──────────────────────────
-install_submit_server() {
-    require_root
-    [[ ! -f "$SCRIPT_DIR/lib/06_node_submit_server.py" ]] && {
-        warn "06_node_submit_server.py not found — community submission skipped."
-        return 0
-    }
-
-    info "Installing community node submit server..."
-    # The submit server reaches .onion nodes through the local Tor SOCKS proxy to
-    # auto-detect their network — ensure tor + python SOCKS are present regardless
-    # of entry point (idempotent; returns early if already installed).
-    ensure_tor_socks || true
-    cp "$SCRIPT_DIR/lib/06_node_submit_server.py" "$SUBMIT_SERVER_BIN"
-    chmod +x "$SUBMIT_SERVER_BIN"
-    # Curated node list — the submit server reads it (from its own bin dir) to reject
-    # submissions that duplicate an already-curated node. Copy it here too so dedup
-    # works regardless of whether the stats collector install ran first.
-    cp "$SCRIPT_DIR/lib/06_external_nodes.json" "$(dirname "$SUBMIT_SERVER_BIN")/06_external_nodes.json"
-
-    # Generate admin token if not already in config.env
-    local token=""
-    token=$(grep -E "^GRIN_SUBMIT_TOKEN=" "$DATA_DIR/config.env" 2>/dev/null | cut -d= -f2-)
-    if [[ -z "$token" ]]; then
-        token=$(python3 -c "import secrets; print(secrets.token_hex(24))")
-        cat >> "$DATA_DIR/config.env" <<EOF
-GRIN_COMMUNITY_NODES=${DATA_DIR}/community_nodes.json
-GRIN_SUBMIT_PORT=${SUBMIT_SERVER_PORT}
-GRIN_SUBMIT_TOKEN=${token}
-EOF
-        success "Admin token written to $DATA_DIR/config.env (GRIN_SUBMIT_TOKEN)."
-    else
-        info "Submit server config already in config.env — keeping existing token."
-    fi
-
-    # Systemd unit
-    cat > "/etc/systemd/system/${SUBMIT_SERVER_SERVICE}.service" <<UNIT
-[Unit]
-Description=Grin Community Node Submit Server
-After=network.target tor.service
-Wants=tor.service
-
-[Service]
-Type=simple
-EnvironmentFile=${DATA_DIR}/config.env
-ExecStart=/usr/bin/python3 ${SUBMIT_SERVER_BIN}
-Restart=on-failure
-RestartSec=10
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-
-    systemctl daemon-reload
-    systemctl enable "${SUBMIT_SERVER_SERVICE}" --quiet
-    systemctl restart "${SUBMIT_SERVER_SERVICE}"
-    success "Submit server installed and started (port ${SUBMIT_SERVER_PORT})."
-    info "To remove a node: curl -X DELETE \"http://127.0.0.1:${SUBMIT_SERVER_PORT}/remove-node?url=URL&token=\$(grep GRIN_SUBMIT_TOKEN ${DATA_DIR}/config.env | cut -d= -f2-)\""
-}
-
 # ─── Shared nginx helpers ─────────────────────────────────────────────────────
 
 # Prompt for a domain/subdomain, reject reserved script-02 labels.
@@ -440,47 +383,59 @@ _nginx_certbot_finish() {
 # OPTION A — Network Stats + Peer Map
 ################################################################################
 
-# ── A-helper: Inject Google Analytics into deployed HTML ──────────────────────
-# Reads GA_MEASUREMENT_ID from config.env; no-ops if unset or empty.
-_inject_analytics() {
-    local ga_id
-    ga_id=$(grep -E "^GA_MEASUREMENT_ID=" "$DATA_DIR/config.env" 2>/dev/null | cut -d= -f2-)
-    [[ -z "$ga_id" ]] && return 0
-    GA_ID="$ga_id" GA_WWW_DIR="$WWW_DIR" python3 <<'PYEOF'
-import os
-ga_id = os.environ['GA_ID']
-www   = os.environ['GA_WWW_DIR']
-snippet = (
-    '<!-- Google tag (gtag.js) -->'
-    '<script async src="https://www.googletagmanager.com/gtag/js?id=' + ga_id + '"></script>'
-    '<script>window.dataLayer=window.dataLayer||[];'
-    'function gtag(){dataLayer.push(arguments);}'
-    "gtag('js',new Date());"
-    "gtag('config','" + ga_id + "');</script>"
-)
-for fname in ['index.html', 'stats.html', 'ecosystem.html']:
-    path = www + '/' + fname
-    try:
-        with open(path) as f:
-            html = f.read()
-        if snippet in html:
-            continue  # already up to date
-        # Strip any previously injected Google tag (handles ID changes without double-injection)
-        lines = [l for l in html.split('\n') if not l.startswith('<!-- Google tag (gtag.js) -->')]
-        html = '\n'.join(lines)
-        with open(path, 'w') as f:
-            f.write(html.replace('</head>', snippet + '\n</head>', 1))
-    except FileNotFoundError:
-        pass
-PYEOF
-    info "Google Analytics (${ga_id}) applied to index.html, stats.html and ecosystem.html."
+# ── A-helper: Deploy the public pages ─────────────────────────────────────────
+# Every path that puts the pages on the box comes through here (Install, Setup
+# Nginx, Google Analytics, toolkit upgrades): pages + shared header + page
+# scripts + basemap assets, then the SEO substitution when the domain is known,
+# the Google tag and the matching Content-Security-Policy (lib/06_lib_stats_admin.sh).
+# Pass "reload" to reload nginx once the CSP snippet is rewritten.
+# Reached through ||-guarded dispatch, so errexit is off: every copy is guarded.
+_deploy_stats_pages() {
+    local f domain
+    [[ -d "$WEB_SRC" ]] || { error "Web source not found: $WEB_SRC. Ensure the toolkit is complete."; return 1; }
+    mkdir -p "$WWW_DIR/data" || { error "Cannot create $WWW_DIR/data."; return 1; }
+    for f in index.html stats.html ecosystem.html _header.html _header.css; do
+        cp "$WEB_SRC/$f" "$WWW_DIR/$f" || { error "Failed to copy $f to $WWW_DIR."; return 1; }
+    done
+    stadm_deploy_public_js || return 1
+    # Static assets — two jobs:
+    #   · Twemoji country-flag font → fixes flag emoji in Chrome/Edge on Windows,
+    #     which otherwise show the bare ISO letters
+    #   · the self-hosted basemap: Natural Earth TopoJSON tiers, the city-label
+    #     list and the topojson-client decoder, so the peer map needs no
+    #     third-party tile host (docs/reference/script06_design.md).
+    #     countries-10m.json ships but is NOT mounted — it is deployed so the
+    #     tier is in place if viewport culling ever lands; nothing fetches it.
+    # ⚠ Load-bearing: with assets/ missing the peer map draws ocean and dots on
+    # no land at all.
+    [[ -d "$WEB_SRC/assets" ]] || { error "Web assets not found: $WEB_SRC/assets (toolkit checkout incomplete)"; return 1; }
+    mkdir -p "$WWW_DIR/assets" || { error "Could not create $WWW_DIR/assets"; return 1; }
+    cp -r "$WEB_SRC/assets/." "$WWW_DIR/assets/" || { error "Failed to copy web assets from $WEB_SRC/assets"; return 1; }
+    local _asset _assets_missing=0
+    for _asset in topojson-client.min.js countries-110m.json countries-50m.json cities.json; do
+        if [[ ! -s "$WWW_DIR/assets/$_asset" ]]; then
+            warn "Basemap asset missing or empty: assets/${_asset}"
+            _assets_missing=1
+        fi
+    done
+    if [[ "$_assets_missing" == "1" ]]; then
+        warn "Peer map will render without land — re-deploy from a complete toolkit checkout."
+    fi
+    domain=$(stadm_config_get STATS_DOMAIN)
+    if [[ -n "$domain" ]]; then
+        _finalize_seo "$domain" || return 1
+    fi
+    stadm_apply_page_security "${1:-}" || return 1
+    chown -R www-data:www-data "$WWW_DIR" 2>/dev/null || warn "Could not chown $WWW_DIR to www-data."
 }
 
 # ── A-helper: Finalize SEO once the public domain is known ────────────────────
 # Substitutes the __SITE_URL__ token (canonical / og: / JSON-LD) with the real
 # https://<domain> and writes robots.txt + sitemap.xml at the site root. Idempotent:
 # re-copies pristine HTML from the toolkit source first, so a domain change re-applies
-# cleanly. Re-runs GA injection afterward (substitution wipes the prior GA tag).
+# cleanly. The Google tag goes in afterwards (_deploy_stats_pages), as the re-copy
+# drops it. Only the pages are substituted: the page scripts under js/ keep the
+# literal token their runtime fallback looks for.
 _finalize_seo() {
     local domain="$1"
     [[ -z "$domain" ]] && return 0
@@ -488,8 +443,8 @@ _finalize_seo() {
 
     # Re-copy pristine HTML (token intact), then substitute the live URL
     for f in index.html stats.html ecosystem.html; do
-        [[ -f "$WEB_SRC/$f" ]] && cp "$WEB_SRC/$f" "$WWW_DIR/$f"
-        [[ -f "$WWW_DIR/$f" ]] && sed -i "s|__SITE_URL__|${url}|g" "$WWW_DIR/$f"
+        cp "$WEB_SRC/$f" "$WWW_DIR/$f" || { error "Failed to copy $f to $WWW_DIR."; return 1; }
+        sed -i "s|__SITE_URL__|${url}|g" "$WWW_DIR/$f" || { error "SEO substitution failed in $f."; return 1; }
     done
 
     # robots.txt — allow the pages, keep crawlers out of the JSON API/data dirs.
@@ -499,7 +454,10 @@ _finalize_seo() {
     # bounded anyway — autoindex is off and nothing links countries-10m.json, so
     # a crawler only ever fetches the ~890 KB the page references (~295 KB over
     # the wire, gzipped by the stats vhost).
-    cat > "$WWW_DIR/robots.txt" <<ROBOTS
+    # /admin/ is deliberately NOT listed: robots.txt is public, so a line would
+    # name the path the admin's allow-list gate answers 404 for. Nothing links
+    # it, and every admin answer carries X-Robots-Tag: noindex.
+    cat > "$WWW_DIR/robots.txt" <<ROBOTS || { error "Cannot write $WWW_DIR/robots.txt."; return 1; }
 User-agent: *
 Allow: /
 Disallow: /api/
@@ -510,7 +468,7 @@ ROBOTS
 
     # sitemap.xml — the three indexable pages
     local today; today=$(date -u +%Y-%m-%d)
-    cat > "$WWW_DIR/sitemap.xml" <<SITEMAP
+    cat > "$WWW_DIR/sitemap.xml" <<SITEMAP || { error "Cannot write $WWW_DIR/sitemap.xml."; return 1; }
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${url}/</loc><lastmod>${today}</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>
@@ -540,58 +498,11 @@ install_stats() {
     cp "$SCRIPT_DIR/lib/06_collector.py" "$COLLECTOR_BIN"
     chmod +x "$COLLECTOR_BIN"
 
-    # Deploy ecosystem checker
-    info "Installing ecosystem checker..."
-    cp "$SCRIPT_DIR/lib/06_ecosystem_checker.py"   "$ECOSYSTEM_CHECKER_BIN"
-    cp "$SCRIPT_DIR/lib/06_domains_exceptions.json" "$(dirname "$ECOSYSTEM_CHECKER_BIN")/06_domains_exceptions.json"
-    cp "$SCRIPT_DIR/lib/06_ecosystem_sites.json"    "$(dirname "$ECOSYSTEM_CHECKER_BIN")/06_ecosystem_sites.json"
-    cp "$SCRIPT_DIR/lib/06_ecosystem_dev.json"      "$(dirname "$ECOSYSTEM_CHECKER_BIN")/06_ecosystem_dev.json"
-    cp "$SCRIPT_DIR/lib/06_dns_seeds.json"          "$(dirname "$ECOSYSTEM_CHECKER_BIN")/06_dns_seeds.json"
-    cp "$SCRIPT_DIR/lib/06_external_nodes.json"     "$(dirname "$ECOSYSTEM_CHECKER_BIN")/06_external_nodes.json"
-    chmod +x "$ECOSYSTEM_CHECKER_BIN"
+    # The ecosystem checker, the admin package, both services, the pages and the
+    # nginx locations are installed by stadm_apply further down, once config.env
+    # exists (lib/06_lib_stats_admin.sh).
     ensure_python_whois || true
     ensure_tor_socks    || true
-    python3 "$ECOSYSTEM_CHECKER_BIN" --init-db
-
-    # Deploy HTML pages
-    if [[ ! -d "$WEB_SRC" ]]; then
-        die "Web source not found: $WEB_SRC. Ensure the toolkit is complete." || return
-    fi
-    info "Deploying web pages..."
-    cp "$WEB_SRC/index.html"     "$WWW_DIR/index.html"
-    cp "$WEB_SRC/stats.html"     "$WWW_DIR/stats.html"
-    cp "$WEB_SRC/ecosystem.html" "$WWW_DIR/ecosystem.html"
-    # Shared header (markup spliced via nginx SSI) + its CSS
-    cp "$WEB_SRC/_header.html"   "$WWW_DIR/_header.html"
-    cp "$WEB_SRC/_header.css"    "$WWW_DIR/_header.css"
-    # Static assets — two jobs now:
-    #   · Twemoji country-flag font → fixes flag emoji in Chrome/Edge on Windows,
-    #     which otherwise show the bare ISO letters
-    #   · the self-hosted basemap: Natural Earth TopoJSON tiers, the city-label
-    #     list and the topojson-client decoder, so the peer map needs no
-    #     third-party tile host (docs/reference/script06_design.md).
-    #     countries-10m.json ships but is NOT mounted — it is deployed so the
-    #     tier is in place if viewport culling ever lands; nothing fetches it.
-    # ⚠ Load-bearing since the basemap swap: with assets/ missing the peer map
-    # draws ocean and dots on no land at all. install_stats() is reached through
-    # an ||-guarded menu dispatch, so it runs with errexit DISABLED — the copy
-    # has to be guarded itself or it fails silently.
-    if [[ -d "$WEB_SRC/assets" ]]; then
-        mkdir -p "$WWW_DIR/assets" || { die "Could not create $WWW_DIR/assets"; return 1; }
-        cp -r "$WEB_SRC/assets/." "$WWW_DIR/assets/" || { die "Failed to copy web assets from $WEB_SRC/assets"; return 1; }
-        local _asset _assets_missing=0
-        for _asset in topojson-client.min.js countries-110m.json countries-50m.json cities.json; do
-            if [[ ! -s "$WWW_DIR/assets/$_asset" ]]; then
-                warn "Basemap asset missing or empty: assets/${_asset}"
-                _assets_missing=1
-            fi
-        done
-        if [[ "$_assets_missing" == "1" ]]; then
-            warn "Peer map will render without land — re-deploy from a complete toolkit checkout."
-        fi
-    else
-        die "Web assets not found: $WEB_SRC/assets (toolkit checkout incomplete)"; return 1
-    fi
 
     # Optional Google Analytics
     echo ""
@@ -600,7 +511,7 @@ install_stats() {
     read -r _ga_input
     _ga_input="${_ga_input// /}"
     if [[ -n "$_ga_input" ]]; then
-        if [[ "$_ga_input" =~ ^G-[A-Z0-9]+$ ]]; then
+        if [[ "$_ga_input" =~ ^G-[A-Z0-9]{4,20}$ ]]; then
             ga_id="$_ga_input"
         else
             warn "Invalid Measurement ID format — expected G-XXXXXXXXX. Skipping Google Analytics."
@@ -682,8 +593,9 @@ install_stats() {
     [[ -f "$testnet_secret" ]] \
         || warn "Testnet secret not found: $testnet_secret — testnet peers will be skipped."
     # Preserve a previously configured public domain across re-install (used for SEO)
-    local prev_domain=""
+    local prev_domain="" prev_env=""
     prev_domain=$(grep -E "^STATS_DOMAIN=" "$DATA_DIR/config.env" 2>/dev/null | cut -d= -f2- || true)
+    prev_env=$(cat "$DATA_DIR/config.env" 2>/dev/null || true)
     cat > "$DATA_DIR/config.env" <<EOF
 GRIN_NODE_URL=${NODE_URL}
 GRIN_FOREIGN_SECRET_PATH=${foreign_secret}
@@ -696,6 +608,16 @@ GRIN_DB_PATH=${DB_PATH}
 GA_MEASUREMENT_ID=${ga_id}
 STATS_DOMAIN=${prev_domain}
 EOF
+    # Keep every other key of the previous file: the IP-hash salt must never
+    # rotate (it keys every stored sender hash and ip block), and the submit
+    # token, GITHUB_TOKEN or admin settings were set on purpose.
+    local _line
+    while IFS= read -r _line; do
+        [[ "$_line" =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]] || continue
+        grep -q "^${BASH_REMATCH[1]}=" "$DATA_DIR/config.env" && continue
+        printf '%s\n' "$_line" >> "$DATA_DIR/config.env" \
+            || { error "Cannot write $DATA_DIR/config.env."; return 1; }
+    done <<< "$prev_env"
     chmod 600 "$DATA_DIR/config.env"
     info "Config written to $DATA_DIR/config.env"
     info "If your secret files are in a different location, edit that file manually."
@@ -704,11 +626,6 @@ EOF
     # paths against the live node after any future rebuild — across ALL products.
     grin_install_secret_sync || warn "Could not install grin-secret-sync timer (non-fatal)."
     info "Secret self-heal installed: $GNS_SYNC_BIN + grin-secret-sync.timer"
-    # Re-apply SEO (canonical/og/sitemap) if a domain was already set; else the
-    # __SITE_URL__ token stays and is resolved at runtime by the page's JS fallback
-    # until Setup Nginx (5) runs and finalizes it.
-    [[ -n "$prev_domain" ]] && _finalize_seo "$prev_domain"
-    _inject_analytics
 
     # Initialise empty DB (schema only)
     info "Initialising stats database..."
@@ -747,12 +664,27 @@ EOF
     env $(cat "$DATA_DIR/config.env" | tr '\n' ' ') python3 "$COLLECTOR_BIN" --export-inflation \
         || warn "issuance.json generation skipped — will be created on first --update run."
 
+    # ── Ecosystem checker, admin package, services, pages, nginx, cron ───────
+    # The pages get the SEO substitution only when a domain is already set; else
+    # the __SITE_URL__ token stays and the page scripts resolve it at runtime
+    # until Setup Nginx (5) finalizes it.
+    info "Installing the ecosystem checker, admin package, services and pages..."
+    local _apply_ok=1
+    if stadm_apply; then
+        stadm_write_stamp
+    else
+        _apply_ok=0
+        warn "Some steps failed (above). Re-run Install, or reopen Global Grin Health to retry."
+    fi
+
     # Fix ownership so Nginx (www-data) can serve all web files
     info "Setting file ownership to www-data..."
     chown -R www-data:www-data "$WWW_DIR"
 
-    # ── Install community node submit server ─────────────────────────────────
-    install_submit_server || true
+    # The first admin login (the TOTP secret goes to this terminal only).
+    if (( _apply_ok )); then
+        stadm_first_password || true
+    fi
 
     log "Stats installed: DATA_DIR=$DATA_DIR WWW_DIR=$WWW_DIR PRICE_DIR=$PRICE_DIR"
     success "Network Stats installed."
@@ -760,7 +692,7 @@ EOF
     echo -e "  ${DIM}Next steps:${RESET}"
     echo -e "  ${GREEN}2${RESET}) Import Data      — backfill 180 days (recommended) or full history"
     echo -e "  ${GREEN}3${RESET}) Start Updates    — enable live 5-min refresh"
-    echo -e "  ${GREEN}5${RESET}) Setup Nginx      — expose on a subdomain"
+    echo -e "  ${GREEN}5${RESET}) Setup Nginx      — expose on a subdomain (adds the /admin/ login)"
     pause
 }
 
@@ -934,8 +866,9 @@ start_updates() {
 
     local eco_cron="" whois_cron=""
     if [[ -f "$ECOSYSTEM_CHECKER_BIN" ]]; then
-        eco_cron="0 * * * * env \$(cat $DATA_DIR/config.env | tr '\\n' ' ') python3 $ECOSYSTEM_CHECKER_BIN --update >> $LOG_DIR/grin_ecosystem.log 2>&1 $CRON_MARKER_ECOSYSTEM"
-        whois_cron="0 3 * * * env \$(cat $DATA_DIR/config.env | tr '\\n' ' ') python3 $ECOSYSTEM_CHECKER_BIN --whois >> $LOG_DIR/grin_ecosystem.log 2>&1 $CRON_MARKER_WHOIS"
+        # Built in lib/06_lib_stats_admin.sh, which also rewrites them on upgrade.
+        eco_cron=$(stadm_eco_cron_line)
+        whois_cron=$(stadm_whois_cron_line)
     fi
 
     (echo "$existing"
@@ -1001,8 +934,9 @@ setup_nginx_stats() {
     else
         echo "STATS_DOMAIN=${stats_domain}" >> "$DATA_DIR/config.env"
     fi
-    _finalize_seo "$stats_domain"
-    _inject_analytics   # re-apply GA tag (SEO step re-copied pristine HTML)
+    # Pages with the SEO substitution, Google tag and the CSP snippet the vhost's
+    # location / includes (written before the vhost so nginx -t finds it).
+    _deploy_stats_pages || { pause; return 1; }
 
     # Write HTTP-only config first — certbot needs nginx to serve the ACME challenge
     info "Creating nginx config for ${stats_domain}..."
@@ -1036,9 +970,11 @@ server {
                     application/javascript text/javascript application/xml
                     image/svg+xml;
 
-    location / {
-        try_files \$uri \$uri/ =404;
-    }
+    # location /, /support, /report and /admin/ (with the page CSP, the admin
+    # proxy and the Cloudflare real-IP list) live in this snippet, which every
+    # install and upgrade rewrites: certbot edits this file, so it is never
+    # regenerated after the first run (lib/06_lib_stats_admin.sh).
+    include /etc/nginx/snippets/grin-stats-locations.conf;
 
     # ── Static assets — basemap geometry, city labels, flag font ──────────────────
     # Country borders do not change, so these are effectively immutable. 30 days
@@ -1109,7 +1045,9 @@ server {
     # ── Community node submission ──────────────────────────────────────────────
     # GET  /submit-token → challenge token (proves server is up; required by POST)
     # POST /add-node     → validate token + probe node + store
-    # Both rate-limited (10 req/min/IP); server enforces its own 2/hour limit on POST.
+    # POST /support, /report (in the locations snippet) → operator inbox, never emailed
+    # All rate-limited (10 req/min/IP); the server enforces its own per-sender limits
+    # (2/hour node submissions, 3/day messages).
     location = /submit-token {
         limit_req        zone=grin_submit burst=5 nodelay;
         limit_req_status 429;
@@ -1161,13 +1099,25 @@ SNIPPET
     # Logrotate: rotate at 10 MB or after 10 days
     _write_nginx_logrotate "stats"
 
-    # Ensure submit server is running — nginx proxies /submit-token and /add-node to it.
-    # Must happen before nginx reload so the backend exists when certbot tests the config.
-    install_submit_server || true
+    # The locations snippet (and the admin rate-limit zones it uses) must exist
+    # before nginx -t. Then the package and both services, restarted so the admin
+    # picks up STATS_DOMAIN; the backends exist before certbot tests the config.
+    stadm_nginx_write_snippets || { pause; return 1; }
+    local _runtime_ok=1
+    if ! stadm_install_runtime; then
+        _runtime_ok=0
+        warn "Admin package / services reported a problem (above); retried on the next start."
+    fi
 
     _nginx_certbot_finish "$NGINX_STATS_CONF" "grin-stats" "$stats_domain" "$ssl_email" || return
     success "Site live:       https://${stats_domain}              (peer map — index.html)"
     success "Stats page:      https://${stats_domain}/stats.html"
+    success "Admin login:     https://${stats_domain}/admin/"
+    # Without the stamp the next toolkit start re-applies what failed above.
+    if (( _runtime_ok )); then
+        stadm_write_stamp
+    fi
+    stadm_first_password || true
     log "Nginx stats config created for ${stats_domain}"
     pause
 }
@@ -1252,25 +1202,44 @@ status_stats() {
         echo -e "  Grin node    ${RED}✗ not detected${RESET}"
     fi
 
-    # Community node submit server
+    # Public server, admin server, community nodes (counts from stats.db)
     echo ""
-    if [[ -f "$SUBMIT_SERVER_BIN" ]]; then
+    if [[ -f "/etc/systemd/system/${SUBMIT_SERVER_SERVICE}.service" ]]; then
         if systemctl is-active "${SUBMIT_SERVER_SERVICE}" &>/dev/null; then
-            echo -e "  Submit srv   ${GREEN}✓ running${RESET}  ${DIM}(port ${SUBMIT_SERVER_PORT})${RESET}"
+            echo -e "  Public srv   ${GREEN}✓ running${RESET}  ${DIM}(port ${SUBMIT_SERVER_PORT} · submit, support, report)${RESET}"
         else
-            echo -e "  Submit srv   ${YELLOW}✗ stopped${RESET}  ${DIM}(systemctl start ${SUBMIT_SERVER_SERVICE})${RESET}"
-        fi
-        local community_path="$DATA_DIR/community_nodes.json"
-        if [[ -f "$community_path" ]]; then
-            local n_main n_test
-            n_main=$(python3 -c "import json,sys; d=json.load(open('$community_path')); print(len(d.get('mainnet',[])))" 2>/dev/null || echo "?")
-            n_test=$(python3 -c  "import json,sys; d=json.load(open('$community_path')); print(len(d.get('testnet',[])))" 2>/dev/null || echo "?")
-            echo -e "  Community    ${DIM}${n_main} mainnet · ${n_test} testnet nodes${RESET}"
-        else
-            echo -e "  Community    ${DIM}no submissions yet${RESET}"
+            echo -e "  Public srv   ${YELLOW}✗ stopped${RESET}  ${DIM}(systemctl start ${SUBMIT_SERVER_SERVICE})${RESET}"
         fi
     else
-        echo -e "  Submit srv   ${DIM}not installed${RESET}"
+        echo -e "  Public srv   ${DIM}not installed${RESET}"
+    fi
+    if [[ -f "/etc/systemd/system/${STADM_ADMIN_SERVICE}.service" ]]; then
+        if systemctl is-active "${STADM_ADMIN_SERVICE}" &>/dev/null; then
+            echo -e "  Admin srv    ${GREEN}✓ running${RESET}  ${DIM}(127.0.0.1:${STADM_ADMIN_PORT} · nginx /admin/)${RESET}"
+        else
+            echo -e "  Admin srv    ${YELLOW}✗ stopped${RESET}  ${DIM}(systemctl start ${STADM_ADMIN_SERVICE})${RESET}"
+        fi
+    else
+        echo -e "  Admin srv    ${DIM}not installed${RESET}"
+    fi
+    if [[ -x "$STADM_CLI_BIN" ]]; then
+        local _st _k _v n_main="?" n_test="?" n_unver="?" n_hidden="?" n_inbox="?" n_users="?" paused=""
+        _st=$("$STADM_CLI_BIN" status 2>/dev/null || true)
+        while IFS="=" read -r _k _v; do
+            case "$_k" in
+                community_mainnet)    n_main="$_v" ;;
+                community_testnet)    n_test="$_v" ;;
+                community_unverified) n_unver="$_v" ;;
+                listings_hidden)      n_hidden="$_v" ;;
+                inbox_new)            n_inbox="$_v" ;;
+                admin_users)          n_users="$_v" ;;
+                submissions_paused)   [[ "$_v" == "1" ]] && paused=" · ${YELLOW}submissions paused${RESET}" ;;
+            esac
+        done <<< "$_st"
+        echo -e "  Community    ${DIM}${n_main} mainnet · ${n_test} testnet nodes (${n_unver} not verified)${RESET}${paused}"
+        echo -e "  Listings     ${DIM}${n_hidden} hidden · inbox ${n_inbox} unread · ${n_users} admin user(s)${RESET}"
+    else
+        echo -e "  Community    ${DIM}admin package not installed (run Install)${RESET}"
     fi
 
     # Google Analytics
@@ -1311,7 +1280,7 @@ configure_analytics() {
     ga_input="${ga_input// /}"
     [[ "$ga_input" == "0" ]] && return
 
-    if [[ -n "$ga_input" ]] && ! [[ "$ga_input" =~ ^G-[A-Z0-9]+$ ]]; then
+    if [[ -n "$ga_input" ]] && ! [[ "$ga_input" =~ ^G-[A-Z0-9]{4,20}$ ]]; then
         warn "Invalid format — expected G-XXXXXXXXX. No changes made."
         pause
         return
@@ -1324,20 +1293,11 @@ configure_analytics() {
         echo "GA_MEASUREMENT_ID=${ga_input}" >> "$DATA_DIR/config.env"
     fi
 
-    # Re-deploy HTML from source so injection starts from a clean base
-    if [[ -d "$WEB_SRC" ]]; then
-        cp "$WEB_SRC/index.html"     "$WWW_DIR/index.html"
-        cp "$WEB_SRC/stats.html"     "$WWW_DIR/stats.html"
-        cp "$WEB_SRC/ecosystem.html" "$WWW_DIR/ecosystem.html"
-        cp "$WEB_SRC/_header.html"   "$WWW_DIR/_header.html"
-        cp "$WEB_SRC/_header.css"    "$WWW_DIR/_header.css"
-        chown www-data:www-data \
-            "$WWW_DIR/index.html" "$WWW_DIR/stats.html" "$WWW_DIR/ecosystem.html" \
-            "$WWW_DIR/_header.html" "$WWW_DIR/_header.css"
-    fi
+    # Re-deploy the pages from source (SEO, Google tag, CSP), then reload nginx for
+    # the new policy: the GA hosts are allowed only while a tag is configured.
+    _deploy_stats_pages reload || { pause; return 1; }
 
     if [[ -n "$ga_input" ]]; then
-        _inject_analytics
         success "Google Analytics updated: ${ga_input}"
     else
         success "Google Analytics removed."
@@ -1941,13 +1901,14 @@ show_menu_a() {
     echo -e "  ${GREEN}5${RESET})   Setup Nginx      ${DIM}HTTPS subdomain${RESET}  [$ngnx]"
     echo -e "  ${GREEN}6${RESET})   Status"
     echo -e "  ${GREEN}7${RESET})   Google Analytics  ${DIM}inject GA tag into all three pages${RESET}  [$ga_lbl]"
+    echo -e "  ${GREEN}8${RESET})   Admin Web        ${DIM}/admin/ login: create user · unlock · service${RESET}"
     echo -e "  ${YELLOW}Z${RESET})   Stop Updates     ${DIM}disable cron${RESET}"
     echo ""
     echo -e "  ${DIM}0) Back${RESET}"
     echo -e "  ${DIM}[Enter] Refresh menu${RESET}"
     echo ""
     echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-    echo -ne "${BOLD}Select [0-7, Z]: ${RESET}"
+    echo -ne "${BOLD}Select [0-8, Z]: ${RESET}"
 }
 
 show_menu_b() {
@@ -2114,6 +2075,7 @@ run_menu_a() {
             5) setup_nginx_stats          || true ;;
             6) status_stats               || true ;;
             7) configure_analytics        || true ;;
+            8) stadm_admin_menu           || true ;;
             Z) stop_updates               || true ;;
             0) break                               ;;
             "") ;;  # Enter = refresh menu
@@ -2202,4 +2164,12 @@ run_interactive() {
     done
 }
 
+# --apply-upgrade: re-apply the stats site after a toolkit update (called by the
+# toolkit start and hub 08 Self-Update). No-op when nothing changed or the stats
+# site is not installed here.
+if [[ "${1:-}" == "--apply-upgrade" ]]; then
+    stadm_auto_upgrade || exit 1
+    exit 0
+fi
+stadm_auto_upgrade || pause
 run_interactive

@@ -312,11 +312,13 @@ class BlockManager {
       const blocks7d = this.db.prepare(
         "SELECT COUNT(*) as count, COALESCE(SUM(reward), 0) as reward FROM blocks WHERE status != 'orphaned' AND created_at > unixepoch() - 7 * 86400"
       ).get();
-      // Orphans FOUND in the last 24h — the homepage Integrity lamp's window. Same predicate as
-      // AlertMonitor.checkOrphanedBlocks, so the lamp and the operator alert agree. Never "the
-      // newest N blocks": on a slow pool that keeps one orphan lit for weeks.
-      const orphans24h = this.db.prepare(
-        "SELECT COUNT(*) as count FROM blocks WHERE status = 'orphaned' AND found_at > unixepoch() - 86400"
+      // Orphans DETECTED in the last 60 min — the homepage Integrity lamp's window. Keyed on
+      // orphaned_at, never found_at: the sweep marks a block orphaned only at confirm depth
+      // (~1 day after it was found), so a found_at window this short could never light.
+      // Short on purpose: the public lamp flags a fresh event, the operator alert
+      // (AlertMonitor.checkOrphanedBlocks, 24 h on the same column) carries the longer memory.
+      const orphans1h = this.db.prepare(
+        "SELECT COUNT(*) as count FROM blocks WHERE status = 'orphaned' AND orphaned_at > unixepoch() - 3600"
       ).get();
 
       return {
@@ -330,7 +332,7 @@ class BlockManager {
         blocks_7d: blocks7d.count,
         reward_24h: blocks24h.reward,
         reward_7d: blocks7d.reward,
-        orphans_24h: orphans24h.count
+        orphans_1h: orphans1h.count
       };
     } catch (err) {
       console.error(`Error fetching pool stats: ${err.message}`);
@@ -346,7 +348,7 @@ class BlockManager {
         reward_24h: 0,
         reward_7d: 0,
         // null, not 0: a failed read must not light the lamp green ("no orphans").
-        orphans_24h: null
+        orphans_1h: null
       };
     }
   }

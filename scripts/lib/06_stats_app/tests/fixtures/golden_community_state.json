@@ -1,0 +1,22 @@
+[
+ [
+  "mainnet",
+  "http://xyz.onion",
+  1
+ ],
+ [
+  "mainnet",
+  "https://comm1.example.net",
+  0
+ ],
+ [
+  "mainnet",
+  "https://comm2.example.net/",
+  0
+ ],
+ [
+  "testnet",
+  "https://tcomm.example.net",
+  0
+ ]
+]

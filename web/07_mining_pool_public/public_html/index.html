@@ -133,17 +133,18 @@
                                 </div>
                             </div>
                             <div class="readouts">
-                                <!-- Four readouts (2×2), one big figure + one small qualifier each.
-                                     Was six: Last block and Blocks found had tiles of their own and are
-                                     now the Blocks · 24h sub-line; the 7-day count lives on the blocks
-                                     page only; Confirmed gained the still-maturing GRIN.
+                                <!-- Four readouts: two half tiles, then two full-row (.wide) tiles —
+                                     wide tiles go in pairs so the 2-column grid has no hole. The
+                                     last-block age is the Blocks · 24h sub-line; the 7-day count
+                                     lives on the blocks page only. GRIN amounts carry no unit
+                                     suffix: the ツ in the label is the unit, the exact amount is on hover.
                                      A paired tile reads "A / B" in the label and "a / b" in the
                                      value, so the slash is never read as "a out of b". -->
                                 <div class="counters">
                                     <div class="counter"><div class="k">Block height</div><div class="v num" id="c-height">—</div></div>
                                     <div class="counter alt"><div class="k">Miners / Workers</div><div class="v num"><span id="c-miners">—</span> / <span id="c-workers">—</span></div></div>
-                                    <div class="counter"><div class="k">Blocks · 24h / All time</div><div class="v num"><span id="c-blocks24">—</span> / <span id="c-total">—</span> <small id="c-last">—</small></div></div>
-                                    <div class="counter alt"><div class="k">Immature / Confirmed</div><div class="v num"><span id="c-immature">—</span> / <span id="c-reward">—</span> <small>GRIN</small></div></div>
+                                    <div class="counter wide"><div class="k">Blocks · 24h / All time</div><div class="v num"><span id="c-blocks24">—</span> / <span id="c-total">—</span> <small id="c-last">—</small></div></div>
+                                    <div class="counter alt wide"><div class="k">Immature / Confirmed / Paid ツ</div><div class="v num"><span id="c-immature">—</span> / <span id="c-reward">—</span> / <span id="c-paid">—</span></div></div>
                                 </div>
                                 <div class="ledbar-wrap">
                                     <div class="ledbar-title">Share quality — live sessions <span id="led-note"></span></div>

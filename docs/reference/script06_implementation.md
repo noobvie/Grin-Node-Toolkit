@@ -25,8 +25,9 @@
 > `public/css/tiny-explorer.css`, `test/test-seo.js` and the nginx vhost in
 > `scripts/lib/06d_tiny_explorer.sh` — the sitemap, robots and JSON-LD output in it were
 > read from the handlers ACTUALLY RUN, not from the source.
+> 2026-11-24, PARTIAL — *Ecosystem status page — operator-hidden entries* only, rewritten against `08_lib_ecosystem_hide.sh`, `gstats/legacy_import.py`, `gstats/render.py` and `cli.py` in the working tree that day.
 > The rest of this doc is still never systematically verified.
-> **Product code last changed:** 2026-10-27 — `web/06d_tiny_explorer/` and `scripts/lib/06d_tiny_explorer.sh` (**node availability page** `/availability`, `/api/availability[/history]`, config key `availability_dir`, sitemap gate and footer link; uncommitted); 2026-09-26 — `scripts/lib/06_collector.py` (**peer counts windowed by `last_connected`**: the collector read a nonexistent `last_seen` and stamped every stored Healthy peer "now", inflating every week/month/year node count; one-off stamp repair); 2026-09-25 — `web/06d_tiny_explorer/` (**node circuit breaker + serve-stale** for archive-node compaction stalls; busy node → 503 not 404; `getLatest` no longer caches `[]`); 2026-09-18 — `web/06d_tiny_explorer/public/` (Slate Inspector: per-role next-move guides with wallet commands, encryption rule corrected — every grin-wallet reply is sealed; Proof Verifier: proof is automatic with `send -d`, standard flow only, "not on chain" no longer reads as "never confirmed"); 2026-09-10 — `web/06d_tiny_explorer/` (**crawl surface**: generated `/sitemap.xml` + `/robots.txt` routes, `noindex, follow` on block/kernel/output and the 404, `WebApplication` JSON-LD for the six tools, homepage `<h1>`, duplicate `<h1>` removed from the three entity shells, analytics on the 404, `/mining` description updated for payback); 2026-09-10 — `web/06d_tiny_explorer/` (mining calculator: **capital payback card + hardware-cost input**, setup form rebuilt as two columns, break-even sub-label explains its scale invariance); 2026-09-10 — `scripts/lib/06d_tiny_explorer.sh` + `web/06d_tiny_explorer/` (**Wallet Checker Tor liveness probe now ON by default for a new install**: two-sided config read-back, `(installs tor)` prompt warning, config-neutral baseline page copy; **prompt catch-all now keeps the default instead of naming `false`, and `read` at EOF declines** — both latent until the flip); 2026-09-10 — `web/06d_tiny_explorer/` (node-check second leg: P2P 3414/13414 TCP probe, composed two-leg verdict, network picker; **assumed API endpoint flipped from 3413 to https/443 for host names**, retry inverted); 2026-09-09 — `web/06d_tiny_explorer/` (mining calculator: number-of-units multiplier, `/api/price` fallback, blocker copy, first test suite for the money maths); 2026-09-09 — `web/06_stats_map/stats/index.html` (antimeridian seam repair, land+mesh basemap, city-label cull, trimmed maxBounds, Vietnam flag fill + East Sea islands + Saigon relabel); 2026-09-09 — `scripts/lib/06d_tiny_explorer.sh` (tor install + probe status row) and `web/06d_tiny_explorer/` (probe-aware page copy); 2026-09-09 — `web/06d_tiny_explorer/` (node-check assumed-port retry); 2026-09-08 — `web/06d_tiny_explorer/public/` (mining calculator presets); 2026-09-07 — `scripts/lib/06d_tiny_explorer.sh` (deploy/restart lifecycle); 2026-09-06 — `scripts/06_global_grin_health.sh`, `scripts/lib/06*`, `web/06_stats_map/`, `web/06d_tiny_explorer/`
+> **Product code last changed:** 2026-11-24 — `scripts/lib/06_stats_app/`, `06_lib_stats_*.sh`, `06_ecosystem_checker.py`, `web/06_stats_map/` (**ecosystem admin**: hide list moved into `stats.db`, as-built in `script06_implementation_ecosystem_admin.md`; uncommitted); 2026-10-27 — `web/06d_tiny_explorer/` and `scripts/lib/06d_tiny_explorer.sh` (**node availability page** `/availability`, `/api/availability[/history]`, config key `availability_dir`, sitemap gate and footer link; uncommitted); 2026-09-26 — `scripts/lib/06_collector.py` (**peer counts windowed by `last_connected`**: the collector read a nonexistent `last_seen` and stamped every stored Healthy peer "now", inflating every week/month/year node count; one-off stamp repair); 2026-09-25 — `web/06d_tiny_explorer/` (**node circuit breaker + serve-stale** for archive-node compaction stalls; busy node → 503 not 404; `getLatest` no longer caches `[]`); 2026-09-18 — `web/06d_tiny_explorer/public/` (Slate Inspector: per-role next-move guides with wallet commands, encryption rule corrected — every grin-wallet reply is sealed; Proof Verifier: proof is automatic with `send -d`, standard flow only, "not on chain" no longer reads as "never confirmed"); 2026-09-10 — `web/06d_tiny_explorer/` (**crawl surface**: generated `/sitemap.xml` + `/robots.txt` routes, `noindex, follow` on block/kernel/output and the 404, `WebApplication` JSON-LD for the six tools, homepage `<h1>`, duplicate `<h1>` removed from the three entity shells, analytics on the 404, `/mining` description updated for payback); 2026-09-10 — `web/06d_tiny_explorer/` (mining calculator: **capital payback card + hardware-cost input**, setup form rebuilt as two columns, break-even sub-label explains its scale invariance); 2026-09-10 — `scripts/lib/06d_tiny_explorer.sh` + `web/06d_tiny_explorer/` (**Wallet Checker Tor liveness probe now ON by default for a new install**: two-sided config read-back, `(installs tor)` prompt warning, config-neutral baseline page copy; **prompt catch-all now keeps the default instead of naming `false`, and `read` at EOF declines** — both latent until the flip); 2026-09-10 — `web/06d_tiny_explorer/` (node-check second leg: P2P 3414/13414 TCP probe, composed two-leg verdict, network picker; **assumed API endpoint flipped from 3413 to https/443 for host names**, retry inverted); 2026-09-09 — `web/06d_tiny_explorer/` (mining calculator: number-of-units multiplier, `/api/price` fallback, blocker copy, first test suite for the money maths); 2026-09-09 — `web/06_stats_map/stats/index.html` (antimeridian seam repair, land+mesh basemap, city-label cull, trimmed maxBounds, Vietnam flag fill + East Sea islands + Saigon relabel); 2026-09-09 — `scripts/lib/06d_tiny_explorer.sh` (tor install + probe status row) and `web/06d_tiny_explorer/` (probe-aware page copy); 2026-09-09 — `web/06d_tiny_explorer/` (node-check assumed-port retry); 2026-09-08 — `web/06d_tiny_explorer/public/` (mining calculator presets); 2026-09-07 — `scripts/lib/06d_tiny_explorer.sh` (deploy/restart lifecycle); 2026-09-06 — `scripts/06_global_grin_health.sh`, `scripts/lib/06*`, `web/06_stats_map/`, `web/06d_tiny_explorer/`
 > 06d has a test suite (`web/06d_tiny_explorer/test/`, 232 assertions across 6 suites — count read from `node test/run-all.js` on 2026-09-10), but it tests the code, not this doc.
 > **Scope:** what the running code does — the Tiny Explorer (06d) and its tools, the peer map and collector fixes, the self-hosted basemap as built — plus the Build notes. The plans and rationale are `script06_design.md`. Headings are by subject, not by date; the dated detail inside each section is evidence (what was measured, when).
 
@@ -1658,30 +1659,31 @@ default agent is `keepAlive:true` / `maxSockets:Infinity`. Its client verdict ca
 
 ### Ecosystem status page — operator-hidden entries (`ecosystem.html`)
 
-- **Why a local file:** the page's entries come from `scripts/lib/06_ecosystem_sites.json` and
-  `06_ecosystem_dev.json`. Both ship with the toolkit, and a tarball self-update overwrites them, so
-  an edit made on the VPS does not survive. The operator's hide list lives beside `stats.db` instead:
-  `/opt/grin/grin-stats/ecosystem_hidden.json`, a JSON array of URLs. Override the path with
-  `GRIN_ECOSYSTEM_HIDDEN`; the default follows the directory of `GRIN_DB_PATH`. The override applies
-  to the checker only — the hub 08 menu always edits the default path, so leave it unset on a VPS.
-- **Checker:** `06_ecosystem_checker.py` (`_load_hidden_urls` / `_drop_hidden`) drops matching
-  entries from both the sites list and the dev list right after loading them. URLs are compared with
-  scheme and host lower-cased and the trailing slash stripped. If the file is missing, it hides
-  nothing. If it is unparsable, the checker logs a `[WARN]` and hides nothing, so a bad edit can
-  never blank the page. Toolkit services added through `GRIN_*_URL` in `config.env` are not
-  filtered; unset the variable to drop one.
-- **Operator side:** Admin & Maintenance (hub 08) → `E` Ecosystem Page Entries
-  (`scripts/lib/08_lib_ecosystem_hide.sh`, functions `ecohide_*`). It lists the deployed sidecars
-  beside `/usr/local/bin/grin-ecosystem-checker`, falling back to the toolkit copy, numbered by
-  category with `[hidden]` marks. Typing a number toggles that entry. Hidden URLs that no longer
-  match any entry are listed last, so they can still be un-hidden. Writes are atomic: a temp file
-  in the same directory, given the stats dir's owner and mode 0644, then `mv`. An unparsable list is
-  reported and left untouched, never overwritten.
-- **When it shows:** on the next checker run, which is the hourly cron at :00 when Live Updates
-  are on. `r` on the same screen runs the checker immediately, using the same command as Import
-  Data → `l`.
+**Status:** built, not VPS-tested. The hide list is now part of the ecosystem admin; the full as-built
+(web admin, support inbox, accuracy checks, install / upgrade) is
+[script06_implementation_ecosystem_admin.md](script06_implementation_ecosystem_admin.md).
+
+- **Why not the shipped files:** the page's entries come from `scripts/lib/06_ecosystem_sites.json` and
+  `06_ecosystem_dev.json`. Both ship with the toolkit and a tarball self-update overwrites them, so an
+  edit made on the VPS would not survive. Every operator choice (hide, caution, verified, name, category,
+  order, local entries) is stored in `stats.db` as an override keyed by URL key (scheme + host
+  lower-cased, trailing slash stripped) and laid over the shipped entry at render time.
+- **The old file:** `/opt/grin/grin-stats/ecosystem_hidden.json` (like `community_nodes.json`) is
+  imported into `stats.db` once, then renamed `*.imported` and never read again.
+  `GRIN_ECOSYSTEM_HIDDEN` only points that one-time import at another path.
+- **Operator side:** the web admin (`https://<stats domain>/admin/` → Listings), or Admin & Maintenance
+  (hub 08) → `E` Ecosystem Page Entries (`scripts/lib/08_lib_ecosystem_hide.sh`), a front end to
+  `gstats-admin list|hide|unhide`: numbered by category with hidden marks, typing a number toggles that
+  entry, and an override whose entry left the shipped list shows as "(no longer listed)" so it can still
+  be un-hidden. Every change is audited and undoable from the admin's Audit screen.
+- **When it shows:** at once — the admin and hub 08 `E` rebuild `ecosystem.json` from the store with no
+  network call (`gstats-admin render`). `r` on the hub 08 screen runs the full network check, under the
+  hourly cron's lock.
+- Toolkit services added through `GRIN_*_URL` in `config.env` are not admin listings; unset the variable
+  to drop one.
 - **Dropped is not deleted:** a hidden entry's `ecosystem_service_history` row stays in `stats.db`.
-  Un-hiding the entry resumes its uptime-days count from the original first-seen time.
+  Un-hiding the entry resumes its uptime-days count from the original first-seen time; if its last check
+  result is more than 2 h older than the last full run, it shows "Not checked yet" until the next run.
 
 ## Runbook
 

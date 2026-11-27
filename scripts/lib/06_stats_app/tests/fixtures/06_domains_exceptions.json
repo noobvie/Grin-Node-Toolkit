@@ -1,0 +1,4 @@
+{
+  "example.mw":  { "registered": "2020-01-01", "expires": "2030-01-01" },
+  "example.com": { "registered": "2015-01-01", "expires": "2020-01-01" }
+}

@@ -307,6 +307,12 @@ body {
      width (cqw) so a long value like block height self-shrinks instead of overflowing. */
   min-width: 0; overflow: hidden; container-type: inline-size;
 }
+/* Full-row tile: three compact GRIN figures ("1.2K / 53.5K / 3.4M") need more than a half-width
+   tile gives on a phone. Wide tiles come in a PAIR so the 2-column grid never leaves a hole.
+   ~19 mono characters at ~0.63em each ≈ 12em, so the figure is sized to fit 100cqw (7.5cqw),
+   not the half-tile 11cqw — still the 24px cap on desktop. */
+.counter.wide { grid-column: 1 / -1; }
+.counter.wide .v { font-size: clamp(14px, 7.5cqw, 24px); }
 .counter .k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--text-mute); }
 .counter .v {
   font-family: var(--mono); font-size: clamp(14px, 11cqw, 24px); font-weight: 700; letter-spacing: .03em;

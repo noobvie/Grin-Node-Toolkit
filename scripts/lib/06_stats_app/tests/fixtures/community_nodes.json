@@ -1,0 +1,9 @@
+{"mainnet": [
+  {"url": "https://comm1.example.net", "submitted_ts": 1, "fail_count": 0, "verified": true},
+  {"url": "https://comm2.example.net/", "submitted_ts": 2, "fail_count": 3},
+  {"url": "https://dying.example.net", "submitted_ts": 3, "fail_count": 167},
+  {"url": "https://api.example.com", "submitted_ts": 4, "fail_count": 0},
+  {"url": "http://xyz.onion", "submitted_ts": 5, "fail_count": 0}
+], "testnet": [
+  {"url": "https://tcomm.example.net", "submitted_ts": 6, "fail_count": 0, "note": "kept"}
+]}

@@ -298,6 +298,23 @@
   }
   .status-ok   { color: var(--green); font-weight: 700; }
   .status-fail { color: var(--red);   font-weight: 700; }
+  /* Failed once or twice after being up: not shown as down until 3 in a row. */
+  .status-unstable { color: var(--orange); font-weight: 700; cursor: help; }
+  /* Added or shown again since the last hourly run: no result yet. */
+  .status-pending  { color: var(--muted);  font-weight: 700; cursor: help; }
+  .exp-manual { color: var(--muted); font-style: italic; cursor: help; }
+  .stale-banner {
+    margin: 14px auto 0;
+    max-width: 860px;
+    padding: 10px 14px;
+    border: 1px solid var(--orange);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--orange) 8%, transparent);
+    color: var(--orange);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .stale-banner[hidden] { display: none; }
   .dns-no-resolve { font-size: 11px; color: var(--red); font-style: italic; padding: 2px 0; }
 
   /* ── Submit strip — two-column body ─────────────────────────────────────── */
@@ -487,6 +504,22 @@
   .svc-stock-ok      { color: var(--green);  font-weight: 700; font-size: 11px; }
   .svc-stock-out     { color: var(--orange); font-weight: 700; font-size: 11px; }
   .svc-stock-unknown { color: var(--muted);  font-size: 11px; }
+  .svc-uptime { color: var(--muted); font-family: monospace; white-space: nowrap; cursor: help; }
+  .svc-unmaintained {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    border: 1px solid var(--muted);
+    border-radius: 4px;
+    vertical-align: 1px;
+    cursor: help;
+  }
+  .ext-node-synced { color: var(--muted); }
+  .ext-node-behind { color: var(--orange); }
+  .ext-node-stuck  { color: var(--red); }
   .svc-verified {
     display: inline-block;
     margin-left: 6px;
@@ -536,6 +569,32 @@
     font-size: 12px;
     line-height: 1.5;
   }
+
+  /* Exchange market line (from the exchange's own public API) */
+  .svc-market { font-size: 11px; color: var(--muted); }
+  .svc-market-none { font-size: 11px; color: var(--muted); font-style: italic; }
+  .svc-market-stale {
+    display: inline-block;
+    padding: 0 5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--orange);
+    border: 1px solid var(--orange);
+    border-radius: 4px;
+  }
+
+  /* Public changelog */
+  #changelog details { padding: 10px 20px 12px; }
+  #changelog [hidden] { display: none; }
+  #changelog summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  #changelog ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  #changelog li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0;
+                  border-top: 1px solid var(--border); font-size: 12px; }
+  #changelog .cl-date { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #changelog .cl-caution_set, #changelog .cl-removed, #changelog .cl-hidden { color: var(--orange); }
+  #changelog .cl-verified { color: var(--green); }
+  #changelog .cl-name { overflow-wrap: anywhere; }
+  #changelog-more { margin-top: 8px; }
 
   /* ── Collapsible hint panels ────────────────────────────────────────────── */
   .hint-btn {
@@ -659,7 +718,11 @@
     .eco-sum-value { font-size: 18px; }
     .svc-row { flex-wrap: wrap; gap: 4px; }
     .svc-name { min-width: 0; }
-    .svc-meta { flex-wrap: wrap; }
+    /* The meta line (market line, report link) wraps inside the row instead of
+       running past the card edge, where the card clips it. */
+    .svc-meta { flex-wrap: wrap; flex-shrink: 1; min-width: 0; max-width: 100%; }
+    .svc-name { flex-shrink: 1; }
+    .svc-name, .svc-caution-note { overflow-wrap: anywhere; }
     .ss-hint { display: none; }
   }
 </style>
@@ -694,6 +757,7 @@
 </div>
 
 <main>
+  <div id="stale-banner" class="stale-banner" role="status" hidden></div>
 
   <section style="max-width:860px;margin:0 auto 4px;padding:18px 24px 0;font-size:12px;color:var(--muted);line-height:1.7;">
     <h1 style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px;">Grin Ecosystem Status</h1>
@@ -858,6 +922,15 @@ seeds = ["grincoin.org:3414", "main.gri.mw:3414", "main-seed.grin.money:3414"]</
     <div id="svc-body"><div class="placeholder">Loading…</div></div>
   </div>
 
+  <!-- ── Public changelog (js/changelog.js; hidden until data/changelog.json has entries) ── -->
+  <div class="card" id="changelog" hidden>
+    <details>
+      <summary>Changelog: recent changes to the listings</summary>
+      <ul id="changelog-list"></ul>
+      <button type="button" class="report-link" id="changelog-more" hidden>Show more</button>
+    </details>
+  </div>
+
 </main>
 
 <footer>
@@ -867,397 +940,7 @@ seeds = ["grincoin.org:3414", "main.gri.mw:3414", "main-seed.grin.money:3414"]</
   <a href="https://github.com/noobvie/Grin-Node-Toolkit" target="_blank" rel="noopener">Grin Node Toolkit</a>
 </footer>
 
-<script>
-// Fallback: resolve __SITE_URL__ in canonical/og meta from the live origin if the
-// deploy step hasn't substituted it yet (JSON-LD is fixed at deploy time).
-(function fixSiteUrl() {
-  const origin = location.origin;
-  const canon = document.querySelector('link[rel="canonical"]');
-  if (canon && canon.href.includes("__SITE_URL__")) canon.href = canon.getAttribute("href").replace(/__SITE_URL__/g, origin);
-  document.querySelectorAll('meta[content*="__SITE_URL__"]').forEach(m =>
-    m.setAttribute("content", m.getAttribute("content").replace(/__SITE_URL__/g, origin))
-  );
-})();
-
-const REFRESH_MS = 60 * 60 * 1000; // match hourly cron
-
-function esc(s) {
-  return String(s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-// ── Theme ──────────────────────────────────────────────────────────────────
-const THEME_LABELS = {
-  dark:   "◼ Default",
-  light:  "◻ Light",
-  matrix: "▓ Matrix",
-  hp:     "✦ Harry Potter",
-};
-
-function applyTheme(t) {
-  if (t === 'dark') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', t);
-  localStorage.setItem('grin-theme', t);
-  document.querySelectorAll('.tm-item').forEach(b => b.classList.toggle('active', b.dataset.theme === t));
-  document.getElementById('theme-pill-btn').textContent = (THEME_LABELS[t] || THEME_LABELS.dark) + ' ▾';
-  document.getElementById('theme-menu').classList.remove('open');
-}
-
-// Set data-theme early to avoid flash; full sync runs after DOM ready below.
-(function () {
-  const saved = localStorage.getItem('grin-theme') || 'matrix';
-  if (saved !== 'dark') document.documentElement.setAttribute('data-theme', saved);
-})();
-
-applyTheme(localStorage.getItem('grin-theme') || 'matrix');
-
-document.getElementById('theme-pill-btn').addEventListener('click', e => {
-  e.stopPropagation();
-  document.getElementById('theme-menu').classList.toggle('open');
-});
-document.addEventListener('click', () => document.getElementById('theme-menu').classList.remove('open'));
-document.querySelectorAll('.tm-item').forEach(btn => {
-  btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
-});
-
-// ── Submit strip — collapsed by default, state persisted in localStorage ──
-(function () {
-  const strip  = document.getElementById('submit-strip');
-  const toggle = document.getElementById('submit-strip-toggle');
-  if (!strip || !toggle) return;
-  if (localStorage.getItem('eco-submit-open') === '1') strip.classList.add('open');
-  toggle.addEventListener('click', () => {
-    const open = strip.classList.toggle('open');
-    localStorage.setItem('eco-submit-open', open ? '1' : '0');
-  });
-})();
-
-// ── Data fetch ─────────────────────────────────────────────────────────────
-async function fetchJSON(url) {
-  const r = await fetch(url + '?t=' + Date.now());
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
-
-// ── Expiry helpers ─────────────────────────────────────────────────────────
-function expiryClass(days) {
-  if (days === null || days === undefined) return 'exp-unknown';
-  if (days <= 30)  return 'exp-danger';
-  if (days <= 90)  return 'exp-warn';
-  return 'exp-ok';
-}
-
-function expiryLabel(regStr, expStr, days) {
-  const cls = expiryClass(days);
-  const parts = [];
-  if (regStr) parts.push(`registered ${esc(regStr)}`);
-  if (expStr)  parts.push(`expires ${esc(expStr)}`);
-  if (days !== null && days !== undefined) parts.push(`renew in ${days}d`);
-  if (!parts.length) return '<span class="exp-unknown">Domain expiration: —</span>';
-  return `<span class="${cls}">Domain ${parts.join(', ')}</span>`;
-}
-
-// ── DNS seed rendering ─────────────────────────────────────────────────────
-function renderDnsSeeds(data) {
-  const warnings = [];
-
-  for (const net of ['mainnet', 'testnet']) {
-    const el = document.getElementById('dns-' + net);
-    if (!el || !data[net]) continue;
-
-    el.innerHTML = data[net].map(host => {
-      // Collect expiry warnings
-      if (host.expiry_days !== null && host.expiry_days !== undefined && host.expiry_days <= 30) {
-        warnings.push(`<strong>${esc(host.host)}</strong> expires in ${host.expiry_days} day${host.expiry_days === 1 ? '' : 's'} (${esc(host.expiry_str || '?')})`);
-      }
-
-      const expiryHtml = expiryLabel(host.registered_str, host.expiry_str, host.expiry_days);
-
-      const ipRows = host.ips && host.ips.length
-        ? host.ips.map(ip => {
-            const icon    = ip.ok ? '<span class="status-ok">✓</span>' : '<span class="status-fail">✗</span>';
-            return `<div class="dns-seed-ip-row">${icon} ${esc(ip.ip)}</div>`;
-          }).join('')
-        : `<div class="dns-no-resolve">${host.note ? esc(host.note) : 'DNS resolution failed'}</div>`;
-
-      const expiring = host.expiry_days !== null && host.expiry_days !== undefined && host.expiry_days <= 30;
-      return `<div class="dns-seed-host${expiring ? ' dns-seed-host-expiring' : ''}">
-  <div class="dns-seed-hostname">${esc(host.host)}</div>
-  <div class="dns-seed-expiry">${expiryHtml}</div>
-  ${ipRows}
-</div>`;
-    }).join('');
-  }
-
-  // Warning banner
-  const banner = document.getElementById('dns-warning');
-  if (warnings.length) {
-    banner.innerHTML = '⚠ Domain expiry warning — ' + warnings.join(' &nbsp;·&nbsp; ');
-    banner.classList.add('visible');
-  } else {
-    banner.classList.remove('visible');
-  }
-}
-
-// ── External node rendering ────────────────────────────────────────────────
-function renderExternalNodes(data) {
-  for (const net of ['mainnet', 'testnet']) {
-    const el = document.getElementById('ext-' + net);
-    if (!el || !data[net]) continue;
-    if (!data[net].length) {
-      el.innerHTML = '<div class="placeholder">No data</div>';
-      continue;
-    }
-    const PROTO_META = {
-      tor: { sep: '🧅 Tor',  badge: '.onion' },
-      i2p: { sep: '🔒 I2P',  badge: '.i2p'   },
-    };
-    let lastProto = null;
-    el.innerHTML = data[net].map(node => {
-      const proto = node.protocol || 'https';
-      const icon = node.ok
-        ? '<span class="status-ok">✓</span>'
-        : '<span class="status-fail">✗</span>';
-      const ms = node.ok && node.response_ms != null
-        ? `<span class="svc-ms">${node.response_ms}ms</span>`
-        : '<span class="svc-ms svc-down">—</span>';
-      const height = node.ok
-        ? (node.tip_height != null
-            ? `<span class="ext-node-sep">|</span><span class="ext-node-height">height ${node.tip_height.toLocaleString()}</span>`
-            : `<span class="ext-node-sep">|</span><span class="ext-node-height" style="color:var(--muted)">height unavailable</span>`)
-        : '';
-      const pm    = PROTO_META[proto];
-      const protoBadge = pm ? ` <span class="ext-node-onion-badge">${pm.badge}</span>` : '';
-      // Submissions go live instantly; until the operator verifies one it carries
-      // a visible warning rather than looking like a curated node.
-      const commBadge  = !node.community ? ''
-        : node.verified === true
-          ? ` <span class="ext-node-community-badge">community</span>`
-          : ` <span class="ext-node-unverified-badge" title="Added through the public submit form. The site operator has not checked who runs it.">⚠ user submitted · not verified</span>`;
-      const badge = protoBadge + commBadge;
-      let sep = '';
-      if (pm && proto !== lastProto) {
-        sep = `<div class="ext-node-onion-sep">${pm.sep}</div>`;
-      }
-      lastProto = proto;
-      return `${sep}<div class="ext-node-row"><div class="ext-node-host">${icon} ${esc(node.host)}${badge}</div><div class="ext-node-meta">${ms}${height}</div></div>`;
-    }).join('');
-  }
-}
-
-// ── Service rendering ──────────────────────────────────────────────────────
-function renderServices(services) {
-  const el = document.getElementById('svc-body');
-  if (!services || !services.length) {
-    el.innerHTML = '<div class="placeholder">No service data yet</div>';
-    return;
-  }
-
-  // Group by category preserving order
-  const cats = [];
-  const catMap = {};
-  for (const s of services) {
-    if (!catMap[s.category]) {
-      catMap[s.category] = [];
-      cats.push(s.category);
-    }
-    catMap[s.category].push(s);
-  }
-
-  let html = '';
-  for (const cat of cats) {
-    let catNote = '';
-    if (cat === 'Development progress') {
-      catNote = ' <span class="svc-cat-note">— last release / commit date</span>';
-    }
-    html += `<div class="svc-category-header">${esc(cat)}${catNote}</div>`;
-    if (cat === 'Exchange') {
-      html += '<div class="svc-callout" role="note"><span class="svc-callout-icon">⚠</span>'
-        + '<strong>Trade carefully.</strong> A listing here is not an endorsement — '
-        + 'only exchanges marked <strong>✓ Verified</strong> have been tested with real funds by Grin forum members, '
-        + 'and even those can change without warning. '
-        + 'Send a small test amount first, buy gradually rather than all at once, '
-        + 'and withdraw to your own wallet.</div>';
-    }
-    for (const s of catMap[cat]) {
-      const icon   = s.ok ? '<span class="status-ok">✓</span>' : '<span class="status-fail">✗</span>';
-      const ms     = s.ok && s.response_ms != null ? `<span class="svc-ms">${s.response_ms}ms</span>` : '<span class="svc-ms svc-down">—</span>';
-      const sinceText = s.since || s.registered_str;
-      const since  = cat === 'Development progress'
-        ? (sinceText ? `<span class="svc-since">Online since ${esc(sinceText)}</span>` : '')
-        : `<span class="svc-since">Online since ${sinceText ? esc(sinceText) : '—'}</span>`;
-      const verified = s.verified === true
-        ? '<span class="svc-verified" title="Tested with real trades by Grin forum members. An exchange can change without warning, so still start small.">✓ Verified</span>'
-        : '';
-      const caution = typeof s.caution === 'string' && s.caution.trim() ? s.caution.trim() : '';
-      const cautionBadge = caution ? '<span class="svc-caution-badge">⚠ Caution</span>' : '';
-      const safeUrl = /^https?:\/\//i.test(s.url) ? s.url : '#';
-      const host    = (() => { try { return new URL(s.url).hostname; } catch(_) { return s.url; } })();
-
-      let extra = '';
-      if (s.type === 'github' || s.type === 'gitea') {
-        if (s.ok && s.git_tag) {
-          const prefix = s.git_kind === 'release' ? 'v' : '#';
-          const tag    = esc(s.git_tag.replace(/^v/, ''));
-          const date   = s.git_date ? ' · ' + esc(s.git_date) : '';
-          extra = `<span class="svc-git">${prefix}${tag}${date}</span>`;
-        }
-      } else if (s.type === 'stock') {
-        if (s.ok) {
-          if (s.in_stock === null || s.in_stock === undefined) {
-            extra = '<span class="svc-stock-unknown">Stock unknown</span>';
-          } else {
-            extra = s.in_stock
-              ? '<span class="svc-stock-ok">In Stock</span>'
-              : '<span class="svc-stock-out">Sold Out</span>';
-          }
-        }
-      }
-
-      let renew = '';
-      if (cat !== 'Development progress' && s.expiry_str != null) {
-        renew = `<span class="svc-renew ${expiryClass(s.expiry_days)}">Renew in ${s.expiry_str}</span>`;
-      }
-
-      const metaContent = cat === 'Development progress'
-        ? `${ms}${extra || since}`
-        : `${ms}${extra || since}${renew}`;
-
-      html += `<div class="svc-row${caution ? ' svc-row-caution' : ''}">
-  <span class="svc-status">${icon}</span>
-  <span class="svc-name">${esc(s.name)}${verified}${cautionBadge}</span>
-  <a class="svc-url" href="${esc(safeUrl)}" target="_blank" rel="noopener" title="${esc(s.url)}">${esc(host)}</a>
-  <span class="svc-meta">${metaContent}</span>
-</div>`;
-      if (caution) html += `<div class="svc-caution-note" role="note">⚠ ${esc(caution)}</div>`;
-    }
-  }
-  el.innerHTML = html;
-}
-
-// ── Summary bar ────────────────────────────────────────────────────────────
-function updateSummary(data) {
-  // Seeds online: count IPs that are ok
-  let seedsOk = 0, seedsTotal = 0;
-  let domainsOk = 0, domainsTotal = 0;
-  for (const net of ['mainnet', 'testnet']) {
-    for (const host of (data.dns_seeds[net] || [])) {
-      domainsTotal++;
-      const allOk = host.ips.length > 0 && host.ips.every(ip => ip.ok);
-      if (allOk) domainsOk++;
-      for (const ip of host.ips) {
-        seedsTotal++;
-        if (ip.ok) seedsOk++;
-      }
-    }
-  }
-  const svcsOk    = (data.services || []).filter(s => s.ok).length;
-  const svcsTotal = (data.services || []).length;
-
-  document.getElementById('sum-seeds').textContent    = `${seedsOk}/${seedsTotal}`;
-  document.getElementById('sum-domains').textContent  = `${domainsOk}/${domainsTotal}`;
-  document.getElementById('sum-services').textContent = `${svcsOk}/${svcsTotal}`;
-
-  const setColor = (id, ok, total) => {
-    const el = document.getElementById(id);
-    el.className = 'eco-sum-value ' + (ok === total ? 'green' : ok < total / 2 ? 'orange' : '');
-  };
-  setColor('sum-seeds',    seedsOk,  seedsTotal);
-  setColor('sum-domains',  domainsOk, domainsTotal);
-  setColor('sum-services', svcsOk,   svcsTotal);
-
-  if (data.updated) {
-    document.getElementById('sum-updated').textContent =
-      new Date(data.updated * 1000).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' UTC';
-  }
-}
-
-// ── Hint toggles ──────────────────────────────────────────────────────────
-document.querySelectorAll('.hint-btn').forEach(btn => {
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    const hint = document.getElementById(btn.dataset.hint);
-    if (!hint) return;
-    const open = hint.classList.toggle('open');
-    btn.classList.toggle('open', open);
-  });
-});
-
-// ── Load and render ────────────────────────────────────────────────────────
-async function load() {
-  try {
-    const data = await fetchJSON('data/ecosystem.json');
-
-    renderDnsSeeds(data.dns_seeds || {mainnet: [], testnet: []});
-    renderExternalNodes(data.external_nodes || {mainnet: [], testnet: []});
-    renderServices(data.services || []);
-    updateSummary(data);
-
-    const ts = data.updated
-      ? new Date(data.updated * 1000).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' UTC'
-      : '';
-    document.getElementById('dns-ts').textContent = ts ? 'Updated ' + ts : '';
-    document.getElementById('ext-ts').textContent = ts ? 'Updated ' + ts : '';
-    document.getElementById('svc-ts').textContent = ts ? 'Updated ' + ts : '';
-  } catch (e) {
-    for (const id of ['dns-mainnet', 'dns-testnet', 'ext-mainnet', 'ext-testnet', 'svc-body']) {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = '<div class="placeholder">No data yet — run the ecosystem checker to generate ecosystem.json</div>';
-    }
-  } finally {
-    document.getElementById('loading').style.display = 'none';
-  }
-}
-
-load();
-setInterval(load, REFRESH_MS);
-
-// ── Community node submission form ─────────────────────────────────────────
-(function () {
-  const form   = document.getElementById('node-submit-form');
-  const btn    = document.getElementById('node-submit-btn');
-  const result = document.getElementById('node-submit-result');
-  if (!form) return;
-
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    btn.disabled     = true;
-    btn.textContent  = 'Checking…';
-    result.textContent = '';
-    result.className   = 'submit-result';
-
-    const url = document.getElementById('node-url-input').value.trim();
-
-    try {
-      // Preflight: get a fresh challenge token — also confirms server is reachable.
-      const tokenResp = await fetch('/submit-token');
-      if (!tokenResp.ok) throw new Error('offline');
-      const { token } = await tokenResp.json();
-
-      btn.textContent = 'Submitting…';
-      const body = new URLSearchParams({ node_url: url, submit_token: token });
-      const resp = await fetch('/add-node', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-      });
-      const data = await resp.json();
-      result.textContent = data.message || (data.ok ? 'Submitted!' : 'Error.');
-      result.className   = 'submit-result ' + (data.ok ? 'ok' : 'err');
-      if (data.ok) document.getElementById('node-url-input').value = '';
-    } catch (err) {
-      const isOffline = err.message === 'offline' || err instanceof TypeError;
-      result.textContent = isOffline
-        ? 'Submit server offline — try again later.'
-        : 'Network error.';
-      result.className = 'submit-result err';
-    } finally {
-      btn.disabled    = false;
-      btn.textContent = 'Submit Node';
-    }
-  });
-})();
-</script>
+<script src="js/changelog.js" defer></script>
+<script src="js/ecosystem.js"></script>
 </body>
 </html>

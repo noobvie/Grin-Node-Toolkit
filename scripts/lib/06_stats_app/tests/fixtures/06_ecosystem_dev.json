@@ -1,0 +1,4 @@
+[
+  {"category": "Development progress", "name": "repo", "url": "https://github.com/o/r", "since": "Mar 2018", "type": "github"},
+  {"category": "Development progress", "name": "mirror", "url": "https://code.example.mw/o/r", "since": null, "type": "gitea"}
+]

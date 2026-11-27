@@ -104,6 +104,7 @@ resolver, the allowlist rules, and what is still open.
 | Doc | What it covers |
 |---|---|
 | [script06_design.md](script06_design.md) · [_implementation](script06_implementation.md) | Global health + price collector, peer map, self-hosted basemap, **06d Tiny Explorer + tools hub**, 06d `/availability` page |
+| [script06_implementation_ecosystem_admin.md](script06_implementation_ecosystem_admin.md) | Global Grin Health **web admin** (`/admin/`, hardened public login, TOTP) — listings / categories / community moderation with audit + undo, support inbox (no email), accuracy checks behind `ecosystem.html`, public changelog + notices, page CSP, install / auto-upgrade, `gstats-admin` CLI, VPS acceptance + rollback (built, not VPS-tested) |
 | [script06_security_audit.md](script06_security_audit.md) | Collector and public stats exposure |
 | [script06b_design.md](script06b_design.md) · [_implementation](script06b_implementation.md) | **GrinScan** explorer — pruned vs archive behaviour |
 

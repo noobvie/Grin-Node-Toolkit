@@ -107,6 +107,91 @@ html[data-theme="light"] .pill-market .v-btc { color: #cf222e; }
 html[data-theme="matrix"] .api-pill-btn { border-color: #008800; color: #00cc44; }
 html[data-theme="matrix"] .api-pill-btn:hover { border-color: #00e5ff; color: #00e5ff; }
 
+/* ── Support button (kept visible on pages that opt out of the data pills) ── */
+.support-pill-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  display: flex; align-items: center;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.support-pill-btn:hover { border-color: var(--grin); color: var(--grin); }
+.support-pill-btn:focus-visible, .sp-btn:focus-visible, .sp-input:focus-visible,
+.report-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ── Support / report dialog (js/support.js) ─────────────────────────────── */
+.sp-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 18px 20px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.sp-dialog::backdrop { background: rgba(0,0,0,0.6); }
+.sp-form h2 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
+.sp-intro, .sp-about { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.sp-about { color: var(--text); overflow-wrap: anywhere; }
+.sp-field { display: block; margin: 0 0 6px; }
+.sp-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--text); }
+.sp-hint { display: block; margin: 0 0 8px; font-size: 11px; color: var(--muted); }
+.sp-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* 16px keeps phones from zooming the page on focus */
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+textarea.sp-input { resize: vertical; min-height: 96px; }
+.sp-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.sp-status { min-height: 1.4em; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.sp-status.sp-err { color: var(--red); }
+.sp-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.sp-btn {
+  min-height: 36px;
+  padding: 6px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--grin);
+  border: 1px solid var(--grin);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.sp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.sp-btn-ghost { color: var(--text); background: transparent; border-color: var(--border); }
+.report-link {
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.report-link:hover { color: var(--grin); }
+
 /* ── Theme picker ────────────────────────────────────────────────────────── */
 .theme-picker { position: relative; }
 .theme-pill-btn {
@@ -151,11 +236,30 @@ body[data-no-pills] .stat-pills > .pill,
 body[data-no-pills] .stat-pills > .api-pill-btn,
 body[data-no-pills] .stat-pills > .pill-sep { display: none; }
 
+/* ── Scheduled notices (js/notices.js) ───────────────────────────────────── */
+.site-notices { display: flex; flex-direction: column; gap: 1px; }
+.site-notice {
+  padding: 8px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--blue, #58a6ff);
+  background: color-mix(in srgb, var(--blue, #58a6ff) 10%, transparent);
+  overflow-wrap: anywhere;
+}
+.site-notice-warn {
+  border-left-color: var(--orange, #d29922);
+  background: color-mix(in srgb, var(--orange, #d29922) 12%, transparent);
+}
+
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 720px) {
   header { grid-template-columns: 1fr; padding: 10px 14px; gap: 8px; }
   .logo h1 { font-size: 14px; }
-  nav { justify-self: center; }
+  /* The header's own nav only: a bare `nav` would also match stats.html's
+     section nav, which justify-self sizes to its content, wider than 360 px. */
+  header > nav { justify-self: center; }
   .header-right { justify-self: auto; }
   .nav-btn { padding: 4px 9px; font-size: 11px; }
 }

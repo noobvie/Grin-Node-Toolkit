@@ -79,3 +79,4 @@ web/051_fidelius/server.js:shared\spin\sis\sv5\.5\.0  STALE_TERM  states the cur
 web/052_accio/gateway/test/store.test.js:release\(\)  COMMENTED_CODE  names the method under test in a section label
 web/07_mining_pool_solo/index.html:panel/chart  DEAD_PATH  prose "panel/chart", not a path
 web/07_mining_pool_solo/index.html:2026-06-27\s14:30\sUTC  DIARY_DATE  format example for the dual-zone stamp, not history
+web/06_stats_map/stats/js/stats.js:00:00\sUTC\s\(seconds\)  DIARY_DATE  chain fact (mainnet launch timestamp), not history; moved from stats.html

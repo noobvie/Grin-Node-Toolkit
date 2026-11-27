@@ -2,19 +2,29 @@
 """
 grin-ecosystem-checker
 ======================
-Checks Grin DNS seeds (TCP) and ecosystem service URLs (HTTP).
-Tracks per-IP uptime and per-domain RDAP expiry in SQLite.
-Writes ecosystem.json for the ecosystem.html status page.
+Hourly run of the Global Grin Health ecosystem checks: DNS seeds (TCP),
+wallet-API nodes, and every listed site and repository. Writes ecosystem.json
+for the ecosystem.html status page.
+
+This file is orchestration only. The checks live in the gstats package
+(gstats.checks: http, domain, node, ownership, runner) and are shared with the
+admin's single-row re-check. Listings (shipped sidecars + operator overrides +
+local entries) and community nodes come from the gstats store in stats.db;
+per-URL results go to eco_check / eco_check_hourly, and the page is built from
+them by gstats.render. The legacy community_nodes.json and ecosystem_hidden.json
+are imported into the store once, on the first run, and renamed to *.imported.
 
 Usage:
-    python3 06_ecosystem_checker.py --update    TCP + HTTP checks + stale RDAP refresh  [default]
-    python3 06_ecosystem_checker.py --init-db   Create DB tables only
-    python3 06_ecosystem_checker.py --whois     Force RDAP refresh for all seed domains
+    python3 06_ecosystem_checker.py --update          every check + stale RDAP refresh  [default]
+    python3 06_ecosystem_checker.py --init-db         create DB tables + run the one-time import
+    python3 06_ecosystem_checker.py --whois           force RDAP refresh for all domains
+    python3 06_ecosystem_checker.py --check-url URL   check one listing now and rebuild the page
 
 Config (env vars — loaded from config.env by cron):
     GRIN_WWW_DATA   default: /var/www/grin-stats/data
     GRIN_DB_PATH    default: /opt/grin/grin-stats/stats.db
-    GRIN_ECOSYSTEM_HIDDEN  default: <dir of GRIN_DB_PATH>/ecosystem_hidden.json
+    GRIN_STATS_LIB  directory holding the gstats package (see _load_stats_package)
+    GITHUB_TOKEN    optional — raises the GitHub API limit from 60 to 5000 an hour
 """
 
 import argparse
@@ -24,32 +34,64 @@ import socket
 import sqlite3
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+
+# ── gstats package ────────────────────────────────────────────────────────────
+# The package lives in 06_stats_app/ beside this file in the repo, and in
+# /usr/local/lib/grin-stats on the VPS (this file is deployed as
+# /usr/local/bin/grin-ecosystem-checker). $GRIN_STATS_LIB overrides both.
+# sys.path is set here rather than through PYTHONPATH because cron and systemd
+# start python3 without one.
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_stats_package():
+    for root in (os.environ.get("GRIN_STATS_LIB", ""),
+                 os.path.join(HERE, "06_stats_app"),
+                 "/usr/local/lib/grin-stats"):
+        if root and os.path.isfile(os.path.join(root, "gstats", "__init__.py")):
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            return
+    print("[ERROR] gstats package not found (set GRIN_STATS_LIB or reinstall "
+          "Global Grin Health)", file=sys.stderr)
+    sys.exit(1)
+
+
+_load_stats_package()
+from gstats import check_results, db as gdb, legacy_import, publish, render, store  # noqa: E402
+from gstats import community as community_store  # noqa: E402
+from gstats.checks import domain, init_legacy_tables, node, ownership, runner  # noqa: E402
+from gstats.urlkey import url_key  # noqa: E402
 
 # ── Config ────────────────────────────────────────────────────────────────────
 
-WWW_DATA     = os.environ.get("GRIN_WWW_DATA",   "/var/www/grin-stats/data")
-DB_PATH      = os.environ.get("GRIN_DB_PATH",   "/opt/grin/grin-stats/stats.db")
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN",   "")  # optional — raises rate limit 60→5000/hr
+WWW_DATA = os.environ.get("GRIN_WWW_DATA", "/var/www/grin-stats/data")
+DB_PATH  = os.environ.get("GRIN_DB_PATH",  "/opt/grin/grin-stats/stats.db")
 
-RDAP_TTL_HOURS = 24   # re-fetch RDAP only when cached value is older than this
-COMMUNITY_NODES_PATH = os.environ.get(
-    "GRIN_COMMUNITY_NODES",
-    os.path.join(os.path.dirname(DB_PATH), "community_nodes.json"),
-)
 FAIL_THRESHOLD = 168  # consecutive failed hourly checks before auto-removing a
                       # community node (168 = 7 days). Tolerates reboots/flaky uplinks.
 
-# ── DNS seed lists ─────────────────────────────────────────────────────────────
+# ── Shipped config ────────────────────────────────────────────────────────────
 # Edit 06_dns_seeds.json to add/remove seeds or update pending-DNS notes.
 # Edit 06_external_nodes.json to add/remove wallet-API nodes.
+# Edit 06_domains_exceptions.json to update hand-typed domain dates on renewal
+# (used only when RDAP and whois both fail, e.g. the .mw ccTLD).
+# Edit 06_ecosystem_sites.json / 06_ecosystem_dev.json to add/remove listings.
+#   type: "http" (default) | "github" | "gitea" | "stock"
+#   since: "Mon YYYY" string shown in UI, or null to omit
+#   verified: true marks a service Grin forum members have traded on with real
+#             funds (UI shows a "Verified" badge); omit it for everything else
+#   caution: "<one sentence>" marks an entry the community has raised concerns
+#            about; the UI shows a "Caution" badge and prints the sentence
+# The sidecars ship with the toolkit (beside this file) and a self-update
+# overwrites them, so the operator's choices (hide, caution, verified, local
+# entries) live in stats.db; gstats.store lays them over the shipped entries.
 
 def _load_json_config(filename):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
+    path = os.path.join(HERE, filename)
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
@@ -61,206 +103,32 @@ _dns_seeds_cfg = _load_json_config("06_dns_seeds.json")
 DNS_SEEDS      = {k: v for k, v in _dns_seeds_cfg.items() if k in ("mainnet", "testnet")}
 DNS_SEED_NOTES = _dns_seeds_cfg.get("notes", {})
 EXTERNAL_NODES = _load_json_config("06_external_nodes.json")
+MANUAL_DATES   = domain.load_manual(HERE)
 
 SEED_PORTS = {"mainnet": 3414, "testnet": 13414}
 
-# ── RDAP fallback for domains with no RDAP support (e.g. .mw ccTLD) ──────────
-# Edit 06_domains_exceptions.json (same directory) to update dates on renewal.
-# A hand-typed date only proves what was true when someone typed it, so a manual
-# expiry that has already passed is never shown as "expired": _manual_fallback()
-# drops it (the page shows "—") and logs a WARN asking for the file to be updated.
-# Only a live RDAP/whois answer may report a domain as expired.
 
-def _date_to_ts(s):
-    """Convert YYYY-MM-DD string to UTC midnight timestamp."""
-    return int(datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
-
-def _load_whois_fallback():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "06_domains_exceptions.json")
+def _listings(conn):
+    """(visible service dicts incl. toolkit services from env, {key: listing item},
+    shipped entries). Exits when the required sites sidecar cannot be read."""
     try:
-        with open(path) as f:
-            raw = json.load(f)
-        return {
-            domain: {
-                "registered_ts": _date_to_ts(v["registered"]) if v.get("registered") else None,
-                "expiry_ts":     _date_to_ts(v["expires"])    if v.get("expires")    else None,
-            }
-            for domain, v in raw.items()
-        }
-    except (FileNotFoundError, json.JSONDecodeError, ValueError, KeyError) as e:
-        print(f"[WARN] 06_domains_exceptions.json load failed: {e} — RDAP fallback disabled", file=sys.stderr)
-        return {}
+        shipped = store.load_all_shipped(HERE)
+        items = store.listings(conn, shipped)
+    except store.ShippedLoadError:
+        sys.exit(1)
+    visible = [x for x in items if not x["hidden"] and x["entry"] is not None]
+    svcs = [x["entry"] for x in visible] + render.toolkit_services()
+    return svcs, {x["key"]: x for x in visible}, shipped
 
-WHOIS_FALLBACK = _load_whois_fallback()
-_STALE_WARNED  = set()
-
-def _manual_fallback(reg, now):
-    """(expiry_ts, registered_ts) from 06_domains_exceptions.json; expiry_ts is None
-    when the domain is not listed or its hand-typed expiry is already in the past."""
-    fb = WHOIS_FALLBACK.get(reg)
-    if not fb:
-        return None, None
-    expiry_ts = fb.get("expiry_ts")
-    if expiry_ts is not None and expiry_ts <= now:
-        if reg not in _STALE_WARNED:
-            _STALE_WARNED.add(reg)
-            print(f"[WARN] 06_domains_exceptions.json: {reg} expiry "
-                  f"{datetime.fromtimestamp(expiry_ts, tz=timezone.utc):%Y-%m-%d} has passed — "
-                  f"ignored; check the registry and update the file", file=sys.stderr)
-        expiry_ts = None
-    return expiry_ts, fb.get("registered_ts")
-
-# ── Community node I/O ─────────────────────────────────────────────────────────
-
-def _load_community_nodes():
-    try:
-        with open(COMMUNITY_NODES_PATH, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        if not isinstance(data, dict):
-            return {"mainnet": [], "testnet": []}
-        return {
-            "mainnet": [n for n in data.get("mainnet", []) if isinstance(n, dict)],
-            "testnet": [n for n in data.get("testnet", []) if isinstance(n, dict)],
-        }
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {"mainnet": [], "testnet": []}
-
-
-def _save_community_nodes(data):
-    tmp = COMMUNITY_NODES_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, separators=(",", ":"))
-    os.replace(tmp, COMMUNITY_NODES_PATH)
-
-# ── Ecosystem services — loaded from JSON sidecar files ────────────────────────
-# Edit 06_ecosystem_sites.json to add/remove service entries (Explorers, Exchanges,
-# Wallets, Community, Miners, Pools, APIs).
-# Edit 06_ecosystem_dev.json to add/remove development progress repos.
-# type: "http" (default) | "github" | "gitea" | "stock"
-# since: "Mon YYYY" string shown in UI, or null to omit
-# verified: true marks a service Grin forum members have traded on with real funds
-#           (UI shows a "Verified" badge); omit it for everything else
-# caution: "<one sentence>" marks an entry the community has raised concerns about;
-#          the UI shows a "Caution" badge and prints the sentence under the row
-
-def _load_json_sidecar(filename, required=False):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, list):
-            raise ValueError(f"expected a JSON array, got {type(data).__name__}")
-        return data
-    except (FileNotFoundError, json.JSONDecodeError, ValueError) as e:
-        level = "ERROR" if required else "WARN"
-        print(f"[{level}] {filename} load failed: {e}", file=sys.stderr)
-        if required:
-            sys.exit(1)
-        return []
-
-ECOSYSTEM_SITES = _load_json_sidecar("06_ecosystem_sites.json", required=True)
-ECOSYSTEM_DEV   = _load_json_sidecar("06_ecosystem_dev.json",   required=False)
-
-# ── Operator-hidden entries ────────────────────────────────────────────────────
-# The two sidecars above ship with the toolkit and a self-update overwrites them,
-# so an operator's "hide this entry" lives in a LOCAL file beside stats.db: a JSON
-# array of URLs, written by hub 08 → Ecosystem Page Entries
-# (lib/08_lib_ecosystem_hide.sh, which normalises URLs the same way). A missing or
-# unreadable file hides nothing — a bad local edit must never blank the page.
-
-ECOSYSTEM_HIDDEN_PATH = os.environ.get(
-    "GRIN_ECOSYSTEM_HIDDEN",
-    os.path.join(os.path.dirname(DB_PATH), "ecosystem_hidden.json"),
-)
-
-def _norm_url(url):
-    """Comparison key: scheme + host lower-cased, trailing slash stripped."""
-    s = str(url).strip()
-    try:
-        p = urllib.parse.urlsplit(s)
-    except ValueError:
-        return s.rstrip("/").lower()
-    return urllib.parse.urlunsplit(
-        (p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, p.fragment)
-    )
-
-def _load_hidden_urls():
-    try:
-        with open(ECOSYSTEM_HIDDEN_PATH, encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, list):
-            raise ValueError(f"expected a JSON array, got {type(data).__name__}")
-        return {_norm_url(u) for u in data if isinstance(u, str) and u.strip()}
-    except FileNotFoundError:
-        return set()
-    except (OSError, json.JSONDecodeError, ValueError) as e:
-        print(f"[WARN] {ECOSYSTEM_HIDDEN_PATH} load failed: {e} — nothing hidden", file=sys.stderr)
-        return set()
-
-def _drop_hidden(entries, hidden):
-    if not hidden:
-        return entries
-    return [e for e in entries
-            if not (isinstance(e, dict) and _norm_url(e.get("url", "")) in hidden)]
-
-_HIDDEN_URLS    = _load_hidden_urls()
-ECOSYSTEM_SITES = _drop_hidden(ECOSYSTEM_SITES, _HIDDEN_URLS)
-ECOSYSTEM_DEV   = _drop_hidden(ECOSYSTEM_DEV,   _HIDDEN_URLS)
-
-def _build_services():
-    """Return full services list, appending operator-deployed toolkit services from env."""
-    svcs = list(ECOSYSTEM_SITES) + list(ECOSYSTEM_DEV)
-    toolkit = [
-        ("GRIN_DROP_URL",         "Grin Drop"),
-        ("GRIN_WASM_URL",         "WASM Wallet"),
-        ("GRIN_WOOCOMMERCE_URL",  "WooCommerce Gateway"),
-    ]
-    for env_var, label in toolkit:
-        url = os.environ.get(env_var, "").strip()
-        if url:
-            svcs.append({"category": "Toolkit", "name": label, "url": url, "since": None})
-    return svcs
-
-# ── Database ───────────────────────────────────────────────────────────────────
+# ── Database ──────────────────────────────────────────────────────────────────
 
 def open_db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=30)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    return conn
+    """stats.db through gstats: WAL, busy timeout, autocommit, eco_* schema current.
+    Autocommit matters: each write below holds the lock only for its own statement,
+    so the submit server is never blocked for the length of a checker run."""
+    return gdb.connect(DB_PATH)
 
-def init_schema(conn):
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS dns_seed_history (
-            host          TEXT    NOT NULL,
-            ip            TEXT    NOT NULL,
-            first_seen_ok INTEGER NOT NULL,
-            last_seen_ok  INTEGER NOT NULL,
-            PRIMARY KEY (host, ip)
-        );
-
-        CREATE TABLE IF NOT EXISTS dns_seed_whois (
-            host          TEXT    PRIMARY KEY,
-            expiry_ts     INTEGER,
-            registered_ts INTEGER,
-            fetched_ts    INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS ecosystem_service_history (
-            url           TEXT    PRIMARY KEY,
-            first_seen_ok INTEGER NOT NULL,
-            last_seen_ok  INTEGER NOT NULL
-        );
-    """)
-    # Migrate existing DB: add registered_ts if the column is missing
-    try:
-        conn.execute("ALTER TABLE dns_seed_whois ADD COLUMN registered_ts INTEGER")
-    except Exception:
-        pass  # column already exists
-    conn.commit()
-
-# ── DNS seed TCP checks ────────────────────────────────────────────────────────
+# ── DNS seed TCP checks ───────────────────────────────────────────────────────
 
 def _tcp_ok(ip, port, timeout=5):
     try:
@@ -270,17 +138,20 @@ def _tcp_ok(ip, port, timeout=5):
         return False
 
 def _check_seed_host(host, port, now, conn):
-    # WHOIS lookup first — needed even when DNS resolution fails (e.g. pending seeds)
-    whois_row = conn.execute(
-        "SELECT expiry_ts, registered_ts FROM dns_seed_whois WHERE host=?", (host,)
-    ).fetchone()
-    expiry_ts     = whois_row[0] if whois_row else None
-    registered_ts = whois_row[1] if whois_row else None
-    if expiry_ts is None:
-        fb_exp, fb_reg = _manual_fallback(_registrable_domain(host), now)
-        expiry_ts     = fb_exp
-        registered_ts = registered_ts or fb_reg
-    expiry_str, expiry_days, registered_str = _format_expiry(expiry_ts, registered_ts, now)
+    # Expiry first — needed even when DNS resolution fails (e.g. pending seeds)
+    info = domain.lookup(conn, host, MANUAL_DATES, now)
+    expiry_ts = info["expiry_ts"]
+    expiry_str, expiry_days, registered_str = domain.format_expiry(
+        expiry_ts, info["registered_ts"], now)
+    base = {
+        "host":           host,
+        "port":           port,
+        "expiry_ts":      expiry_ts,
+        "expiry_str":     expiry_str,
+        "expiry_days":    expiry_days,
+        "registered_str": registered_str,
+    }
+    ownership.manual_date_due(conn, domain.registrable_domain(host), info, now=now)
 
     try:
         addrs = socket.getaddrinfo(host, port, socket.AF_UNSPEC)
@@ -289,16 +160,8 @@ def _check_seed_host(host, port, now, conn):
         ips = []
 
     if not ips:
-        return {
-            "host":           host,
-            "port":           port,
-            "expiry_ts":      expiry_ts,
-            "expiry_str":     expiry_str,
-            "expiry_days":    expiry_days,
-            "registered_str": registered_str,
-            "note":           DNS_SEED_NOTES.get(host),
-            "ips":            [],
-        }
+        return dict(base, note=DNS_SEED_NOTES.get(host), ips=[],
+                    expiry_source=info["source"] if expiry_ts else None)
 
     with ThreadPoolExecutor(max_workers=8) as ex:
         futures = {ex.submit(_tcp_ok, ip, port): ip for ip in ips}
@@ -311,7 +174,6 @@ def _check_seed_host(host, port, now, conn):
             "SELECT first_seen_ok FROM dns_seed_history WHERE host=? AND ip=?",
             (host, ip),
         ).fetchone()
-
         if ok:
             if row:
                 conn.execute(
@@ -328,313 +190,67 @@ def _check_seed_host(host, port, now, conn):
             uptime_days = max(0, (now - first_seen) // 86400)
         else:
             uptime_days = None
-
         ip_entries.append({"ip": ip, "ok": ok, "uptime_days": uptime_days})
 
-    return {
-        "host":           host,
-        "port":           port,
-        "expiry_ts":      expiry_ts,
-        "expiry_str":     expiry_str,
-        "expiry_days":    expiry_days,
-        "registered_str": registered_str,
-        "note":           None,
-        "ips":            ip_entries,
-    }
+    return dict(base, note=None, ips=ip_entries,
+                expiry_source=info["source"] if expiry_ts else None)
 
-def _format_expiry(expiry_ts, registered_ts, now):
-    expiry_str = expiry_days = registered_str = None
-    if expiry_ts is not None:
-        days = (expiry_ts - now) // 86400
-        expiry_str  = datetime.fromtimestamp(expiry_ts,     tz=timezone.utc).strftime("%b %Y")
-        expiry_days = int(days)
-    if registered_ts is not None:
-        registered_str = datetime.fromtimestamp(registered_ts, tz=timezone.utc).strftime("%b %Y")
-    return expiry_str, expiry_days, registered_str
-
-# ── RDAP domain expiry ─────────────────────────────────────────────────────────
-
-def _registrable_domain(host):
-    """Strip subdomains — RDAP only holds records for the registrable domain.
-    e.g. mainnet-seed.grinnode.live → grinnode.live  |  grincoin.org → grincoin.org"""
-    parts = host.split(".")
-    return ".".join(parts[-2:]) if len(parts) >= 2 else host
-
-
-def _parse_rdap_date(s):
-    """Parse ISO 8601 date from RDAP eventDate. Returns UTC timestamp or None."""
-    if not s:
-        return None
-    try:
-        # Normalize timezone suffix and truncate fractional seconds to 6 digits
-        # (microseconds) so Python < 3.11 fromisoformat doesn't reject 7+ digit
-        # precision returned by some RDAP servers (e.g. ".0000000").
-        import re as _re
-        s = s.strip().replace("Z", "+00:00")
-        s = _re.sub(r"(\.\d{6})\d+", r"\1", s)
-        dt = datetime.fromisoformat(s)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return int(dt.timestamp())
-    except ValueError:
-        return None
-
-
-def _parse_whois_date(s):
-    """Parse a date string from raw WHOIS output. Returns UTC timestamp or None."""
-    s = s.strip().split("T")[0].split(" ")[0]
-    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%Y/%m/%d", "%d.%m.%Y", "%d-%m-%Y"):
-        try:
-            return int(datetime.strptime(s, fmt).replace(tzinfo=timezone.utc).timestamp())
-        except ValueError:
-            pass
-    return None
-
-
-def _fetch_whois_expiry_raw(registrable):
-    """Fallback: run system `whois` binary and parse expiry with a broad regex.
-    Used when RDAP is unavailable. Returns (expiry_ts, reason)."""
-    import subprocess
-    import re as _re
-    # The bare "expire:" alternative is the CZ.NIC FRED layout used by the .mw
-    # registry (whois.nic.mw: "expire:       13.11.2027").
-    _EXPIRY_RE = _re.compile(
-        r"(?:registry expiry date|expir(?:y|ation|es?|ed) date"
-        r"|paid-till|renewal(?:\s+date)?|valid(?:\s+until)?"
-        r"|^\s*expire(?=\s*:))\s*[:\s]\s*(\S+)",
-        _re.IGNORECASE | _re.MULTILINE,
-    )
-    try:
-        result = subprocess.run(
-            ["whois", registrable], capture_output=True, text=True, timeout=20
-        )
-        for m in _EXPIRY_RE.finditer(result.stdout):
-            ts = _parse_whois_date(m.group(1))
-            if ts:
-                return ts, None
-        return None, "no expiry pattern matched in whois output"
-    except FileNotFoundError:
-        return None, "whois binary not found (apt install whois)"
-    except subprocess.TimeoutExpired:
-        return None, "whois timed out"
-    except Exception as exc:
-        return None, f"whois error: {exc}"
-
-
-# TLDs whose registries have their own RDAP servers that rdap.org fails to
-# bootstrap correctly. Queried directly when rdap.org returns an error.
-# Donuts manages .live/.money/.fail/.stream/.vip and many others.
-_RDAP_DIRECT = {
-    "live":   "https://rdap.donuts.co/rdap",
-    "money":  "https://rdap.donuts.co/rdap",
-    "fail":   "https://rdap.donuts.co/rdap",
-    "stream": "https://rdap.donuts.co/rdap",
-    "vip":    "https://rdap.donuts.co/rdap",
-}
-
-
-def _parse_rdap_response(data, registrable):
-    """Extract (expiry_ts, registered_ts, reason) from a parsed RDAP JSON dict."""
-    expiry_ts = registered_ts = None
-    for event in data.get("events", []):
-        action = event.get("eventAction", "").lower()
-        ts = _parse_rdap_date(event.get("eventDate", ""))
-        # RFC 7483 uses "expiration"; some registrars (e.g. Donuts) use "expiry"
-        if action in ("expiration", "expiry"):
-            if ts is not None and (expiry_ts is None or ts > expiry_ts):
-                expiry_ts = ts
-        elif action == "registration":
-            if ts is not None and (registered_ts is None or ts < registered_ts):
-                registered_ts = ts
-    if expiry_ts is None:
-        return None, registered_ts, "RDAP returned no expiration event"
-    return expiry_ts, registered_ts, None
-
-
-def _rdap_fetch(url):
-    """Fetch and parse an RDAP URL. Returns (data_dict, error_str)."""
-    try:
-        req = urllib.request.Request(url, headers={"Accept": "application/rdap+json"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return json.loads(resp.read().decode()), None
-    except urllib.error.HTTPError as exc:
-        return None, f"RDAP HTTP {exc.code}"
-    except Exception as exc:
-        return None, f"RDAP error: {exc}"
-
-
-def _fetch_rdap_expiry(registrable):
-    """Return (expiry_ts, registered_ts, reason) via RDAP.
-    Tries rdap.org first; if that fails, falls back to the registry's own RDAP
-    server for TLDs known not to be bootstrapped correctly by rdap.org (e.g.
-    Donuts TLDs: .live .money .fail .stream .vip).
-    Returns (None, None, reason) on failure so the caller can fall back to the
-    whois binary or 06_domains_exceptions.json."""
-    tld = registrable.rsplit(".", 1)[-1].lower()
-
-    # Tier 1: rdap.org (covers most gTLDs)
-    data, err = _rdap_fetch(f"https://rdap.org/domain/{registrable}")
-    if data is not None:
-        return _parse_rdap_response(data, registrable)
-
-    # Tier 2: direct registry RDAP for TLDs rdap.org can't bootstrap
-    direct_base = _RDAP_DIRECT.get(tld)
-    if direct_base:
-        data, err2 = _rdap_fetch(f"{direct_base}/domain/{registrable}")
-        if data is not None:
-            return _parse_rdap_response(data, registrable)
-        err = err2  # report the direct-registry error if both fail
-
-    return None, None, err or "RDAP unavailable"
-
+# ── Domain expiry refresh ─────────────────────────────────────────────────────
 
 def cmd_whois(conn, force=False):
-    """Refresh RDAP expiry for all seed and service domains. Skips if cached < RDAP_TTL_HOURS old.
-    Queries the registrable domain (strips subdomains) and deduplicates so shared
-    domains (e.g. main.gri.mw + test.gri.mw → gri.mw) are only fetched once."""
-    now  = int(time.time())
-    ttl  = RDAP_TTL_HOURS * 3600
-    all_hosts = [h for hosts in DNS_SEEDS.values() for h in hosts]
-    # Include all service domains — RDAP covers all gTLDs, fallback handles the rest
-    for svc in _build_services():
+    """Refresh the cached expiry of every seed host and every listed domain
+    (gstats.checks.domain.refresh; fresh rows are skipped unless forced)."""
+    hosts = [h for hosts in DNS_SEEDS.values() for h in hosts]
+    for svc in _listings(conn)[0]:
         try:
-            hostname = urllib.parse.urlparse(svc["url"]).hostname or ""
-            reg = _registrable_domain(hostname)
-            if reg and reg not in all_hosts:
-                all_hosts.append(reg)
-        except Exception:
-            pass
-    unique_hosts = list(dict.fromkeys(all_hosts))
+            reg = domain.registrable_domain(urllib.parse.urlparse(svc["url"]).hostname or "")
+        except ValueError:
+            continue
+        if reg and reg not in hosts:
+            hosts.append(reg)
+    domain.refresh(conn, hosts, MANUAL_DATES, force=force)
 
-    # Deduplicate by registrable domain — cache result keyed on registrable,
-    # then write the same expiry_ts/registered_ts for every subdomain that maps to it.
-    registrable_cache = {}  # registrable → (expiry_ts, registered_ts, reason)
+# ── External node checks ──────────────────────────────────────────────────────
 
-    for host in unique_hosts:
-        row = conn.execute(
-            "SELECT fetched_ts FROM dns_seed_whois WHERE host=?", (host,)
-        ).fetchone()
-        if not force and row and (now - row[0]) < ttl:
-            continue  # still fresh
-
-        reg = _registrable_domain(host)
-        print(f"[RDAP] {host} ({reg}) ...", end=" ", flush=True)
-
-        if reg in registrable_cache:
-            expiry_ts, registered_ts, reason = registrable_cache[reg]
-            print("(cached from registrable domain)", end=" ")
-        else:
-            expiry_ts, registered_ts, reason = _fetch_rdap_expiry(reg)
-            # Tier 2: RDAP failed — try system whois binary
-            if expiry_ts is None:
-                whois_ts, whois_reason = _fetch_whois_expiry_raw(reg)
-                if whois_ts is not None:
-                    expiry_ts = whois_ts
-                    reason    = None
-                    print("(whois fallback)", end=" ")
-                else:
-                    reason = whois_reason
-            # Tier 3: both failed — use manual JSON fallback (e.g. .mw ccTLD),
-            # unless its date has passed or a live lookup already stored a later one.
-            fb_exp, fb_reg = _manual_fallback(reg, now)
-            if expiry_ts is None and fb_exp is not None:
-                stored = conn.execute(
-                    "SELECT expiry_ts FROM dns_seed_whois WHERE host=?", (host,)
-                ).fetchone()
-                if not (stored and stored[0] is not None and stored[0] >= fb_exp):
-                    expiry_ts = fb_exp
-                    reason    = None
-                    print("(manual fallback)", end=" ")
-            elif expiry_ts is None and WHOIS_FALLBACK.get(reg, {}).get("expiry_ts") is not None:
-                reason = f"{reason}; manual date in 06_domains_exceptions.json has passed"
-            if registered_ts is None:
-                registered_ts = fb_reg
-            registrable_cache[reg] = (expiry_ts, registered_ts, reason)
-            time.sleep(1)  # be polite to rdap.org between unique queries
-
-        if expiry_ts is not None:
-            conn.execute(
-                "INSERT OR REPLACE INTO dns_seed_whois(host, expiry_ts, registered_ts, fetched_ts) VALUES(?,?,?,?)",
-                (host, expiry_ts, registered_ts, now),
-            )
-        else:
-            # RDAP/whois failed — preserve any previously good expiry rather than
-            # overwriting with NULL, which would show "-" for the next 24h.
-            existing = conn.execute(
-                "SELECT expiry_ts, registered_ts FROM dns_seed_whois WHERE host=?", (host,)
-            ).fetchone()
-            if existing and existing[0] is not None:
-                conn.execute(
-                    "UPDATE dns_seed_whois SET fetched_ts=? WHERE host=?", (now, host)
-                )
-            else:
-                conn.execute(
-                    "INSERT OR REPLACE INTO dns_seed_whois(host, expiry_ts, registered_ts, fetched_ts) VALUES(?,?,?,?)",
-                    (host, None, None, now),
-                )
-        conn.commit()
-        if expiry_ts:
-            dt = datetime.fromtimestamp(expiry_ts, tz=timezone.utc)
-            print(f"expires {dt.strftime('%b %Y')}")
-        else:
-            print(f"— ({reason})")
-
-# ── External node HTTP checks ──────────────────────────────────────────────────
-
-def _check_external_nodes():
-    """HTTP-check curated + community wallet-API nodes. Returns {mainnet:[…], testnet:[…]}."""
+def _check_external_nodes(conn, now):
+    """Check curated + community wallet-API nodes.
+    Returns ({mainnet:[…], testnet:[…]}, [check_results records])."""
     result    = {net: [] for net in EXTERNAL_NODES}
-    community = _load_community_nodes()
-    verified_urls = {n["url"].rstrip("/") for nodes in community.values() for n in nodes
-                     if n.get("verified") is True and isinstance(n.get("url"), str)}
+    # A snapshot: rows submitted while the probes run are checked next hour, and
+    # the write-back below touches only the rows probed here, by id.
+    community = community_store.list_nodes(conn)
 
-    def _fetch_tip_height(base_url):
-        """JSON-RPC call to /v2/foreign get_tip. Returns int or None."""
-        rpc_url = base_url.rstrip("/") + "/v2/foreign"
-        try:
-            rpc = json.dumps({"jsonrpc": "2.0", "method": "get_tip", "params": [], "id": 1}).encode()
-            req = urllib.request.Request(
-                rpc_url,
-                data=rpc,
-                headers={"Content-Type": "application/json", "User-Agent": "grin-ecosystem-checker/1.0"},
-            )
-            with urllib.request.urlopen(req, timeout=6) as resp:
-                data = json.loads(resp.read())
-            result = data.get("result", {})
-            if isinstance(result, dict) and "Ok" in result:
-                return result["Ok"].get("height")
-            print(f"[WARN] tip height unexpected response from {rpc_url}: {str(data)[:120]}", file=sys.stderr)
-            return None
-        except urllib.error.HTTPError as e:
-            print(f"[WARN] tip height HTTP {e.code} from {rpc_url} (node may require auth)", file=sys.stderr)
-            return None
-        except Exception as e:
-            print(f"[WARN] tip height fetch failed for {rpc_url}: {e}", file=sys.stderr)
-            return None
-
-    def check_one(net, protocol, entry, community_url=None):
+    def check_one(order, net, protocol, entry, n=None):
         if entry.startswith("http://") or entry.startswith("https://"):
             url  = entry
             host = urllib.parse.urlparse(entry).hostname or entry
         else:
             url  = f"https://{entry}/"
             host = entry
+        # A submitted node's URL was chosen by the public: public addresses only,
+        # no redirects, bounded reads (gstats.checks.node).
+        guarded = n is not None
         if protocol == "tor":
-            ok, _, ms = _http_check_tor(url, timeout=30)
-            height = _fetch_tip_height_tor(url, timeout=30) if ok else None
+            ok, code, ms = node.health_tor(url, timeout=30, guarded=guarded)
+            height = node.tip_height_tor(url, timeout=30, guarded=guarded) if ok else None
         else:
-            ok, _, ms = _http_check(url, timeout=8)
-            height = _fetch_tip_height(url) if ok else None
+            ok, code, ms = node.health(url, timeout=8, guarded=guarded)
+            height = node.tip_height(url, guarded=guarded) if ok else None
         entry_dict = {
             "host": host, "protocol": protocol, "ok": ok,
             "response_ms": ms if ok else None, "tip_height": height,
         }
-        if community_url:
-            entry_dict["community"]      = True
-            # Only the operator sets "verified" in community_nodes.json; the submit
-            # form never writes it, so every new submission starts unverified.
-            entry_dict["verified"]       = community_url.rstrip("/") in verified_urls
-            entry_dict["_community_url"] = community_url  # internal — stripped before return
+        if n is not None:
+            entry_dict["community"] = True
+            # Only the operator sets "verified"; the submit form never writes it,
+            # so every new submission starts unverified.
+            entry_dict["verified"]  = bool(n["verified"])
+        # Internal fields, stripped before return: probe order (a stable tie-break
+        # for the sort below), the community row, the URL and status code checked.
+        entry_dict["_order"] = order
+        entry_dict["_node"]  = n
+        entry_dict["_url"]   = url
+        entry_dict["_code"]  = code
         return net, entry_dict
 
     # Curated items (from 06_external_nodes.json)
@@ -649,10 +265,11 @@ def _check_external_nodes():
         for n in nodes:
             host  = (urllib.parse.urlparse(n["url"]).hostname or "").lower()
             proto = "tor" if host.endswith(".onion") else "https"
-            items.append((net, proto, n["url"], n["url"]))
+            items.append((net, proto, n["url"], n))
 
     with ThreadPoolExecutor(max_workers=10) as ex:
-        futures = [ex.submit(check_one, net, proto, e, comm) for net, proto, e, comm in items]
+        futures = [ex.submit(check_one, i, net, proto, e, n)
+                   for i, (net, proto, e, n) in enumerate(items)]
         for f in as_completed(futures):
             net, entry = f.result()
             result[net].append(entry)
@@ -668,45 +285,30 @@ def _check_external_nodes():
                 if h:
                     curated_hosts.add(h)
 
-    def _is_curated_dup(node):
-        return (urllib.parse.urlparse(node["url"]).hostname or "").lower() in curated_hosts
+    def _is_curated_dup(n):
+        return (urllib.parse.urlparse(n["url"]).hostname or "").lower() in curated_hosts
 
-    for net in community:
-        dups = [n for n in community[net] if _is_curated_dup(n)]
-        if dups:
-            dup_urls       = {n["url"].rstrip("/") for n in dups}
-            community[net] = [n for n in community[net] if not _is_curated_dup(n)]
+    dup_ids = {n["id"] for nodes in community.values() for n in nodes if _is_curated_dup(n)}
+    if dup_ids:
+        removed = community_store.remove_ids(conn, sorted(dup_ids), actor="system:checker",
+                                             action="community.auto_remove_duplicate")
+        for net in community:
             # Also drop them from this run's output so they vanish immediately, not next hour.
-            result[net]    = [r for r in result[net]
-                              if r.get("_community_url", "").rstrip("/") not in dup_urls]
-            print(f"[INFO] Auto-removed {len(dups)} community node(s) from {net} "
-                  f"that duplicate a curated node.")
+            result[net] = [r for r in result[net]
+                           if r["_node"] is None or r["_node"]["id"] not in dup_ids]
+            if removed.get(net):
+                print(f"[INFO] Auto-removed {removed[net]} community node(s) from {net} "
+                      f"that duplicate a curated node.")
 
-    # Update community fail_counts and auto-remove dead nodes
-    for net, nodes in community.items():
-        for node in nodes:
-            node_url = node["url"].rstrip("/")
-            match    = next(
-                (r for r in result[net] if r.get("_community_url", "").rstrip("/") == node_url),
-                None,
-            )
-            if match is not None:
-                if match["ok"]:
-                    node["fail_count"] = 0
-                else:
-                    node["fail_count"] = node.get("fail_count", 0) + 1
+    # Update community fail_counts and auto-remove dead nodes, in one transaction
+    # that touches only the rows probed above.
+    outcomes = {r["_node"]["id"]: r["ok"] for net in result for r in result[net]
+                if r["_node"] is not None}
+    removed = community_store.record_checks(conn, outcomes, FAIL_THRESHOLD,
+                                            actor="system:checker", now=now)
     for net in community:
-        before         = len(community[net])
-        community[net] = [n for n in community[net] if n.get("fail_count", 0) < FAIL_THRESHOLD]
-        removed        = before - len(community[net])
-        if removed:
-            print(f"[INFO] Auto-removed {removed} dead community node(s) from {net}.")
-    _save_community_nodes(community)
-
-    # Strip internal field before returning
-    for net in result:
-        for entry in result[net]:
-            entry.pop("_community_url", None)
+        if removed.get(net):
+            print(f"[INFO] Auto-removed {removed[net]} dead community node(s) from {net}.")
 
     # Sort: curated nodes first (by original order), community nodes at end of each group
     for net in result:
@@ -720,334 +322,92 @@ def _check_external_nodes():
         result[net].sort(key=lambda e: (
             proto_order.get(e["protocol"], 999),
             entry_order.get((e["protocol"], e["host"]), 999),
+            e["_order"],
         ))
-    return result
 
-# ── HTTP service checks ────────────────────────────────────────────────────────
+    # Per-URL records for eco_check, then strip the internal fields. `_key` stays
+    # for render, which looks the row's stored history up by it and drops it.
+    records = []
+    for net in result:
+        for entry in result[net]:
+            n    = entry.pop("_node")
+            url  = n["url"] if n is not None else entry["_url"]
+            entry.pop("_order")
+            entry.pop("_url")
+            code = entry.pop("_code")
+            records.append(check_results.record(
+                "node", url_key(url), url, entry["ok"], dict(entry), net=net,
+                status_code=code, response_ms=entry["response_ms"]))
+            entry["_key"] = url_key(url)
+    return result, records
 
-def _http_check(url, timeout=8):
-    """Return (ok, status_code, response_ms)."""
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "grin-ecosystem-checker/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            ms = int((time.monotonic() - t0) * 1000)
-            return True, resp.status, ms
-    except urllib.error.HTTPError as e:
-        ms = int((time.monotonic() - t0) * 1000)
-        # Treat 4xx as reachable (server is up), only 5xx as failed
-        ok = e.code < 500
-        return ok, e.code, ms
-    except Exception:
-        ms = int((time.monotonic() - t0) * 1000)
-        return False, None, ms
-
-def _http_check_tor(url, timeout=30):
-    """HTTP check routed through local Tor SOCKS5 proxy. Returns (ok, status_code, response_ms)."""
-    try:
-        import requests as _req
-    except ImportError:
-        print("[WARN] tor check skipped — python3-requests not installed", file=sys.stderr)
-        return False, None, 0
-    proxies = {"http": "socks5h://127.0.0.1:9050", "https": "socks5h://127.0.0.1:9050"}
-    t0 = time.monotonic()
-    try:
-        r = _req.get(url, proxies=proxies, timeout=timeout,
-                     headers={"User-Agent": "grin-ecosystem-checker/1.0"})
-        ms = int((time.monotonic() - t0) * 1000)
-        ok = r.status_code < 500
-        return ok, r.status_code, ms
-    except Exception as e:
-        ms = int((time.monotonic() - t0) * 1000)
-        print(f"[WARN] tor check failed for {url}: {e}", file=sys.stderr)
-        return False, None, ms
-
-def _fetch_tip_height_tor(base_url, timeout=30):
-    """JSON-RPC get_header via Tor SOCKS5. Returns int or None."""
-    try:
-        import requests as _req
-    except ImportError:
-        return None
-    proxies = {"http": "socks5h://127.0.0.1:9050", "https": "socks5h://127.0.0.1:9050"}
-    rpc_url = base_url.rstrip("/") + "/v2/foreign"
-    try:
-        payload = {"jsonrpc": "2.0", "method": "get_tip", "params": [], "id": 1}
-        r = _req.post(rpc_url, json=payload, proxies=proxies, timeout=timeout,
-                      headers={"User-Agent": "grin-ecosystem-checker/1.0"})
-        data = r.json()
-        result = data.get("result", {})
-        if isinstance(result, dict) and "Ok" in result:
-            return result["Ok"].get("height")
-        print(f"[WARN] tor tip height unexpected response from {rpc_url}: {str(data)[:120]}", file=sys.stderr)
-        return None
-    except Exception as e:
-        print(f"[WARN] tor tip height failed for {rpc_url}: {e}", file=sys.stderr)
-        return None
-
-def _gh_headers():
-    h = {"User-Agent": "grin-ecosystem-checker/1.0",
-         "Accept":     "application/vnd.github.v3+json"}
-    if GITHUB_TOKEN:
-        h["Authorization"] = f"Bearer {GITHUB_TOKEN}"
-    return h
-
-
-def _check_github(url):
-    """
-    Fetch latest release (tag + date) from GitHub API.
-    Falls back to most recent commit if no releases exist.
-    Returns (ok, status_code, response_ms, extra_dict).
-    extra_dict keys: git_tag, git_date, git_kind ('release' | 'commit')
-    """
-    after = url.rstrip("/").split("github.com/")
-    if len(after) < 2:
-        return False, None, 0, {}
-    parts = after[1].split("/")
-    if len(parts) < 2:
-        return False, None, 0, {}
-    owner, repo = parts[0], parts[1]
-    headers = _gh_headers()
-
-    # Try latest release
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{owner}/{repo}/releases/latest",
-            headers=headers,
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            ms   = int((time.monotonic() - t0) * 1000)
-            data = json.loads(resp.read())
-            tag  = data.get("tag_name", "")
-            pub  = (data.get("published_at") or "")[:10]
-            return True, 200, ms, {"git_tag": tag, "git_date": pub, "git_kind": "release"}
-    except urllib.error.HTTPError as exc:
-        if exc.code != 404:
-            return False, exc.code, int((time.monotonic() - t0) * 1000), {}
-        # 404 = repo has no releases — fall through to commits
-    except Exception:
-        return False, None, int((time.monotonic() - t0) * 1000), {}
-
-    # Fall back to last commit
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{owner}/{repo}/commits?per_page=1",
-            headers=headers,
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            ms   = int((time.monotonic() - t0) * 1000)
-            data = json.loads(resp.read())
-            if data:
-                date = (data[0].get("commit", {}).get("committer", {}).get("date") or "")[:10]
-                sha  = (data[0].get("sha") or "")[:7]
-                return True, 200, ms, {"git_tag": sha, "git_date": date, "git_kind": "commit"}
-            return True, 200, ms, {}
-    except Exception:
-        return False, None, int((time.monotonic() - t0) * 1000), {}
-
-
-def _check_gitea(url):
-    """
-    Fetch latest release or commit from a Gitea instance API.
-    Returns (ok, status_code, response_ms, extra_dict).
-    """
-    parsed   = urllib.parse.urlparse(url)
-    base     = f"{parsed.scheme}://{parsed.netloc}"
-    parts    = parsed.path.strip("/").split("/")
-    if len(parts) < 2:
-        return False, None, 0, {}
-    owner, repo = parts[0], parts[1]
-    api_base = f"{base}/api/v1"
-    headers  = {"User-Agent": "grin-ecosystem-checker/1.0"}
-
-    # Try latest release
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(
-            f"{api_base}/repos/{owner}/{repo}/releases?limit=1&page=1",
-            headers=headers,
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            ms   = int((time.monotonic() - t0) * 1000)
-            data = json.loads(resp.read())
-            if data:
-                tag = data[0].get("tag_name", "")
-                pub = (data[0].get("published_at") or "")[:10]
-                return True, 200, ms, {"git_tag": tag, "git_date": pub, "git_kind": "release"}
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (404, 403):
-            return False, exc.code, int((time.monotonic() - t0) * 1000), {}
-    except Exception:
-        return False, None, int((time.monotonic() - t0) * 1000), {}
-
-    # Fall back to last commit
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(
-            f"{api_base}/repos/{owner}/{repo}/commits?sha=main&limit=1",
-            headers=headers,
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            ms   = int((time.monotonic() - t0) * 1000)
-            data = json.loads(resp.read())
-            if data:
-                date = (data[0].get("created") or "")[:10]
-                sha  = (data[0].get("sha") or "")[:7]
-                return True, 200, ms, {"git_tag": sha, "git_date": date, "git_kind": "commit"}
-            return True, 200, ms, {}
-    except Exception:
-        return False, None, int((time.monotonic() - t0) * 1000), {}
-
-
-def _check_stock(url):
-    """
-    Check Shopify product availability via the /products/{handle}.json endpoint.
-    Returns (ok, status_code, response_ms, extra_dict).
-    extra_dict keys: in_stock (bool | None)  None = no variant data returned
-    """
-    json_url = url.rstrip("/") + ".json"
-    t0 = time.monotonic()
-    try:
-        req = urllib.request.Request(
-            json_url, headers={"User-Agent": "grin-ecosystem-checker/1.0"}
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            ms       = int((time.monotonic() - t0) * 1000)
-            data     = json.loads(resp.read())
-            variants = data.get("product", {}).get("variants", [])
-            if not variants:
-                # Product JSON returned no variant data — can't determine stock
-                return True, 200, ms, {"in_stock": None}
-            # available=True OR inventory_policy="continue" (pre-order / backorder)
-            in_stock = any(
-                v.get("available", False) or v.get("inventory_policy") == "continue"
-                for v in variants
-            )
-            return True, 200, ms, {"in_stock": in_stock}
-    except Exception:
-        return False, None, int((time.monotonic() - t0) * 1000), {}
-
+# ── Service checks ────────────────────────────────────────────────────────────
 
 def _check_services(services, now, conn):
-    def check_one(svc):
-        svc_type = svc.get("type", "http")
-        if svc_type == "github":
-            ok, code, ms, extra = _check_github(svc["url"])
-        elif svc_type == "gitea":
-            ok, code, ms, extra = _check_gitea(svc["url"])
-        elif svc_type == "stock":
-            ok, code, ms, extra = _check_stock(svc["url"])
-            if ok and "in_stock" in svc:  # hardcoded override takes precedence
-                extra["in_stock"] = svc["in_stock"]
-        else:
-            ok, code, ms = _http_check(svc["url"])
-            extra = {}
-        return svc, ok, code, ms, extra
-
-    results = []
+    """Probe every listing in worker threads, build each page row on this thread
+    (the DB connection's). Returns [(svc, probe, row, record, expiry info)] in
+    listing order."""
+    done = []
     with ThreadPoolExecutor(max_workers=10) as ex:
-        futures = {ex.submit(check_one, s): s for s in services}
+        futures = {ex.submit(runner.probe_service, s): s for s in services}
         for f in as_completed(futures):
-            svc, ok, code, ms, extra = f.result()
-            row = conn.execute(
-                "SELECT first_seen_ok FROM ecosystem_service_history WHERE url=?",
-                (svc["url"],),
-            ).fetchone()
-            if ok:
-                if row:
-                    conn.execute(
-                        "UPDATE ecosystem_service_history SET last_seen_ok=? WHERE url=?",
-                        (now, svc["url"]),
-                    )
-                    first_seen = row[0]
-                else:
-                    conn.execute(
-                        "INSERT INTO ecosystem_service_history VALUES (?,?,?)",
-                        (svc["url"], now, now),
-                    )
-                    first_seen = now
-                uptime_days = max(0, (now - first_seen) // 86400)
-            else:
-                uptime_days = None
-
-            result = {
-                "category":    svc["category"],
-                "name":        svc["name"],
-                "url":         svc["url"],
-                "type":        svc.get("type", "http"),
-                "since":       svc.get("since"),
-                "verified":    svc.get("verified") is True,
-                "caution":     (svc["caution"].strip()[:300] or None)
-                               if isinstance(svc.get("caution"), str) else None,
-                "ok":          ok,
-                "status_code": code,
-                "response_ms": ms if ok else None,
-                "uptime_days": uptime_days,
-            }
-            result.update(extra)  # git_tag, git_date, git_kind, in_stock
-            # Use domain registration/expiry dates for services on known managed domains
-            if result.get("category") != "Development progress":
-                try:
-                    hostname = urllib.parse.urlparse(svc["url"]).hostname or ""
-                    reg = _registrable_domain(hostname)
-                    expiry_ts = registered_ts = None
-                    # All TLDs: read from DB (populated by cmd_whois via RDAP)
-                    row = conn.execute(
-                        "SELECT expiry_ts, registered_ts FROM dns_seed_whois WHERE host=?",
-                        (reg,),
-                    ).fetchone()
-                    if row:
-                        expiry_ts, registered_ts = row
-                    # If not yet in DB, read from manual fallback (e.g. .mw ccTLD)
-                    if expiry_ts is None:
-                        fb_exp, fb_reg = _manual_fallback(reg, now)
-                        expiry_ts     = fb_exp
-                        registered_ts = registered_ts or fb_reg
-                    if not result.get("since") and registered_ts:
-                        result["registered_str"] = datetime.fromtimestamp(
-                            registered_ts, tz=timezone.utc
-                        ).strftime("%b %Y")
-                    if expiry_ts:
-                        exp_str, exp_days, _ = _format_expiry(expiry_ts, None, now)
-                        result["expiry_str"]  = exp_str
-                        result["expiry_days"] = exp_days
-                except Exception:
-                    pass
-            results.append(result)
-
-    # Preserve SERVICES ordering
+            svc   = futures[f]
+            probe = f.result()
+            row, record, info = runner.finish_service(conn, svc, probe, now, MANUAL_DATES)
+            done.append((svc, probe, row, record, info))
     url_order = {s["url"]: i for i, s in enumerate(services)}
-    results.sort(key=lambda r: url_order.get(r["url"], 999))
-    return results
+    done.sort(key=lambda d: url_order.get(d[0]["url"], 999))
+    return done
 
-# ── JSON write ─────────────────────────────────────────────────────────────────
+# ── Commands ──────────────────────────────────────────────────────────────────
 
-def _write_json(filename, data):
-    os.makedirs(WWW_DATA, exist_ok=True)
-    path = os.path.join(WWW_DATA, filename)
-    tmp  = path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(data, f, separators=(",", ":"))
-    os.replace(tmp, path)
-
-# ── Commands ───────────────────────────────────────────────────────────────────
+def _open_store():
+    """Open stats.db with every table in place and the legacy JSON imported, so
+    hidden entries and community nodes are in the store before anything reads it."""
+    conn = open_db()
+    init_legacy_tables(conn)
+    legacy_import.ensure_imported(conn, shipped_dir=HERE)
+    return conn
 
 def cmd_init_db():
-    conn = open_db()
-    init_schema(conn)
+    conn = _open_store()
     conn.close()
     print("[OK] Ecosystem DB tables created.")
 
+def _render(updated=None, external_nodes=None):
+    """Build and write ecosystem.json from the store (gstats.render)."""
+    conn = open_db()
+    try:
+        doc = render.build(conn, shipped_dir=HERE, updated=updated,
+                           external_nodes=external_nodes)
+    except render.RenderError as exc:
+        print(f"[ERROR] ecosystem.json not written: {exc}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        conn.close()
+    render.write_ecosystem(doc, WWW_DATA)
+    print(f"[OK] ecosystem.json written to {WWW_DATA}")
+    _write_extras()
+
+def _write_extras():
+    """changelog.json and notices.json; the pages work without them, so a
+    failure is reported and the run goes on."""
+    conn = open_db()
+    try:
+        publish.write_extras(conn, shipped_dir=HERE, www_data=WWW_DATA)
+        print(f"[OK] changelog.json and notices.json written to {WWW_DATA}")
+    except (OSError, sqlite3.Error) as exc:
+        print(f"[WARN] changelog / notices not written: {exc}", file=sys.stderr)
+    finally:
+        conn.close()
+
 def cmd_update():
     now  = int(time.time())
-    conn = open_db()
-    init_schema(conn)
+    conn = _open_store()
 
     # Refresh stale WHOIS entries quietly (no force)
     cmd_whois(conn, force=False)
 
-    # DNS seed TCP checks
     print("[INFO] Checking DNS seeds...")
     dns_result = {"mainnet": [], "testnet": []}
     for net, hosts in DNS_SEEDS.items():
@@ -1058,35 +418,62 @@ def cmd_update():
             status = f"{sum(1 for ip in entry['ips'] if ip['ok'])}/{len(entry['ips'])} IPs ok"
             print(f"  {host}: {status}")
 
-    # External node HTTP checks
     print("[INFO] Checking external nodes...")
-    ext_result = _check_external_nodes()
+    ext_result, records = _check_external_nodes(conn, now)
     for net, nodes in ext_result.items():
         for n in nodes:
             icon = "✓" if n["ok"] else "✗"
             ms   = f"{n['response_ms']}ms" if n["response_ms"] is not None else "—"
             print(f"  {icon} [{net}] {n['host']} {ms}")
 
-    # HTTP service checks
     print("[INFO] Checking ecosystem services...")
-    services = _build_services()
-    svc_results = _check_services(services, now, conn)
-    for r in svc_results:
-        icon = "✓" if r["ok"] else "✗"
-        print(f"  {icon} {r['name']} ({r['url']})")
+    services, items, shipped = _listings(conn)
+    checked = _check_services(services, now, conn)
+    for _svc, _probe, r, _rec, _info in checked:
+        print(f"  {'✓' if r['ok'] else '✗'} {r['name']} ({r['url']})")
 
-    conn.commit()
+    # Per-URL results for the store (eco_check / eco_check_hourly).
+    for net, entries in dns_result.items():
+        for e in entries:
+            records.append(check_results.record(
+                "seed", f"tcp://{e['host'].lower()}:{e['port']}", e["host"],
+                any(ip["ok"] for ip in e["ips"]), e, net=net))
+    records.extend(rec for _s, _p, _r, rec, _i in checked)
+    check_results.store_results(conn, records, now=now)
+
+    # Changes since earlier runs (ownership, expiry) need the stored rows.
+    for svc, probe, _row, _rec, info in checked:
+        runner.after_store(conn, svc, probe, info, now, item=items.get(url_key(svc["url"])),
+                           shipped=shipped)
+    # Market data comes from each exchange's own API; a failure here never
+    # stops the run.
+    print("[INFO] Checking exchange markets...")
+    try:
+        runner.finish_markets(conn, services, runner.probe_markets(services, now), now)
+    except Exception as exc:
+        print(f"[WARN] market checks failed: {exc}", file=sys.stderr)
+    check_results.mark_full_run(conn, now)
     conn.close()
 
-    _write_json("ecosystem.json", {
-        "updated":        now,
-        "dns_seeds":      dns_result,
-        "external_nodes": ext_result,
-        "services":       svc_results,
-    })
-    print(f"[OK] ecosystem.json written to {WWW_DATA}")
+    # The page is built by the same code the admin uses after each change. The
+    # probe's own node list is passed so a node removed in this very run is still
+    # shown once, as the page always did.
+    _render(updated=now, external_nodes=ext_result)
 
-# ── Entry point ────────────────────────────────────────────────────────────────
+def cmd_check_url(url):
+    """One listing, checked now; the full-run time is left as it is."""
+    conn = _open_store()
+    try:
+        row = runner.recheck(conn, url_key(url), shipped_dir=HERE)
+    except runner.RecheckError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        conn.close()
+    print(f"  {'✓' if row['ok'] else '✗'} {row['name']} ({row['url']})")
+    _render()
+
+# ── Entry point ───────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description="Grin Ecosystem Checker")
@@ -1094,20 +481,22 @@ def main():
     group.add_argument("--update",  action="store_true",
                        help="TCP + HTTP checks + stale WHOIS refresh (default)")
     group.add_argument("--init-db", action="store_true",
-                       help="Create DB tables only")
+                       help="Create DB tables + run the one-time JSON import")
     group.add_argument("--whois",   action="store_true",
                        help="Force WHOIS refresh for all seed domains")
+    group.add_argument("--check-url", metavar="URL",
+                       help="Check one listing now and rebuild ecosystem.json")
     args = parser.parse_args()
 
     if args.init_db:
         cmd_init_db()
+    elif args.check_url:
+        cmd_check_url(args.check_url)
     elif args.whois:
-        conn = open_db()
-        init_schema(conn)
+        conn = _open_store()
         cmd_whois(conn, force=True)
-        conn.commit()
         conn.close()
-        # Regenerate ecosystem.json so the HTML page reflects the new expiry dates.
+        # Regenerate ecosystem.json so the page reflects the new expiry dates.
         # cmd_update() calls cmd_whois(force=False) internally — it will skip all
         # entries we just refreshed (they're fresh in the cache) and just re-run
         # the TCP/HTTP checks before writing the JSON.

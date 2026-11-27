@@ -76,8 +76,18 @@ module.exports = function createPoolRoutes(ctx, app) {
         sq.stale    += s.stale    || 0;
         sq.rejected += s.rejected || 0;
       }
+      // Lifetime miner payouts actually confirmed. The operator's own 'pool_fee' withdrawals
+      // are excluded: this is what the pool paid OUT to miners. null on a read failure so
+      // the homepage shows a dash, not a false 0.
+      let paidReward = null;
+      try {
+        paidReward = db.prepare(
+          "SELECT COALESCE(SUM(amount), 0) AS t FROM withdrawals WHERE status = 'confirmed' AND grin_address != 'pool_fee'"
+        ).get().t;
+      } catch (_) { /* leave null */ }
       res.json({
         ...blockStats,
+        paid_reward: paidReward,
         active_miners: minerCount,
         active_connections: sstats.active_connections,
         // Logged-in rigs (one stratum login = one worker). `active_connections` is raw TCP

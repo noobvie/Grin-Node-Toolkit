@@ -1,0 +1,289 @@
+{
+ "updated": 1795000000,
+ "dns_seeds": {
+  "mainnet": [
+   {
+    "host": "seed1.example.live",
+    "port": 3414,
+    "expiry_ts": 1829560000,
+    "expiry_str": "Dec 2027",
+    "expiry_days": 400,
+    "registered_str": "Sep 2018",
+    "note": null,
+    "ips": [
+     {
+      "ip": "10.0.0.1",
+      "ok": true,
+      "uptime_days": 0
+     },
+     {
+      "ip": "10.0.0.2",
+      "ok": false,
+      "uptime_days": null
+     }
+    ]
+   },
+   {
+    "host": "seed2.example.mw",
+    "port": 3414,
+    "expiry_ts": 1893456000,
+    "expiry_str": "Jan 2030",
+    "expiry_days": 1139,
+    "registered_str": "Jan 2020",
+    "note": null,
+    "ips": [
+     {
+      "ip": "10.0.1.1",
+      "ok": true,
+      "uptime_days": 0
+     }
+    ]
+   }
+  ],
+  "testnet": [
+   {
+    "host": "tseed.example.org",
+    "port": 13414,
+    "expiry_ts": 1803640000,
+    "expiry_str": "Feb 2027",
+    "expiry_days": 100,
+    "registered_str": null,
+    "note": "Not available yet — DNS record pending",
+    "ips": []
+   }
+  ]
+ },
+ "external_nodes": {
+  "mainnet": [
+   {
+    "host": "api.example.com",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 42,
+    "tip_height": 2900015
+   },
+   {
+    "host": "main.example.org",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 42,
+    "tip_height": 2900016
+   },
+   {
+    "host": "abc.onion",
+    "protocol": "tor",
+    "ok": true,
+    "response_ms": 900,
+    "tip_height": 2900001
+   },
+   {
+    "host": "comm1.example.net",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 42,
+    "tip_height": 2900017,
+    "community": true,
+    "verified": true
+   },
+   {
+    "host": "comm2.example.net",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 40,
+    "tip_height": 2900017,
+    "community": true,
+    "verified": false
+   },
+   {
+    "host": "dying.example.net",
+    "protocol": "https",
+    "ok": false,
+    "response_ms": null,
+    "tip_height": null,
+    "community": true,
+    "verified": false
+   },
+   {
+    "host": "xyz.onion",
+    "protocol": "tor",
+    "ok": false,
+    "response_ms": null,
+    "tip_height": null,
+    "community": true,
+    "verified": false
+   }
+  ],
+  "testnet": [
+   {
+    "host": "testapi.example.com",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 42,
+    "tip_height": 2900019
+   },
+   {
+    "host": "tcomm.example.net",
+    "protocol": "https",
+    "ok": true,
+    "response_ms": 42,
+    "tip_height": 2900017,
+    "community": true,
+    "verified": false
+   }
+  ]
+ },
+ "services": [
+  {
+   "category": "Explorer",
+   "name": "Explorer A",
+   "url": "https://explorer.example.org/",
+   "type": "http",
+   "since": "Jan 2019",
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 42,
+   "uptime_days": 0,
+   "expiry_str": "Feb 2027",
+   "expiry_days": 100
+  },
+  {
+   "category": "Explorer",
+   "name": "Explorer H",
+   "url": "https://grincoin.example.mw/",
+   "type": "http",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 42,
+   "uptime_days": 0,
+   "registered_str": "Jan 2020",
+   "expiry_str": "Jan 2030",
+   "expiry_days": 1139
+  },
+  {
+   "category": "Exchange",
+   "name": "Exchange B",
+   "url": "https://ex-b.example.com/trade",
+   "type": "http",
+   "since": "Feb 2019",
+   "verified": true,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 42,
+   "uptime_days": 0
+  },
+  {
+   "category": "Exchange",
+   "name": "Exchange C",
+   "url": "https://ex-c.example.io/",
+   "type": "http",
+   "since": null,
+   "verified": false,
+   "caution": "Trust concerns were raised; trade small amounts.",
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 42,
+   "uptime_days": 0,
+   "registered_str": "May 2026",
+   "expiry_str": "Dec 2026",
+   "expiry_days": 20
+  },
+  {
+   "category": "Shop",
+   "name": "Shop E",
+   "url": "https://shop.example.com/products/x",
+   "type": "stock",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 60,
+   "uptime_days": 0,
+   "in_stock": true,
+   "registered_str": "Jan 2015"
+  },
+  {
+   "category": "Shop",
+   "name": "Shop F",
+   "url": "https://shop2.example.com/products/y",
+   "type": "stock",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 61,
+   "uptime_days": 0,
+   "in_stock": null,
+   "registered_str": "Jan 2015"
+  },
+  {
+   "category": "Community",
+   "name": "Down G",
+   "url": "https://down.example.org/",
+   "type": "http",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": false,
+   "status_code": 503,
+   "response_ms": null,
+   "uptime_days": null,
+   "expiry_str": "Feb 2027",
+   "expiry_days": 100
+  },
+  {
+   "category": "Development progress",
+   "name": "repo",
+   "url": "https://github.com/o/r",
+   "type": "github",
+   "since": "Mar 2018",
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 100,
+   "uptime_days": 0,
+   "git_tag": "v5.4.0",
+   "git_date": "2025-01-01",
+   "git_kind": "release"
+  },
+  {
+   "category": "Development progress",
+   "name": "mirror",
+   "url": "https://code.example.mw/o/r",
+   "type": "gitea",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 150,
+   "uptime_days": 0,
+   "git_tag": "abc1234",
+   "git_date": "2025-02-02",
+   "git_kind": "commit"
+  },
+  {
+   "category": "Toolkit",
+   "name": "Grin Drop",
+   "url": "https://drop.example.org",
+   "type": "http",
+   "since": null,
+   "verified": false,
+   "caution": null,
+   "ok": true,
+   "status_code": 200,
+   "response_ms": 42,
+   "uptime_days": 0,
+   "expiry_str": "Feb 2027",
+   "expiry_days": 100
+  }
+ ]
+}

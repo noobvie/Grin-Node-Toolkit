@@ -186,7 +186,7 @@ class OrphanDetector {
   orphanBlock(blockId, reason = 'unknown') {
     try {
       const r = this.db.prepare(`
-        UPDATE blocks SET status = 'orphaned' WHERE id = ? AND status = 'immature'
+        UPDATE blocks SET status = 'orphaned', orphaned_at = unixepoch() WHERE id = ? AND status = 'immature'
       `).run(blockId);
       if (r.changes !== 1) {
         console.warn(`[block ${blockId}] orphan skipped — no longer 'immature' (already settled?)`);

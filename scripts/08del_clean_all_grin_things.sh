@@ -653,6 +653,17 @@ step_remove_install_dirs() {
         "/usr/local/bin/floonet-mixexit"
         "/etc/floonet-rs"
         "/var/lib/floonet-rs"
+        # Global Grin Health (06): the admin package and its CLI, and the shipped
+        # sidecars beside the ecosystem checker — none of them starts with "grin".
+        # Its units (grin-submit, grin-stats-admin) go in step 3b, its nginx
+        # snippets (grin-stats-*.conf) and zone file (script06-*.conf) in step 3.
+        "/usr/local/lib/grin-stats"
+        "/usr/local/bin/gstats-admin"
+        "/usr/local/bin/06_domains_exceptions.json"
+        "/usr/local/bin/06_ecosystem_sites.json"
+        "/usr/local/bin/06_ecosystem_dev.json"
+        "/usr/local/bin/06_dns_seeds.json"
+        "/usr/local/bin/06_external_nodes.json"
     )
 
     local -a found=()

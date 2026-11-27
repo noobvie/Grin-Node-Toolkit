@@ -273,7 +273,7 @@ show_header() {
     echo " ╚██████╔╝██║  ██║██║██║ ╚████║"
     echo "  ╚═════╝ ╚═╝  ╚═╝╚═╝╚═╝  ╚═══╝"
     echo -e "${RESET}"
-    echo -e "${BOLD} Grin Node Toolkit v2026.11.22${RESET}"
+    echo -e "${BOLD} Grin Node Toolkit v2026.11.29${RESET}"
     echo -e "${YELLOW} Keeping Grin shining bright...${RESET}"
     echo ""
     echo -e "${DIM}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
@@ -308,6 +308,13 @@ show_main_menu() {
 main() {
     check_os
     check_scripts
+    # A self-update only replaces the toolkit files; Global Grin Health runs from
+    # installed copies (package, services, nginx snippets), so it re-applies them
+    # here when its files changed. A quick no-op otherwise, and when it is not
+    # installed on this box.
+    if [[ -f /opt/grin/grin-stats/config.env && -f "$SCRIPTS_DIR/06_global_grin_health.sh" ]]; then
+        bash "$SCRIPTS_DIR/06_global_grin_health.sh" --apply-upgrade || sleep 3
+    fi
 
     while true; do
         show_main_menu

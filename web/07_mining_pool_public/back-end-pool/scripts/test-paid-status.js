@@ -143,6 +143,25 @@ function sched({ wallet = {}, map, rejected = false } = {}) {
       ok('T6. without the scheduler hook the tracker claims nothing (0), never a guess',
         Number(t6.unmined_all) === 0 && t6.unmined_count === 0, JSON.stringify([t6.unmined_all, t6.unmined_count]));
 
+      // P-02 rail split: the three grin1aaa rows above are Tor; add one Slatepack and one row
+      // with a method the pool does not know, on their own address so section [A] is untouched.
+      db.prepare("INSERT OR IGNORE INTO miner_accounts (grin_address, balance) VALUES ('grin1rail', 0)").run();
+      const insM = db.prepare(`INSERT INTO withdrawals (grin_address, amount, fee_charged, status, method, created_at, confirmed_at)
+                               VALUES ('grin1rail', ?, 0.04, 'confirmed', ?, ?, ?)`);
+      insM.run(26, 'slatepack', NOW - 3600, NOW - 3600);
+      insM.run(27, 'carrier-pigeon', NOW - 3600, NOW - 3600);
+      const h = t.getPaymentsHistory('month');
+      ok('T7. methods counts the window\'s payouts per rail, an unknown method under other',
+        h.methods && h.methods.tor.count === 3 && h.methods.slatepack.count === 1 &&
+        h.methods.nostr.count === 0 && h.methods.manual.count === 0 && h.methods.other.count === 1, JSON.stringify(h.methods));
+      ok('T8. methods.amount sums each rail\'s gross amount',
+        Math.abs(h.methods.slatepack.amount - 26) < 1e-9 && Math.abs(h.methods.tor.amount - 70.12) < 1e-9, JSON.stringify(h.methods));
+      ok('T9. every size band\'s by_method parts sum to its count',
+        h.distribution.length > 0 && h.distribution.every((d) =>
+          ['tor', 'slatepack', 'nostr', 'manual', 'other'].reduce((s, k) => s + d.by_method[k], 0) === d.count),
+        JSON.stringify(h.distribution));
+      db.prepare("DELETE FROM withdrawals WHERE grin_address = 'grin1rail'").run();
+
       console.log('\n[A] account page: "Total paid out" / "Payouts made"\n');
       const u = typeof s.unminedPaidTotals === 'function' ? s.unminedPaidTotals('grin1aaa') : null;
       ok('A1. unminedPaidTotals(address) = that address\'s confirming/delayed rows (gross, net, count)',

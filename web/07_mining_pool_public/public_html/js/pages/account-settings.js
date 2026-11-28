@@ -309,6 +309,7 @@
                 $id('acct-sub-min').textContent = Number(a.min_withdrawal || 0).toFixed(1);
                 subEl.style.display = stuck ? '' : 'none';
             }
+            renderWithdrawReminder(a);
 
             renderPasswordProof(a.password_proof, a.proofs);
 
@@ -320,6 +321,21 @@
             renderTorPause(a.tor_pause);
             renderSlatepackOffer(a);
             renderDormancy(a.dormancy);
+        }
+
+        // ── Custody reminder ─────────────────────────────────────────────────
+        // Keyed on the pool's own min_withdrawal (operator-set), never a fixed amount: the
+        // reminder appears exactly when the miner CAN withdraw. Hidden while a payout is in
+        // flight or payouts are paused (it would ask for something they cannot do), and on the
+        // demo account, whose sample balance would show it to every visitor.
+        function renderWithdrawReminder(a) {
+            const el = $id('acct-withdraw-reminder');
+            if (!el) return;
+            const bal = Number(a.balance) || 0;
+            const min = Number(a.min_withdrawal) || 0;
+            const show = !isDemo && min > 0 && bal >= min
+                && !a.pending_withdrawals && !a.payouts_frozen;
+            el.style.display = show ? '' : 'none';
         }
 
         // ── On-record hint ───────────────────────────────────────────────────

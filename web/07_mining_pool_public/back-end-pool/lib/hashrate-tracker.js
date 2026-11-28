@@ -939,7 +939,7 @@ class HashrateTracker {
     const GIVEAWAY_TYPES = "('streak','join_bonus','prize_award','jackpot','lottery')";
     const RESERVED = "('pool_fee','prize_pool')";
     const empty = {
-      range, bucket_seconds: null, points: [], distribution: [],
+      range, bucket_seconds: null, points: [], distribution: [], methods: null,
       totals: {
         paid_all: 0, payout_count: 0, avg_payout: 0, last_payout_at: null, unmined_all: 0, unmined_count: 0,
         fee_all: 0, donations_all: 0, giveaways_all: 0, to_miners_all: 0, fee_percent: 0,
@@ -1054,22 +1054,39 @@ class HashrateTracker {
       // at-minimum payout at 24.96 and below the first band. A '<25' band is prepended only when
       // something lands there (operator lowered min_withdrawal, legacy rows), so the bars always
       // sum to the payout count instead of silently dropping rows.
+      // Each band also splits its count by payout rail (by_method), and `methods` totals the
+      // window per rail — the P-02 stacked bars and the rail-share line above them. A method the
+      // pool does not know (a future rail, a hand-edited row) counts under 'other', so the
+      // parts always sum to `count`.
+      const METHODS = ['tor', 'slatepack', 'nostr', 'manual'];
+      const railOf = (m) => (METHODS.includes(m) ? m : 'other');
+      const zeroRails = () => ({ tor: 0, slatepack: 0, nostr: 0, manual: 0, other: 0 });
       const edges = [30, 40, 50, 75, 100, 250, 500];
       const labels = ['25–30', '30–40', '40–50', '50–75', '75–100', '100–250', '250–500', '≥500'];
       const counts = new Array(labels.length).fill(0);
+      const byMethod = labels.map(zeroRails);
+      const underByMethod = zeroRails();
+      const methods = { tor: { count: 0, amount: 0 }, slatepack: { count: 0, amount: 0 },
+                        nostr: { count: 0, amount: 0 }, manual: { count: 0, amount: 0 },
+                        other: { count: 0, amount: 0 } };
       let under = 0;
       this.db.prepare(`
-        SELECT amount FROM withdrawals
+        SELECT amount, method FROM withdrawals
         WHERE status = 'confirmed' AND confirmed_at >= ? AND grin_address != 'pool_fee'
       `).all(cutoff).forEach(w => {
         const a = Number(w.amount) || 0;
-        if (a < 25) { under++; return; }
+        const rail = railOf(w.method);
+        methods[rail].count++;
+        methods[rail].amount += a;
+        if (a < 25) { under++; underByMethod[rail]++; return; }
         let i = edges.findIndex(e => a < e);
         if (i === -1) i = labels.length - 1;
         counts[i]++;
+        byMethod[i][rail]++;
       });
-      const distribution = labels.map((label, i) => ({ label, count: counts[i] }));
-      if (under > 0) distribution.unshift({ label: '<25', count: under });
+      for (const k of Object.keys(methods)) methods[k].amount = round9(methods[k].amount);
+      const distribution = labels.map((label, i) => ({ label, count: counts[i], by_method: byMethod[i] }));
+      if (under > 0) distribution.unshift({ label: '<25', count: under, by_method: underByMethod });
 
       // Lifetime totals for the transparency tiles (range-independent).
       const pay = this.db.prepare(`
@@ -1143,7 +1160,7 @@ class HashrateTracker {
         operator_withdrawal_count: opw.n || 0
       };
 
-      return { range, bucket_seconds: bucket, points, distribution, totals };
+      return { range, bucket_seconds: bucket, points, distribution, methods, totals };
     } catch (err) {
       console.error(`Error fetching payments history: ${err.message}`);
       return empty;

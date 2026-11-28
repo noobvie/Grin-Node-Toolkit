@@ -107,6 +107,36 @@
             all:   'all time · auto-scaled'
         };
 
+        // Payout rails, in legend order. Colours stay clear of P-03's To miners green (#7cb342)
+        // and Pool fee amber (#d29922) beside this panel, so no slice reads as another chart's.
+        // 'other' = a method the backend does not know (it still sums into the band's count).
+        const RAILS = [
+            { key: 'tor',       label: 'Tor',       color: '#a371f7' },
+            { key: 'slatepack', label: 'Slatepack', color: '#58a6ff' },
+            { key: 'nostr',     label: 'Goblin',    color: '#39c5cf' },
+            { key: 'manual',    label: 'Manual',    color: '#db61a2' },
+            { key: 'other',     label: 'Other',     color: '#8b949e' }
+        ];
+
+        // Header line of P-02: each rail's share of the window's payout COUNT, e.g.
+        // "Tor 62% · Slatepack 38%". Rails with no payout are left out; the exact counts and
+        // GRIN ride on the tooltip. Falls back to the static caption with nothing to split.
+        function renderRailShare(methods) {
+            const el = document.getElementById('ph-rail-share');
+            if (!el) return;
+            const total = methods ? RAILS.reduce((s, r) => s + num(methods[r.key] && methods[r.key].count), 0) : 0;
+            if (!total) {
+                el.textContent = 'count by GRIN band';
+                el.title = '';
+                return;
+            }
+            const used = RAILS.filter(r => num(methods[r.key] && methods[r.key].count) > 0);
+            el.textContent = used.map(r => r.label + ' ' + Math.round(num(methods[r.key].count) / total * 100) + '%').join(' · ');
+            el.title = 'Share of confirmed payouts in this window, by count — ' + used.map(r =>
+                r.label + ': ' + fmtInt(methods[r.key].count) + ' payout' + (num(methods[r.key].count) === 1 ? '' : 's') +
+                ', ' + PoolFmt.grinExact(methods[r.key].amount)).join('; ');
+        }
+
         async function loadTransparency() {
             const note = document.getElementById('ph-range-note');
             if (note) note.textContent = RANGE_NOTE[phRange] || '';
@@ -159,12 +189,26 @@
                     { label: 'Sent to miners',     data: sent,     color: '#c98500' }
                 ], { valueFmt: fmtGrin });
 
-                // ── P-02 · payout size distribution ──
+                // ── P-02 · payout size distribution, stacked by payout rail ──
                 const distTotal = dist.reduce((s, d) => s + (Number(d.count) || 0), 0);
                 toggleEmpty('ph-empty-distribution', distTotal === 0);
-                PoolCharts.renderBarChart('ph-chart-distribution',
-                    dist.map(d => d.label), dist.map(d => d.count),
-                    { label: 'Payouts', valueFmt: fmtInt });
+                renderRailShare(data.methods);
+                if (dist.length && dist[0].by_method) {
+                    // Only rails with a payout in the window get a series, so a pool that never
+                    // used Goblin shows no empty Goblin legend entry.
+                    const series = RAILS
+                        .filter(r => dist.some(d => num(d.by_method[r.key]) > 0))
+                        .map(r => ({ label: r.label, color: r.color,
+                                     data: dist.map(d => num(d.by_method[r.key])) }));
+                    PoolCharts.renderGroupedBarChart('ph-chart-distribution',
+                        dist.map(d => d.label), series.length ? series : [{ label: 'Payouts', color: RAILS[0].color, data: dist.map(d => num(d.count)) }],
+                        { stacked: true, valueFmt: fmtInt });
+                } else {
+                    // An older backend without by_method: the plain count bars.
+                    PoolCharts.renderBarChart('ph-chart-distribution',
+                        dist.map(d => d.label), dist.map(d => d.count),
+                        { label: 'Payouts', valueFmt: fmtInt });
+                }
 
                 // ── P-03 · where the reward goes (miners vs pool fee, over the window) ──
                 const toMiners = points.reduce((s, p) => s + (Number(p.to_miners) || 0), 0);
@@ -192,6 +236,7 @@
             } catch (e) {
                 toggleEmpty('ph-empty-flow', true);
                 toggleEmpty('ph-empty-distribution', true);
+                renderRailShare(null);
                 toggleEmpty('ph-empty-split', true);
                 toggleEmpty('ph-empty-giveaways', true);
             }

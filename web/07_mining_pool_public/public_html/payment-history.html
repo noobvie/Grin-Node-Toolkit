@@ -235,11 +235,13 @@
             </div>
 
             <div class="deck-row half">
-                <!-- ═══ P-02 · PAYOUT SIZE DISTRIBUTION ═══ -->
+                <!-- ═══ P-02 · PAYOUT SIZE DISTRIBUTION, stacked by payout rail ═══
+                     Each band's bar is split Tor / Slatepack / Goblin / Manual; the header line is each
+                     rail's share of the window's payout COUNT (payment-history.js). -->
                 <div class="panel"><span class="screws"></span>
-                    <h2 class="panel-title"><span class="tag">P-02</span> Payout size distribution <span class="right">count by GRIN band</span></h2>
+                    <h2 class="panel-title"><span class="tag">P-02</span> Payout size distribution <span class="right" id="ph-rail-share">count by GRIN band</span></h2>
                     <div class="panel-body chart-wrap">
-                        <canvas id="ph-chart-distribution" aria-label="Distribution of payout sizes by GRIN band" role="img"></canvas>
+                        <canvas id="ph-chart-distribution" aria-label="Distribution of payout sizes by GRIN band, split by payout method" role="img"></canvas>
                         <div class="chart-empty" id="ph-empty-distribution">NO PAYOUT DATA YET</div>
                     </div>
                 </div>

@@ -277,6 +277,32 @@
     .dormancy-note.is-eligible b { color: var(--danger, #f85149); }
     .dormancy-note a { color: var(--accent, #7cb342); }
 
+    /* ── "withdraw what you've earned" reminder (balance ≥ pool minimum) ── */
+    /* Moving gradient border: two background layers — an opaque fill clipped to the padding box
+       over a wide gradient clipped to the border box, so the transparent 2px border shows only
+       the gradient. Only the gradient layer's position animates. Alternate direction, so the
+       sweep never jumps back at a seam. */
+    .withdraw-reminder {
+      margin: 2px 0 14px; padding: 12px 15px; border-radius: 8px; font-size: 13.5px; line-height: 1.55;
+      color: var(--text, #e6edf3);
+      border: 2px solid transparent;
+      background:
+        linear-gradient(color-mix(in srgb, var(--accent, #7cb342) 7%, var(--bg-elev, #161b22)),
+                        color-mix(in srgb, var(--accent, #7cb342) 7%, var(--bg-elev, #161b22))) padding-box,
+        linear-gradient(90deg, var(--accent, #7cb342), var(--gold, #e3b341), var(--info, #58a6ff),
+                        var(--accent, #7cb342), var(--gold, #e3b341)) border-box;
+      background-size: 100% 100%, 300% 100%;
+      animation: withdraw-reminder-sweep 6s ease-in-out infinite alternate;
+    }
+    @keyframes withdraw-reminder-sweep {
+      from { background-position: 0 0, 0% 50%; }
+      to   { background-position: 0 0, 100% 50%; }
+    }
+    /* Reduced motion: the same gradient border, standing still. */
+    @media (prefers-reduced-motion: reduce) { .withdraw-reminder { animation: none; } }
+    .withdraw-reminder b { color: var(--accent, #7cb342); }
+    .withdraw-reminder a { color: var(--accent, #7cb342); font-weight: 600; white-space: nowrap; }
+
     /* ── sub-threshold "email support to withdraw" note ─────────────────── */
     .subthreshold-note {
       margin: 0 0 14px; padding: 11px 14px; border-radius: 8px; font-size: 13px; line-height: 1.55;
@@ -522,6 +548,16 @@
                 <span class="tone-text t-words"><i>Pending payout</i><b id="pl-pending">—</b></span>
             </div>
 
+            <!-- Custody reminder: shown only when the available balance has reached the pool's
+                 withdrawal minimum, no payout is in flight, payouts are not paused, and this is
+                 not the demo account. Populated by renderWithdrawReminder(a). -->
+            <div id="acct-withdraw-reminder" class="withdraw-reminder" style="display:none" role="note">
+                <b>Your balance is ready to withdraw.</b> A pool balance is an IOU until it reaches your
+                own wallet. We recommend withdrawing regularly rather than letting it build up; coins
+                in your wallet are under your control alone.
+                <a href="#acct-withdraw-panel">Withdraw now ↓</a>
+            </div>
+
             <!-- Abandoned-balance countdown for THIS address. Hidden unless the address is idle
                  with a balance (or already disposed). Populated by renderDormancy(a.dormancy). -->
             <div id="acct-dormancy" class="dormancy-note" style="display:none" role="status"></div>
@@ -598,7 +634,7 @@
                      left the short details card trailing a tall empty gap. -->
                 <div class="deck-row">
                     <!-- ═══ P-04 · PAYOUT CONTROLS (the ownership proof it reads sits in P-00) ═══ -->
-                    <div class="panel"><span class="screws"></span>
+                    <div class="panel" id="acct-withdraw-panel"><span class="screws"></span>
                         <h2 class="panel-title"><span class="tag">P-04</span> Payout controls <span class="right"><span class="pstat" id="acct-payout-status" style="display:none"></span></span></h2>
                         <div class="panel-body">
 

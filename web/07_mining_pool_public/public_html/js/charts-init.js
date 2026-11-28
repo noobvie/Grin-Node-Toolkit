@@ -910,12 +910,14 @@
       ch.data.labels = labels;
       // MERGE into the live dataset objects, never replace them: Chart.js keys legend-hidden
       // state by object identity, so a replaced set re-shows a series the visitor hid on every
-      // 60 s poll (same rule as renderIntervalChart).
-      built.forEach((d, i) => {
-        if (ch.data.datasets[i]) Object.assign(ch.data.datasets[i], d);
-        else ch.data.datasets[i] = d;
+      // 60 s poll (same rule as renderIntervalChart). Matched by LABEL, not position: a caller
+      // whose series set varies (P-02 shows only the payout rails used in the window) would
+      // otherwise hand one series' hidden state to whichever series moved into its slot.
+      const live = ch.data.datasets;
+      ch.data.datasets = built.map((d) => {
+        const prev = live.find((o) => o.label === d.label);
+        return prev ? Object.assign(prev, d) : d;
       });
-      ch.data.datasets.length = built.length;
       ch.options.plugins.tooltip.callbacks.label = tipLabel;
       ch.options.plugins.tooltip.callbacks.footer = tipFooter;
       ch.options.plugins.tooltip.filter = tipFilter;

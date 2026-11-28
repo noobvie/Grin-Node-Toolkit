@@ -1071,13 +1071,13 @@ class HashrateTracker {
                         other: { count: 0, amount: 0 } };
       let under = 0;
       this.db.prepare(`
-        SELECT amount, method FROM withdrawals
+        SELECT amount, fee_charged, method FROM withdrawals
         WHERE status = 'confirmed' AND confirmed_at >= ? AND grin_address != 'pool_fee'
       `).all(cutoff).forEach(w => {
         const a = Number(w.amount) || 0;
         const rail = railOf(w.method);
         methods[rail].count++;
-        methods[rail].amount += a;
+        methods[rail].amount += a - (Number(w.fee_charged) || 0); // NET, like totals.paid_all
         if (a < 25) { under++; underByMethod[rail]++; return; }
         let i = edges.findIndex(e => a < e);
         if (i === -1) i = labels.length - 1;

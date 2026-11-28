@@ -154,8 +154,8 @@ function sched({ wallet = {}, map, rejected = false } = {}) {
       ok('T7. methods counts the window\'s payouts per rail, an unknown method under other',
         h.methods && h.methods.tor.count === 3 && h.methods.slatepack.count === 1 &&
         h.methods.nostr.count === 0 && h.methods.manual.count === 0 && h.methods.other.count === 1, JSON.stringify(h.methods));
-      ok('T8. methods.amount sums each rail\'s gross amount',
-        Math.abs(h.methods.slatepack.amount - 26) < 1e-9 && Math.abs(h.methods.tor.amount - 70.12) < 1e-9, JSON.stringify(h.methods));
+      ok('T8. methods.amount sums each rail\'s NET amount (gross − fee_charged), like paid_all',
+        Math.abs(h.methods.slatepack.amount - 25.96) < 1e-9 && Math.abs(h.methods.tor.amount - 70) < 1e-9, JSON.stringify(h.methods));
       ok('T9. every size band\'s by_method parts sum to its count',
         h.distribution.length > 0 && h.distribution.every((d) =>
           ['tor', 'slatepack', 'nostr', 'manual', 'other'].reduce((s, k) => s + d.by_method[k], 0) === d.count),

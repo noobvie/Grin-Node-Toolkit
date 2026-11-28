@@ -77,12 +77,14 @@ module.exports = function createPoolRoutes(ctx, app) {
         sq.rejected += s.rejected || 0;
       }
       // Lifetime miner payouts actually confirmed. The operator's own 'pool_fee' withdrawals
-      // are excluded: this is what the pool paid OUT to miners. null on a read failure so
-      // the homepage shows a dash, not a false 0.
+      // are excluded: this is what the pool paid OUT to miners. Net of the flat withdrawal fee
+      // (what the miner received), the same sum as payment-history's totals.paid_all, so the
+      // two pages never show different "paid" figures. null on a read failure so the homepage
+      // shows a dash, not a false 0.
       let paidReward = null;
       try {
         paidReward = db.prepare(
-          "SELECT COALESCE(SUM(amount), 0) AS t FROM withdrawals WHERE status = 'confirmed' AND grin_address != 'pool_fee'"
+          "SELECT COALESCE(SUM(amount - COALESCE(fee_charged, 0)), 0) AS t FROM withdrawals WHERE status = 'confirmed' AND grin_address != 'pool_fee'"
         ).get().t;
       } catch (_) { /* leave null */ }
       res.json({

@@ -248,11 +248,12 @@ function renderExternalNodes(data) {
         sep = `<div class="ext-node-onion-sep">${pm.sep}</div>`;
       }
       lastProto = proto;
-      // Only community (user-submitted) nodes can be reported; curated ones are the operator's own.
-      const report = node.community
-        ? `<span class="ext-node-sep">|</span><button type="button" class="report-link" data-report="${esc('https://' + node.host)}" data-report-name="${esc(node.host)}" aria-label="Report a problem with ${esc(node.host)}">Report</button>`
+      // Only community (user-submitted) nodes are offered in the Support dialog's
+      // "About" list (js/support.js reads data-listing); curated ones are the operator's own.
+      const listing = node.community
+        ? ` data-listing="${esc('https://' + node.host)}" data-listing-name="${esc(node.host)}" data-listing-group="Community nodes"`
         : '';
-      return `${sep}<div class="ext-node-row"><div class="ext-node-host">${icon} ${esc(node.host)}${badge}</div><div class="ext-node-meta">${ms}${uptimeHtml(node)}${height}${sync}${report}</div></div>`;
+      return `${sep}<div class="ext-node-row"${listing}><div class="ext-node-host">${icon} ${esc(node.host)}${badge}</div><div class="ext-node-meta">${ms}${uptimeHtml(node)}${height}${sync}</div></div>`;
     }).join('');
   }
 }
@@ -265,9 +266,10 @@ function renderServices(services) {
     return;
   }
 
-  // Group by category preserving order
+  // Group by category preserving order. Null prototype: a category is admin-typed
+  // text and may be "constructor" or "__proto__", which a plain {} already "has".
   const cats = [];
-  const catMap = {};
+  const catMap = Object.create(null);
   for (const s of services) {
     if (!catMap[s.category]) {
       catMap[s.category] = [];
@@ -338,14 +340,13 @@ function renderServices(services) {
         renew = `<span class="svc-renew ${expiryClass(s.expiry_days)}">Renew in ${esc(s.expiry_str)}</span>${manualTag(s.expiry_source)}`;
       }
 
-      // js/support.js opens the report dialog from this attribute (no inline handler).
-      const report = `<button type="button" class="report-link" data-report="${esc(s.url)}" data-report-name="${esc(s.name)}" aria-label="Report a problem with ${esc(s.name)}">Report a problem</button>`;
       const market = cat === 'Exchange' ? marketHtml(s.market) : '';
       const metaContent = cat === 'Development progress'
-        ? `${ms}${uptimeHtml(s)}${extra || since}${report}`
-        : `${ms}${uptimeHtml(s)}${extra || since}${renew}${market}${report}`;
+        ? `${ms}${uptimeHtml(s)}${extra || since}`
+        : `${ms}${uptimeHtml(s)}${extra || since}${renew}${market}`;
 
-      html += `<div class="svc-row${caution ? ' svc-row-caution' : ''}">
+      // data-listing* feed the Support dialog's "About" list (js/support.js).
+      html += `<div class="svc-row${caution ? ' svc-row-caution' : ''}" data-listing="${esc(s.url)}" data-listing-name="${esc(s.name)}" data-listing-group="${esc(cat)}">
   <span class="svc-status">${icon}</span>
   <span class="svc-name">${esc(s.name)}${verified}${cautionBadge}${experimental}${unmaintained}</span>
   <a class="svc-url" href="${esc(safeUrl)}" target="_blank" rel="noopener" title="${esc(s.url)}">${esc(host)}</a>

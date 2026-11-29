@@ -1,9 +1,12 @@
-// Support dialog for the Global Grin Health pages: a message to the site operator
-// (POST /support) or a problem report about one listing (POST /report).
+// Support dialog for the Global Grin Health pages: one button (#support-btn in
+// _header.html) for every message to the site operator. A plain message goes to
+// POST /support; when the sender picks a listing in "About", it goes to
+// POST /report with that listing, so the inbox keeps the link.
 //
-// External on purpose: the pages keep no inline handlers for it. It binds to
-// #support-btn (in _header.html) and, by delegation, to any element carrying
-// data-report="<listing address>" [data-report-name="<display name>"].
+// "About" lists the page's elements carrying data-listing="<address>"
+// data-listing-name="<display name>" [data-listing-group="<section>"], read when
+// the dialog opens; a page without them shows no "About" field.
+// External on purpose: the pages keep no inline handlers for it.
 // Every string reaches the DOM through textContent or a property, never HTML.
 (function () {
   'use strict';
@@ -52,17 +55,41 @@
     else dialog.removeAttribute('open');
   }
 
-  function build(kind, listing, listingName) {
-    var isReport = kind === 'report';
-    var title = h('h2', { id: 'sp-title', text: isReport ? 'Report a problem' : 'Contact the site operator' });
+  // [{group, items: [{url, name}]}] in page order, one entry per address.
+  function pageListings() {
+    // Null-prototype maps: a category is operator-typed text and may be
+    // "constructor" or "__proto__", which a plain {} already "has".
+    var groups = [];
+    var byName = Object.create(null);
+    var seen = Object.create(null);
+    document.querySelectorAll('[data-listing]').forEach(function (el) {
+      var url = el.getAttribute('data-listing') || '';
+      if (!url || seen[url]) return;
+      seen[url] = true;
+      var g = el.getAttribute('data-listing-group') || 'Other';
+      if (!byName[g]) { byName[g] = { group: g, items: [] }; groups.push(byName[g]); }
+      byName[g].items.push({ url: url, name: el.getAttribute('data-listing-name') || url });
+    });
+    return groups;
+  }
+
+  function aboutSelect(groups) {
+    var sel = h('select', { name: 'about', 'class': 'sp-input' },
+      [h('option', { value: '', text: 'General message' })]);
+    groups.forEach(function (g) {
+      var og = h('optgroup', { label: g.group });
+      g.items.forEach(function (it) { og.appendChild(h('option', { value: it.url, text: it.name })); });
+      sel.appendChild(og);
+    });
+    return sel;
+  }
+
+  function build() {
+    var title = h('h2', { id: 'sp-title', text: 'Contact the site operator' });
     var intro = h('p', { 'class': 'sp-intro',
       text: 'Messages go to the site operator. There is no email reply: if you want an answer, leave a way to reach you below (a forum name, Keybase or a Nostr npub). Never send passwords, seed words or private keys.' });
-    var about = null;
-    if (isReport) {
-      about = h('p', { 'class': 'sp-about' }, [
-        h('span', { text: 'About: ' }),
-        h('strong', { text: listingName || listing })]);
-    }
+    var groups = pageListings();
+    var about = groups.length ? aboutSelect(groups) : null;
     var message = h('textarea', { name: 'message', rows: '5', maxlength: String(MAX_MESSAGE), required: '',
       'class': 'sp-input', autocomplete: 'off' });
     var counter = h('span', { 'class': 'sp-hint', 'aria-live': 'off', text: '0 / ' + MAX_MESSAGE });
@@ -78,8 +105,9 @@
     var cancel = h('button', { type: 'button', 'class': 'sp-btn sp-btn-ghost', text: 'Cancel' });
     var send = h('button', { type: 'submit', 'class': 'sp-btn', text: 'Send' });
     var form = h('form', { 'class': 'sp-form', novalidate: '' }, [
-      title, intro, about,
-      field(isReport ? 'What is wrong?' : 'Message', message), counter,
+      title, intro,
+      about ? field('About (optional)', about, 'Pick a listing to report a problem with it.') : null,
+      field('Message', message), counter,
       field('Contact (optional)', contact, 'Without one the operator cannot reply.'),
       trapBox, status,
       h('div', { 'class': 'sp-actions' }, [cancel, send])]);
@@ -95,7 +123,7 @@
     });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      submit(form, { kind: kind, listing: listing, message: message, contact: contact, trap: trap,
+      submit(form, { listing: about ? about.value : '', message: message, contact: contact, trap: trap,
         status: status, send: send, cancel: cancel });
     });
     return { dlg: dlg, message: message };
@@ -144,8 +172,8 @@
       body.set('message', text);
       body.set('contact', c.contact.value.trim());
       body.set('website', c.trap.value);
-      if (c.kind === 'report') body.set('url_key', c.listing);
-      return fetch(c.kind === 'report' ? '/report' : '/support', {
+      if (c.listing) body.set('url_key', c.listing);
+      return fetch(c.listing ? '/report' : '/support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString()
@@ -163,10 +191,10 @@
     });
   }
 
-  function open(kind, listing, listingName, trigger) {
+  function open(trigger) {
     if (dialog) return;
     opener = trigger || document.activeElement;
-    var built = build(kind, listing, listingName);
+    var built = build();
     dialog = built.dlg;
     document.body.appendChild(dialog);
     if (dialog.showModal) dialog.showModal();
@@ -177,17 +205,10 @@
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
-    var report = t.closest('[data-report]');
-    if (report) {
-      ev.preventDefault();
-      open('report', report.getAttribute('data-report') || '',
-        report.getAttribute('data-report-name') || '', report);
-      return;
-    }
     var support = t.closest('#support-btn');
     if (support) {
       ev.preventDefault();
-      open('support', '', '', support);
+      open(support);
     }
   });
 })();

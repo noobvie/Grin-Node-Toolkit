@@ -158,7 +158,7 @@ Server `public_server.py`; nginx zone `grin_submit` (10 r/m per address) on all 
 | `GET /submit-token` | HMAC challenge token (15-minute windows), required by every POST | burst 5 |
 | `POST /add-node` | community node submission; probed, network detected by genesis hash | body ≤ 2 KiB; 2 per sender per hour; 50 nodes per network; honeypot; duplicate of a curated or existing node refused; domain block → 403 |
 | `POST /support` | message to the operator → inbox | body ≤ 4 KiB; message ≤ 2,000 chars, contact ≤ 200; honeypot field `website` (fake 200) |
-| `POST /report` | "Report a problem" on a listing → inbox (kind `report`) | as `/support`, plus `url_key` ≤ 500, normalised |
+| `POST /report` | Support dialog with a listing picked in "About" → inbox (kind `report`) | as `/support`, plus `url_key` ≤ 500, normalised |
 | `DELETE /remove-node?token=&url=` | deprecated, not proxied by nginx (local only); constant-time token compare, logs a WARN on use | needs `GRIN_SUBMIT_TOKEN` |
 
 - **Submit is instant.** A new node shows on the next render (seconds) with **⚠ user submitted · not verified**

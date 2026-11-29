@@ -148,7 +148,7 @@ export async function mount(container) {
   clear(root);
   root.append(
     el("h1", { text: "Inbox" }),
-    el("p", { class: "hint", text: "Messages from the Support button and “Report a problem” links. Nothing is emailed; this screen and the count in the header are the only notice." }),
+    el("p", { class: "hint", text: "Messages from the Support button (a listing picked in its “About” list makes a report). Nothing is emailed; this screen and the count in the header are the only notice." }),
     el("div", { id: "inbox-filters", class: "toolbar" }),
     el("div", { id: "inbox-table" }),
     el("div", { id: "inbox-more", class: "form-actions" }),

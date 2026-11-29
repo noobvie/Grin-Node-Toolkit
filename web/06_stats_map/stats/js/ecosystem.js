@@ -304,6 +304,9 @@ function renderServices(services) {
         : '';
       const caution = typeof s.caution === 'string' && s.caution.trim() ? s.caution.trim() : '';
       const cautionBadge = caution ? '<span class="svc-caution-badge">⚠ Caution</span>' : '';
+      const experimental = s.experimental === true
+        ? '<span class="svc-experimental" title="Early testing software. Try it with small amounts first.">experimental</span>'
+        : '';
       const unmaintained = s.unmaintained === true
         ? '<span class="svc-unmaintained" title="No release or commit for over 12 months.">unmaintained</span>'
         : '';
@@ -344,7 +347,7 @@ function renderServices(services) {
 
       html += `<div class="svc-row${caution ? ' svc-row-caution' : ''}">
   <span class="svc-status">${icon}</span>
-  <span class="svc-name">${esc(s.name)}${verified}${cautionBadge}${unmaintained}</span>
+  <span class="svc-name">${esc(s.name)}${verified}${cautionBadge}${experimental}${unmaintained}</span>
   <a class="svc-url" href="${esc(safeUrl)}" target="_blank" rel="noopener" title="${esc(s.url)}">${esc(host)}</a>
   <span class="svc-meta">${metaContent}</span>
 </div>`;

@@ -177,9 +177,19 @@ def _service_row(svc, stored):
         row = dict(fields)
         row.update(ok=False, status_code=None, response_ms=None, uptime_days=None,
                    pending=True)
-        return row
+        return _experimental(row, svc)
     row = _clean_numbers(dict(stored["result"]))
     row.update(fields)  # existing keys keep their position
+    return _experimental(row, svc)
+
+
+def _experimental(row, svc):
+    """`experimental` comes from the listing, never from a stored result, so
+    removing it from the sites JSON clears the badge without a re-check. The
+    key is present only when true."""
+    row.pop("experimental", None)
+    if svc.get("experimental") is True:
+        row["experimental"] = True
     return row
 
 

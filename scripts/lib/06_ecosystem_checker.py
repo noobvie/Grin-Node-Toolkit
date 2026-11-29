@@ -86,6 +86,8 @@ FAIL_THRESHOLD = 168  # consecutive failed hourly checks before auto-removing a
 #             funds (UI shows a "Verified" badge); omit it for everything else
 #   caution: "<one sentence>" marks an entry the community has raised concerns
 #            about; the UI shows a "Caution" badge and prints the sentence
+#   experimental: true marks software still in early testing (UI shows an
+#             "Experimental" badge); omit it once the project has stable releases
 # The sidecars ship with the toolkit (beside this file) and a self-update
 # overwrites them, so the operator's choices (hide, caution, verified, local
 # entries) live in stats.db; gstats.store lays them over the shipped entries.

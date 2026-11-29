@@ -80,6 +80,8 @@ def finish_service(conn, svc, probe, now, manual):
         "response_ms": probe["ms"] if ok else None,
         "uptime_days": _history(conn, svc["url"], ok, now),
     }
+    if svc.get("experimental") is True:
+        row["experimental"] = True
     row.update(probe["extra"])  # git_tag, git_date, git_kind, activity_date, in_stock
     info = None
     # Registration/expiry dates for every listing on a domain (repos excepted)

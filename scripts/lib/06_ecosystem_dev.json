@@ -6,5 +6,7 @@
   {"category": "Development progress", "name": "Grin++",                "url": "https://github.com/GrinPlusPlus/GrinPlusPlus",                "since": null,       "type": "github"},
   {"category": "Development progress", "name": "Grin Node Toolkit",     "url": "https://github.com/noobvie/Grin-Node-Toolkit",                "since": null,       "type": "github"},
   {"category": "Development progress", "name": "Goblin Wallet",         "url": "https://github.com/2ro/goblin",                "since": null,       "type": "github"},
+  {"category": "Development progress", "name": "OrkoWallet",            "url": "https://github.com/orkorepo/orkowallet-grin",                 "since": null,       "type": "github", "experimental": true},
+  {"category": "Development progress", "name": "GrinSight",             "url": "https://github.com/DanilaGrinRus/GrinSight",                  "since": null,       "type": "github", "experimental": true},
   {"category": "Development progress", "name": "Grin Node for Umbrel",  "url": "https://github.com/wiesche89/umbrel-community-app-store",     "since": null,       "type": "github"}
 ]

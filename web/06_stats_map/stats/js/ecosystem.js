@@ -64,13 +64,18 @@ function percent(v) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
 }
 
-// Uptime from the stored hourly checks, compact: the 7-day figure, both windows on hover.
-function uptimeHtml(r) {
+// Uptime from the stored hourly checks as hover text, or '' when there is none.
+function uptimeTip(r) {
   const d7 = percent(r.uptime_7d), d30 = percent(r.uptime_30d);
   if (d7 === null) return '';
-  const tip = `Hourly checks that succeeded: ${d7}% over 7 days`
+  return `Hourly checks that succeeded: ${d7}% over 7 days`
     + (d30 !== null ? `, ${d30}% over 30 days` : '');
-  return `<span class="svc-uptime" title="${tip}">${d7}%</span>`;
+}
+
+// Uptime, compact: the 7-day figure, both windows on hover.
+function uptimeHtml(r) {
+  const tip = uptimeTip(r);
+  return tip ? `<span class="svc-uptime" title="${tip}">${percent(r.uptime_7d)}%</span>` : '';
 }
 
 // True when the last full check run is more than 2 hours old.
@@ -206,46 +211,47 @@ function renderExternalNodes(data) {
       el.innerHTML = '<div class="placeholder">No data</div>';
       continue;
     }
-    const PROTO_META = {
-      tor: { sep: '🧅 Tor',  badge: '.onion' },
-      i2p: { sep: '🔒 I2P',  badge: '.i2p'   },
-    };
+    // A Tor or I2P group gets its own heading row, which already says what the
+    // addresses are, so the rows carry no per-row protocol badge.
+    const PROTO_SEP = { tor: '🧅 Tor', i2p: '🔒 I2P' };
     let lastProto = null;
-    el.innerHTML = data[net].map(node => {
+    // Five columns shared by every row (CSS subgrid): icon, node, latency, height, sync.
+    const head = '<div class="ext-node-row ext-node-head" aria-hidden="true"><span></span>'
+      + '<span>node</span><span class="ext-node-num">latency</span>'
+      + '<span class="ext-node-num">height</span><span></span></div>';
+    el.innerHTML = head + data[net].map(node => {
       const proto = node.protocol || 'https';
       const icon = stateIcon(node);
       const nodeMs = count(node.response_ms);
       const tip = count(node.tip_height);
+      const upTip = uptimeTip(node);
+      const titleAttr = upTip ? ` title="${upTip}"` : '';
       const ms = node.ok && nodeMs != null
-        ? `<span class="svc-ms">${nodeMs}ms</span>`
-        : '<span class="svc-ms svc-down">—</span>';
-      const height = node.ok
-        ? (tip != null
-            ? `<span class="ext-node-sep">|</span><span class="ext-node-height">height ${tip.toLocaleString()}</span>`
-            : `<span class="ext-node-sep">|</span><span class="ext-node-height" style="color:var(--muted)">height unavailable</span>`)
-        : '';
-      // Lag behind the network tip: amber past 10 blocks; past 60 the node is shown as down.
+        ? `<span class="ext-node-num ext-node-ms"${titleAttr}>${nodeMs} ms</span>`
+        : `<span class="ext-node-num svc-down"${titleAttr}>—</span>`;
+      const height = !node.ok ? '<span></span>'
+        : tip != null
+          ? `<span class="ext-node-num ext-node-height">${tip.toLocaleString()}</span>`
+          : '<span class="ext-node-num ext-node-synced" title="The node did not report its height">?</span>';
+      // Lag behind the network tip: amber past 10 blocks; past 60 the node is shown
+      // as down. The exact count is on hover.
       const behind = count(node.blocks_behind);
-      let sync = '';
-      if (node.ok && behind !== null) {
-        const cls = node.sync === 'stuck' ? 'ext-node-stuck'
-          : node.sync === 'behind' ? 'ext-node-behind' : 'ext-node-synced';
-        const txt = behind === 0 ? 'synced'
-          : `${behind.toLocaleString()} block${behind === 1 ? '' : 's'} behind`;
-        sync = `<span class="ext-node-sep">|</span><span class="${cls}">${txt}</span>`;
+      let sync = '<span></span>';
+      if (node.ok && behind !== null && behind > 0) {
+        const lag = `${behind.toLocaleString()} block${behind === 1 ? '' : 's'} behind the network tip`;
+        sync = node.sync === 'stuck'
+          ? `<span class="ext-node-stuck" title="${lag}">⚠ outdated</span>`
+          : `<span class="${node.sync === 'behind' ? 'ext-node-behind' : 'ext-node-synced'}" title="${lag}">▼${behind.toLocaleString()}</span>`;
       }
-      const pm    = PROTO_META[proto];
-      const protoBadge = pm ? ` <span class="ext-node-onion-badge">${pm.badge}</span>` : '';
       // Submissions go live instantly; until the operator verifies one it carries
       // a visible warning rather than looking like a curated node.
-      const commBadge  = !node.community ? ''
+      const badge = !node.community ? ''
         : node.verified === true
           ? ` <span class="ext-node-community-badge">community</span>`
-          : ` <span class="ext-node-unverified-badge" title="Added through the public submit form. The site operator has not checked who runs it.">⚠ user submitted · not verified</span>`;
-      const badge = protoBadge + commBadge;
+          : ` <span class="ext-node-unverified-badge" title="Submitted by a user through the public form. The site operator has not checked who runs it.">⚠ unverified</span>`;
       let sep = '';
-      if (pm && proto !== lastProto) {
-        sep = `<div class="ext-node-onion-sep">${pm.sep}</div>`;
+      if (PROTO_SEP[proto] && proto !== lastProto) {
+        sep = `<div class="ext-node-onion-sep">${PROTO_SEP[proto]}</div>`;
       }
       lastProto = proto;
       // Only community (user-submitted) nodes are offered in the Support dialog's
@@ -253,7 +259,7 @@ function renderExternalNodes(data) {
       const listing = node.community
         ? ` data-listing="${esc('https://' + node.host)}" data-listing-name="${esc(node.host)}" data-listing-group="Community nodes"`
         : '';
-      return `${sep}<div class="ext-node-row"${listing}><div class="ext-node-host">${icon}<span class="ext-node-name">${esc(node.host)}${badge}</span></div><div class="ext-node-meta">${ms}${uptimeHtml(node)}${height}${sync}</div></div>`;
+      return `${sep}<div class="ext-node-row"${listing}>${icon}<span class="ext-node-name">${esc(node.host)}${badge}</span>${ms}${height}${sync}</div>`;
     }).join('');
   }
 }

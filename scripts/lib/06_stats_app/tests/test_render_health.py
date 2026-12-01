@@ -218,9 +218,11 @@ class PageStatesTest(unittest.TestCase):
         self.assertIn("30 days", html)
         self.assertIn("(manual)", html)
         self.assertIn(">unmaintained<", html)
-        self.assertIn('class="ext-node-synced">synced<', html)
-        self.assertIn('class="ext-node-behind">12 blocks behind<', html)
-        self.assertIn('class="ext-node-stuck">61 blocks behind<', html)
+        self.assertIn('ext-node-height">10</span><span></span>', html)     # synced: no lag marker
+        # ASCII-only matches: the harness output is decoded in the locale's code page.
+        self.assertIn('"ext-node-behind" title="12 blocks behind the network tip">', html)
+        self.assertIn('"ext-node-stuck" title="61 blocks behind the network tip">', html)
+        self.assertIn(" outdated<", html)
         self.assertEqual(html.count('class="status-fail"'), 1)  # only the stuck node
 
 

@@ -654,45 +654,44 @@
   .hint-label { font-weight: 600; color: var(--text); margin-bottom: 1px; }
 
   /* ── External node rows ─────────────────────────────────────────────────── */
-  /* A row is host + meta on one line; when the column is too narrow the meta
-     wraps under the host, right-aligned. Nothing in a row is allowed to force
-     the column wider than its half of the card. */
-  .ext-node-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 12px;
-    padding: 6px 0;
-    border-bottom: 1px solid rgba(48,54,61,0.5);
+  /* One grid per network column: icon | node | latency | height | sync. Each row
+     is a subgrid, so the numbers line up down the column and the labels are
+     printed once in the head row. Only the node column shrinks (minmax(0, 1fr)),
+     and a long name wraps inside it, so no row can push the column wider than
+     its half of the card. */
+  .ext-nodes {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto auto auto;
+    column-gap: 12px;
     font-size: 12px;
     font-family: monospace;
   }
-  .ext-node-row:last-child { border-bottom: none; }
-  /* Icon in a fixed column so hostnames line up, and a wrapped name or badge
-     stays indented under the name rather than under the icon. */
-  .ext-node-host {
-    color: var(--text);
+  .ext-nodes > .placeholder { grid-column: 1 / -1; }
+  .ext-node-row {
+    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: subgrid;
     align-items: baseline;
-    flex: 1 1 16em;
-    min-width: 0;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(48,54,61,0.5);
   }
-  .ext-node-name { min-width: 0; overflow-wrap: anywhere; }
-  .ext-node-name > span { display: inline-block; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
-  .ext-node-meta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 0 8px;
-    margin-left: auto;
+  .ext-node-row:last-child { border-bottom: none; }
+  .ext-node-head {
+    padding: 0 0 6px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
   }
-  .ext-node-meta > span { white-space: nowrap; }
-  .ext-node-meta .svc-ms { min-width: 0; }
-  .ext-node-sep  { color: var(--border); }
+  .ext-node-name { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+  .ext-node-name > span { display: inline-block; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+  .ext-node-num  { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ext-node-ms   { color: var(--muted); cursor: help; }
+  .ext-node-row > .svc-down { cursor: help; }
   .ext-node-height { color: var(--blue); }
+  .ext-node-synced, .ext-node-behind, .ext-node-stuck { white-space: nowrap; cursor: help; }
   .ext-node-onion-sep {
+    grid-column: 1 / -1;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -705,17 +704,6 @@
     align-items: center;
     gap: 5px;
   }
-  .ext-node-onion-badge {
-    font-size: 10px;
-    color: var(--purple);
-    background: rgba(188,140,255,0.1);
-    border: 1px solid rgba(188,140,255,0.25);
-    border-radius: 4px;
-    padding: 0 4px;
-    font-family: monospace;
-    font-style: normal;
-  }
-
   /* ── Loading / empty states ─────────────────────────────────────────────── */
   .placeholder { padding: 32px 20px; text-align: center; color: var(--muted); font-size: 13px; }
   #loading {
@@ -942,11 +930,11 @@ seeds = ["grincoin.org:3414", "main.gri.mw:3414", "main-seed.grin.money:3414"]</
     <div class="dns-seeds-grid">
       <div class="dns-seeds-col">
         <div class="dns-seeds-col-header"><span class="dot dot-grin"></span>Mainnet</div>
-        <div id="ext-mainnet"><div class="placeholder">Loading…</div></div>
+        <div id="ext-mainnet" class="ext-nodes"><div class="placeholder">Loading…</div></div>
       </div>
       <div class="dns-seeds-col">
         <div class="dns-seeds-col-header"><span class="dot dot-blue"></span>Testnet</div>
-        <div id="ext-testnet"><div class="placeholder">Loading…</div></div>
+        <div id="ext-testnet" class="ext-nodes"><div class="placeholder">Loading…</div></div>
       </div>
     </div>
   </div>

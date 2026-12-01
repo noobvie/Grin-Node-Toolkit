@@ -21,7 +21,7 @@ STATS_WEB = os.path.normpath(os.path.join(common.LIB_DIR, "..", "..", "web", "06
 EVIL = "<img src=x onerror=alert(1)>"
 
 # The page functions the harness loads: every helper the three render functions call.
-PAGE_FUNCTIONS = ["esc", "count", "rowState", "utcStamp", "stateIcon", "percent", "uptimeHtml",
+PAGE_FUNCTIONS = ["esc", "count", "rowState", "utcStamp", "stateIcon", "percent", "uptimeTip", "uptimeHtml",
                   "isStale", "manualTag", "expiryClass", "expiryLabel", "renderDnsSeeds",
                   "renderExternalNodes", "marketHtml", "renderServices"]
 

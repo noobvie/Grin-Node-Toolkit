@@ -238,13 +238,15 @@
   /* ── DNS Seed grid ───────────────────────────────────────────────────────── */
   .dns-seeds-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a bare 1fr grows to its widest row and pushes the second
+       column out of the card. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0 1px;
     background: var(--border);
     padding: 0;
   }
   @media (max-width: 600px) {
-    .dns-seeds-grid { grid-template-columns: 1fr; background: none; gap: 0; }
+    .dns-seeds-grid { grid-template-columns: minmax(0, 1fr); background: none; gap: 0; }
   }
   .dns-seeds-col {
     background: var(--surface);
@@ -652,19 +654,43 @@
   .hint-label { font-weight: 600; color: var(--text); margin-bottom: 1px; }
 
   /* ── External node rows ─────────────────────────────────────────────────── */
+  /* A row is host + meta on one line; when the column is too narrow the meta
+     wraps under the host, right-aligned. Nothing in a row is allowed to force
+     the column wider than its half of the card. */
   .ext-node-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 5px 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 6px 0;
     border-bottom: 1px solid rgba(48,54,61,0.5);
     font-size: 12px;
     font-family: monospace;
   }
   .ext-node-row:last-child { border-bottom: none; }
-  .ext-node-host { color: var(--text); display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; word-break: break-all; }
-  .ext-node-meta { display: flex; align-items: center; gap: 0; white-space: nowrap; flex-shrink: 0; margin-left: 8px; }
-  .ext-node-sep  { color: var(--border); margin: 0 5px; }
+  /* Icon in a fixed column so hostnames line up, and a wrapped name or badge
+     stays indented under the name rather than under the icon. */
+  .ext-node-host {
+    color: var(--text);
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: baseline;
+    flex: 1 1 16em;
+    min-width: 0;
+  }
+  .ext-node-name { min-width: 0; overflow-wrap: anywhere; }
+  .ext-node-name > span { display: inline-block; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+  .ext-node-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 0 8px;
+    margin-left: auto;
+  }
+  .ext-node-meta > span { white-space: nowrap; }
+  .ext-node-meta .svc-ms { min-width: 0; }
+  .ext-node-sep  { color: var(--border); }
   .ext-node-height { color: var(--blue); }
   .ext-node-onion-sep {
     font-size: 10px;

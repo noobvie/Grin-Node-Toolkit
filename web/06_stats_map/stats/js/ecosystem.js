@@ -253,7 +253,7 @@ function renderExternalNodes(data) {
       const listing = node.community
         ? ` data-listing="${esc('https://' + node.host)}" data-listing-name="${esc(node.host)}" data-listing-group="Community nodes"`
         : '';
-      return `${sep}<div class="ext-node-row"${listing}><div class="ext-node-host">${icon} ${esc(node.host)}${badge}</div><div class="ext-node-meta">${ms}${uptimeHtml(node)}${height}${sync}</div></div>`;
+      return `${sep}<div class="ext-node-row"${listing}><div class="ext-node-host">${icon}<span class="ext-node-name">${esc(node.host)}${badge}</span></div><div class="ext-node-meta">${ms}${uptimeHtml(node)}${height}${sync}</div></div>`;
     }).join('');
   }
 }

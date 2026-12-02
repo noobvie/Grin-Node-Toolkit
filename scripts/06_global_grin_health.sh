@@ -387,7 +387,7 @@ _nginx_certbot_finish() {
 # Every path that puts the pages on the box comes through here (Install, Setup
 # Nginx, Google Analytics, toolkit upgrades): pages + shared header + page
 # scripts + basemap assets, then the SEO substitution when the domain is known,
-# the Google tag and the matching Content-Security-Policy (lib/06_lib_stats_admin.sh).
+# the script version stamps, the Google tag and the matching Content-Security-Policy (lib/06_lib_stats_admin.sh).
 # Pass "reload" to reload nginx once the CSP snippet is rewritten.
 # Reached through ||-guarded dispatch, so errexit is off: every copy is guarded.
 _deploy_stats_pages() {
@@ -425,6 +425,8 @@ _deploy_stats_pages() {
     if [[ -n "$domain" ]]; then
         _finalize_seo "$domain" || return 1
     fi
+    # After _finalize_seo, which re-copies the pages from source.
+    stadm_stamp_page_scripts || return 1
     stadm_apply_page_security "${1:-}" || return 1
     chown -R www-data:www-data "$WWW_DIR" 2>/dev/null || warn "Could not chown $WWW_DIR to www-data."
 }

@@ -289,6 +289,28 @@ stadm_deploy_public_js() {
     chown -R www-data:www-data "$WWW_DIR/js" 2>/dev/null || warn "Could not chown $WWW_DIR/js to www-data."
 }
 
+# Stamp each page's script tags with the script's content hash
+# (src="js/ecosystem.js?v=<sha1>"). nginx sends no Cache-Control for js/, so
+# browsers cache a script heuristically, for days when it had not changed in
+# weeks. A deploy then pairs new pages with the old script and the rows render
+# broken. A changed hash is a new URL, so a changed script is fetched on the next
+# page load. Run on freshly copied pages: only an unstamped src="js/<name>" is
+# rewritten, so a second run changes nothing.
+stadm_stamp_page_scripts() {
+    local js name sum page
+    for js in "$WWW_DIR"/js/*.js; do
+        [[ -f "$js" ]] || continue
+        name="${js##*/}"
+        sum=$(sha1sum "$js" | cut -c1-10)
+        [[ "$sum" =~ ^[0-9a-f]{10}$ ]] || { error "Could not hash js/$name."; return 1; }
+        for page in index.html stats.html ecosystem.html _header.html; do
+            [[ -f "$WWW_DIR/$page" ]] || continue
+            sed -i "s|src=\"js/${name//./\\.}\"|src=\"js/${name}?v=${sum}\"|g" "$WWW_DIR/$page" \
+                || { error "Could not stamp js/$name in $page."; return 1; }
+        done
+    done
+}
+
 # Google tag in the deployed pages + the CSP snippet that matches it. When the
 # deployed pages would break under the policy (a page edited by hand), the policy
 # is sent Report-Only, so the browser console names the problem and the site keeps

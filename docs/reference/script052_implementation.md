@@ -662,6 +662,14 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
    the static-asset location (which must set `immutable`) and the standalone download location
    (which must set `Content-Disposition`) would otherwise each serve a wallet page with **no
    CSP at all**, silently and with nothing in the response but their absence.
+   - **A third such location: `location = /scripts/service_worker.js`** sends
+     `Service-Worker-Allowed: /`. The worker lives in `/scripts/` but registers for scope `/`,
+     and a browser refuses that scope without the header: the install throws a SecurityError
+     and the wallet stops on "Failed to install or update the service worker" before any crypto
+     loads (checked in Chromium by the golden harness, P2 finding F1). Upstream sent the header
+     from PHP at request time, and the prerendered build has no request time. The exact match
+     beats the asset regex, so the block restates the asset `Cache-Control` and includes the
+     snippets. `test/golden/run.js` sends the same header, so the tests boot the same way.
    - **CSP is upstream's, verbatim**, `'unsafe-eval'` and `connect-src *` included. Each loose
      directive is load-bearing: `'unsafe-eval'` is how the WASM crypto instantiates,
      `'unsafe-inline'` is what the build's inlining produces, and `connect-src *` is the
@@ -1987,7 +1995,8 @@ Everything the install review touched is still un-run. Two acceptance steps it a
 **Security audit:**
 
 Six items, listed at the end of the audit: watch a real client claim its addresses (then delete
-A-1's fallback); `curl -I` the headers on `/`, on an asset and on `/standalone.html`; confirm the
+A-1's fallback); `curl -I` the headers on `/`, on an asset, on `/standalone.html` and on
+`/scripts/service_worker.js`; confirm the
 tightened CSP boots the wallet, then drop `'unsafe-eval'` and confirm again; confirm
 `IPAddressDeny` did not break `/tor/`; confirm the address table survives a restart on the box;
 and probe `/tor/` against a hostile onion of your own that answers with `Set-Cookie`, a
@@ -2001,8 +2010,10 @@ and probe `/tor/` against a hostile onion of your own that answers with `Set-Coo
    that is the check that matters, not Accio's own.
 2. A real **mainnet** GRIN send and receive, *after* the same round trip has passed on testnet.
 3. The certificate issues, the site loads over HTTPS, and the security headers are actually
-   present **on an asset response and on `/standalone.html`**, not just on `/`. Those are the
-   two locations that set their own `add_header`, so they are where trap #1 would show.
+   present **on an asset response, on `/standalone.html` and on `/scripts/service_worker.js`**,
+   not just on `/`. Those are the three locations that set their own `add_header`, so they are
+   where trap #1 would show. The worker response must also carry `Service-Worker-Allowed: /`,
+   and DevTools → Application → Service workers must show it activated for scope `/`.
 4. The onion: `cat /var/lib/tor/grin-accio-<net>/hostname` publishes, the page loads over it,
    a send and a receive work through the onion front, and the wallet's "Onion Service" address
    type hands out **the onion**, not the clearnet host (that is the rebuild in decision 3).

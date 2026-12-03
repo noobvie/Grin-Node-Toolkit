@@ -451,6 +451,24 @@ $gw_include
         default_type "text/html";
     }
 
+    # ⚠ WITHOUT THIS BLOCK THE WALLET NEVER BOOTS. The service worker lives in
+    # /scripts/ but registers for scope "/", and a browser refuses a scope above
+    # the script's own folder unless the response says Service-Worker-Allowed.
+    # Upstream sent it from PHP at request time; the build prerenders that PHP,
+    # so the header has to come from here. Without it the install throws a
+    # SecurityError and the page stops on "Failed to install or update the
+    # service worker" before any crypto loads (verified in Chromium).
+    # An exact match beats the asset regex below, so this block replaces that
+    # one for this file: it restates the same Cache-Control and BOTH snippets.
+    # The immutable lifetime is safe here too: the URL carries ?v=, and a
+    # browser checks a worker script for updates without its HTTP cache anyway.
+    location = /scripts/service_worker.js {
+        include $hdrs;
+        include $tls_hdrs;
+        add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
+        add_header Service-Worker-Allowed "/" always;
+    }
+
     # Content-addressed by the ?v= query the build stamps on every reference, so
     # a two-year immutable lifetime is safe: a changed file gets a new URL.
     #
@@ -555,6 +573,13 @@ $gw_include
         add_header Cache-Control "no-store, no-transform" always;
         add_header Content-Disposition "attachment; filename=accio-wallet-${ACC_NET_SHORT}.html" always;
         default_type "text/html";
+    }
+
+    # Same reason as the clearnet vhost: without it the wallet never boots.
+    location = /scripts/service_worker.js {
+        include $hdrs;
+        add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
+        add_header Service-Worker-Allowed "/" always;
     }
 
     location ~* \.(?:js|css|json|wasm|png|ico|svg|txt|woff|woff2|vert|frag)\$ {

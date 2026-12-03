@@ -1,0 +1,9 @@
+{
+	"_about": "Values from OUTSIDE Accio that the recorded fixtures must agree with. Seed A = the 24-word BIP-39 zero-entropy vector (abandon x23 art). Source: grin-wallet v5.5.0 linux-x86_64 release (tarball sha256 5d625e941985da15c96cdbb1f8412e2227e7a3ff024d45cb5939aae2111a2de4), `init -r` with seed A, then `address`; run 2026-12-03 in WSL Ubuntu-24.04, offline, throwaway wallet dir.",
+	"mainnet": {
+		"slatepack_address_seed_a": "grin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgq3mnw3d"
+	},
+	"testnet": {
+		"slatepack_address_seed_a": "tgrin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgqww7pkq"
+	}
+}

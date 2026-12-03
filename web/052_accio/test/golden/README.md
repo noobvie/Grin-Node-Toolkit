@@ -1,0 +1,85 @@
+# Accio golden tests — the safety net for the rebuild
+
+These tests pin what the wallet's money path produces today, so any later change that alters
+a key, an address, a commitment or a slate byte fails, however tidy the change looks. They are
+recorded on the **untouched** tree (vendored upstream + `patches/` overlay, upstream pin
+`adef11da`) and must stay green through every refactor step.
+
+They test the **built** site, not the sources. They prove nothing about the UI.
+
+## What is checked
+
+`probes.js` runs inside the real built page (headless Chromium) and calls the wallet's own
+classes. For mainnet and testnet it records:
+
+| Area | Values |
+|---|---|
+| Seed | mnemonic → seed, mnemonic round trip, bad checksum rejected, extended key (`IamVoldemort`) and its BIP-39 variant, root public key |
+| Addresses | address keys 0–2 → Ed25519 key, slatepack address, Tor address; a second seed's address |
+| Key ids | the first five ids as `Wallet.buildOutput` walks them, with and without a height (on Grin the height must not change them) |
+| Commitments | secret key + commitment for 3 amounts × 3 ids × 2 switch types; zero-blind commitment; two full range proofs |
+| Address parsing | valid / bad checksum / other network for slatepack and Tor; the 52-char (MQS-length) proof address is rejected on write and on read |
+| Slates | S1 → S2 → S3, A pays B 1.5 GRIN with a payment proof: S1 binary + JSON, S2 binary, the receiver's proof signature, S3 excess and transaction; the receiver's parse of S1 must re-serialise to the same bytes |
+| Slatepack | plain armour encode/decode round trip; the encrypted form (a known upstream gap, see below) |
+| Interop | Accio builds an S1 to seed A; **grin-wallet v5.5.0** holding seed A answered it once (`fixtures/interop/`); Accio must read that foreign S2 and finalize it |
+
+Randomness (offsets, nonces, slate ids) comes from `crypto.getRandomValues`. `run.js` pins it to
+a seeded generator in the test tab only, and each probe re-seeds from its own name, so adding
+or removing a random draw elsewhere cannot shift a probe's values.
+
+Some values are also checked against the outside world, not only against the last recording
+(`fixtures/external.json` + the hard checks in `run.js`): seed A's slatepack address must equal
+grin-wallet's, the S1 must re-serialise identically, the plain slatepack must round-trip, and
+the foreign S2 must finalize with a receiver signature. `--write` refuses to record fixtures
+that fail any of these.
+
+The seeds are the published BIP-39 test vectors (`abandon ×23 art`, `legal winner … title`).
+Anyone can derive their keys, so the secret keys in the fixtures are secret to nobody — and a
+wallet made from them must never hold funds.
+
+## Running
+
+Needs Node ≥ 22 (built-in WebSocket) and a Chromium binary — the Playwright
+`chrome-headless-shell` is found automatically, or pass `--chrome <exe>` /
+`ACCIO_GOLDEN_CHROME`. No npm install.
+
+```bash
+cd web/052_accio/test/golden
+node run.js --site <built site dir>          # hosted build, served on 127.0.0.1
+node run.js --site <standalone .html file>   # standalone build, opened as file://
+```
+
+Exit 0 = GREEN, 1 = a value changed (each difference is printed by key), 2 = could not run.
+The browser can only reach 127.0.0.1: every other host fails to resolve. The run prints which
+hosts the page tried anyway.
+
+`--write` records fixtures and refuses to overwrite; `--write --force` re-records. Re-record
+only when a change is **meant** to alter a value, and say which value and why.
+
+## Getting a built site
+
+The site must be built from the same inputs as the oracle (`oracle/inputs.env`). Today that
+is the PHP build:
+
+```bash
+# Linux with php-cli php-mbstring php-intl (dev box: WSL Ubuntu-24.04)
+bash web/052_accio/test/golden/php_snapshot.sh /tmp/accio_golden    # → /tmp/accio_golden/site + standalone.html
+```
+
+`php_snapshot.sh` runs the real build functions from `scripts/lib/052_lib_build.sh` with fixed
+inputs and writes `oracle/php_hosted.SHA256SUMS` and `oracle/php_standalone.SHA256SUMS`: path +
+sha256 of every published file. That is the byte-for-byte target a replacement build must hit.
+
+## The interop fixture
+
+`grinwallet_oracle.sh` (Linux, one network fetch of the pinned grin-wallet release, checked
+against its sha256) makes two throwaway grin-wallets from seed A, runs a stub node on
+127.0.0.1 that only answers `get_version` / `get_tip`, has grin-wallet receive Accio's interop
+S1 from `fixtures/<net>.json`, and writes its S2 to `fixtures/interop/`. Re-run it only if the
+interop S1 changes on purpose. Its work dir is `~/.accio-golden`; delete it afterwards.
+
+## Known gap recorded, not fixed
+
+Encrypted Grin slatepacks: upstream's decoder rejects every one (the encrypted branch of
+`decodeSlatepack` in `slatepack.js` is unwritten), and its encoder, given keys, writes a form nothing decodes. The
+app only exchanges plain slatepacks on Grin. The fixtures record that behaviour as it is.

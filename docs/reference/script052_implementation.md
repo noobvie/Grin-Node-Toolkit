@@ -641,7 +641,7 @@ translated to a 4xx.
 
 ## Nginx, TLS and the onion service
 
-**Status:** built 2026-08-10, reviewed 2026-08-10 and 2026-08-12, not VPS-tested.
+**Status:** built 2026-08-10, reviewed 2026-08-10, 2026-08-12 and 2026-12-03, not VPS-tested.
 
 **Written:** `scripts/lib/052_lib_nginx.sh` (the web front — vhosts, certbot, Tor hidden
 service, the standalone download route), `accio_build_standalone` + seven inlining phases in
@@ -670,7 +670,10 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
      from PHP at request time, and the prerendered build has no request time. The exact match
      beats the asset regex, so the block restates the asset `Cache-Control` and includes the
      snippets. `test/golden/run.js` sends the same header, so the tests boot the same way.
-   - **CSP is upstream's, verbatim**, `'unsafe-eval'` and `connect-src *` included. Each loose
+   - **CSP is upstream's plus four directives** (`object-src`, `base-uri`, `form-action`,
+     `frame-ancestors`, which do not fall back to `default-src`) and the `'wasm-unsafe-eval'`
+     token; `'unsafe-eval'` and `connect-src *` are kept. The reasoning lives once, as a comment
+     inside the generated snippet, so the operator reading the file on the box sees it. Each loose
      directive is load-bearing: `'unsafe-eval'` is how the WASM crypto instantiates,
      `'unsafe-inline'` is what the build's inlining produces, and `connect-src *` is the
      visitor pointing the wallet at their own node — the one thing a self-custodial wallet is
@@ -712,7 +715,10 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
    `site.BUILD_INFO`'s recorded onion against the configured one and flag a mismatch. Disabling
    the onion runs the same path in reverse, and drops `Onion-Location` from the clearnet vhost
    — advertising an onion that no longer answers sends every Tor Browser visitor to a dead
-   address.
+   address. "Remove the web front" closes the hidden service too, so it forgets the onion the
+   same way (`_acn_onion_forget`: `ACCIO_ONION` cleared, gateway `tor_port` 0). A deploy
+   compares `BUILD_INFO`'s onion with the configured one and offers the rebuild on a mismatch,
+   since the onion can change between deploys.
 
 4. **Location order is load-bearing, and the naive install gets it wrong.**
    nginx tries regex locations in source order. The static-asset location
@@ -1655,8 +1661,48 @@ Without `options-ssl-nginx.conf` the vhost inherited nginx's TLS floor (`TLSv1 T
 1.23) — an explicit `ssl_protocols` now sits in the `else`. `acn_onion_disable` deleted the gateway's onion
 snippet, so the next enable produced an onion that 404s every send; it is kept. Three hard `tor` restarts
 would drop the node API's onion, Fidelius's, the Transporter's and every in-flight pool-payout circuit —
-`_acn_tor_reload` reloads first. `apt-get install tor` ran with no `update` and `yum` with no EPEL.
+`_acn_tor_reload` reloads first, and refuses both reload and restart on a torrc that fails
+`tor --verify-config` (see below). `apt-get install tor` ran with no `update` and `yum` with no EPEL.
 `ACCIO_HTTPS` stayed `on` after a failed TLS reload (the build reads that key, not the vhost) (`bdf1afa`).
+
+### A tor restart could stop every onion on the box
+**Cause:** `_acn_tor_reload` fell back to `systemctl restart` when the reload failed, and the
+uninstall restarted tor outright. Both distros' units run `tor --verify-config` before a reload
+**and** before a start, so a torrc broken by anything (another product's block included) refused the
+reload, the restart stopped tor, and the start failed the same check: the node API's onion, Fidelius's,
+the Transporter's and the pool's payout circuits all down. **Fix:** `_acn_tor_verify` runs the units'
+own check (with Debian's `tor-service-defaults-torrc`, or the result differs) and `_acn_tor_reload`
+neither reloads nor restarts on a failure; the uninstall calls `_acn_tor_reload`. "Tor hidden
+service" verifies before touching torrc (refuses if already broken) and after adding its block (takes
+it back out if it broke it). `_acn_torrc_strip` now reports its own failure, which had let the block
+be appended twice: a duplicate `HiddenServiceDir`, the exact trigger. **Lesson:** a fallback that is
+more drastic than the step it replaces needs the same precondition, checked first.
+
+### A failed vhost write left the broken file on disk
+**Cause:** only Deploy restored the HTTP bootstrap when the TLS vhost failed `nginx -t`. Onion enable,
+onion disable and `acn_refresh_vhost` left the file in place (enable even printed "Onion-Location header
+added"); the running config survives a failed `nginx -t`, but the next reload by any product, or the
+next boot, fails on that file and nginx stops for the whole box. None of the vhost or snippet writes was
+checked, in a lib that runs without errexit. **Fix:** `_acn_apply_ssl_vhost` (write + reload; on any
+failure the bootstrap goes back and `ACCIO_HTTPS` goes off) and `_acn_apply_onion_vhost` (write +
+reload with the listener check; on failure the onion vhost is removed — nothing else includes it), used
+by every caller; every `cat >`, `ln -sf` and `mkdir` returns 1 with an error (`a450044`). **Lesson:**
+the rollback was right in one caller and copied into none.
+
+### "Remove the web front" kept the onion in the config
+**Symptom:** remove, then redeploy: the new TLS vhost carried `Onion-Location` for an onion whose torrc
+block the remove had stripped. **Cause:** the remove closed the hidden service but did not clear
+`ACCIO_ONION` or the gateway's `tor_port`, and the deploy re-read both. **Fix:** the shared
+`_acn_onion_forget`, and the deploy's rebuild offer now compares `BUILD_INFO`'s onion (`a450044`).
+Disable also stopped re-creating a removed TLS vhost: it rewrites one only if the file exists.
+
+### A duplicate `server_name` is a warning, not an error
+nginx logs "conflicting server name … ignored" and answers with whichever block loaded first; `nginx -t`
+passes. One domain entered for both networks would have the testnet wallet answering on the mainnet
+host, or Accio on Fidelius's. `_acn_domain_claims` reads every loaded file's `server_name` (exact names;
+a wildcard loses to an exact name anyway) and the other network's `ACCIO_DOMAIN`, and Deploy refuses a
+claimed name. The onion is validated as v3 (`^[a-z2-7]{56}\.onion$`) before it is recorded, and a bad
+`ACCIO_ONION` is left out of `Onion-Location` rather than failing the vhost and costing HTTPS.
 
 ### The installer wrote JSON and units through unvalidated, unguarded paths
 Every `mkdir`/`cp`/`chmod`/`cat >` was unguarded in a lib that runs without errexit; a failed

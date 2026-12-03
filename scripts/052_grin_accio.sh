@@ -663,7 +663,10 @@ acc_uninstall() {
     # at a port nothing listens on any more.
     if _acc_load_lib "052_lib_nginx.sh"; then
         _acn_torrc_strip || true
-        systemctl restart tor@default 2>/dev/null || systemctl restart tor 2>/dev/null || true
+        # Reload, not restart: tor is shared with other products' onions, and
+        # _acn_tor_reload refuses to restart on a torrc that fails
+        # --verify-config (a restart then leaves tor stopped for all of them).
+        _acn_tor_reload || warn "tor was not reloaded — the hidden service may still be published."
     else
         warn "The torrc hidden-service block was NOT removed (nginx lib unavailable)."
         warn "Strip it by hand: the marker is '# grin-accio-${ACC_NET_SHORT} (script 052)'."

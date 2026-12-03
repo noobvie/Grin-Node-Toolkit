@@ -233,6 +233,14 @@ HDRS
 # One file that every TLS block includes cannot drift out of step with itself.
 _acn_write_tls_headers() {
     local onion="$1" f; f="$(_acn_tls_headers)"
+    # The onion comes from the config, i.e. from whatever last wrote it. A value
+    # that is not a v3 address is left OUT of the header rather than failing the
+    # vhost: a quote or a semicolon in it would fail `nginx -t`, and that costs
+    # HTTPS for the whole site over a header that only offers a shortcut.
+    if [[ -n "$onion" ]] && ! _acn_valid_onion "$onion"; then
+        warn "ACCIO_ONION '$onion' is not a v3 onion address — Onion-Location left out."
+        onion=""
+    fi
     mkdir -p /etc/nginx/snippets || { error "Cannot create /etc/nginx/snippets"; return 1; }
     {
         echo "# Grin Node Toolkit — Accio (script 052) TLS-front headers."
@@ -737,6 +745,54 @@ _acn_http2_listen() {
     fi
 }
 
+# Where else this domain is already claimed: every loaded nginx file whose
+# server_name lists it (other than this network's own vhost), and the OTHER
+# network's Accio config. Prints one line per claim; prints nothing when free.
+#
+# ⚠ nginx DOES NOT REFUSE A DUPLICATE server_name. It logs "conflicting server
+#   name … ignored" and answers every request with whichever block it loaded
+#   first, so the testnet wallet can silently serve on the mainnet hostname (or
+#   Fidelius's, or the pool's), with real GRIN on one side of the mix-up.
+#   `nginx -t` passes. Nothing on screen says so. Hence the check before deploy.
+# Exact names only: a wildcard such as *.example.com loses to an exact name in
+# nginx's own matching, so it cannot capture this vhost's traffic.
+_acn_domain_claims() {
+    local domain="${1,,}" own other_short other_conf other_domain f
+    own="$(basename "$(_acn_link)")"
+    local -a files=()
+    for f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
+        [[ -f "$f" ]] || continue
+        [[ "$(basename "$f")" == "$own" ]] && continue
+        files+=( "$f" )
+    done
+    if (( ${#files[@]} > 0 )); then
+        awk -v d="$domain" '
+            $1 == "server_name" {
+                for (i = 2; i <= NF; i++) {
+                    t = tolower($i); sub(/;$/, "", t)
+                    if (t == d) { print "nginx: " FILENAME; break }
+                }
+            }
+        ' "${files[@]}" 2>/dev/null | sort -u
+    fi
+
+    if [[ "$ACC_NET_SHORT" == "main" ]]; then other_short="test"; else other_short="main"; fi
+    other_conf="/opt/grin/accio-${other_short}/grin_accio.conf"
+    if [[ -f "$other_conf" ]]; then
+        other_domain=$(grep -E '^ACCIO_DOMAIN=' "$other_conf" 2>/dev/null | tail -1 | cut -d= -f2-) || other_domain=""
+        if [[ -n "$other_domain" && "${other_domain,,}" == "$domain" ]]; then
+            echo "Accio ${other_short}net: $other_conf"
+        fi
+    fi
+    return 0
+}
+
+# A v3 onion: 56 base32 characters and ".onion". v2 (16 characters) was retired
+# by tor in 0.4.6, and nothing on this box can mint one.
+_acn_valid_onion() {
+    [[ "$1" =~ ^[a-z2-7]{56}\.onion$ ]]
+}
+
 # A cert can exist from an earlier run, from another product, or not at all.
 _acn_cert_exists() {
     [[ -f "/etc/letsencrypt/live/$1/fullchain.pem" ]]
@@ -932,6 +988,14 @@ acn_deploy_web() {
     domain="${domain:-$cur}"
     if [[ -z "$domain" ]] || ! nginx_validate_domain "$domain"; then
         error "Not a usable domain name."
+        pause; return 0
+    fi
+    # Refused, not warned: see _acn_domain_claims for why nginx would accept it.
+    local claims; claims="$(_acn_domain_claims "$domain")"
+    if [[ -n "$claims" ]]; then
+        error "$domain is already claimed elsewhere — nginx would serve only one of the two:"
+        echo -e "${DIM}$(sed 's/^/    /' <<< "$claims")${RESET}"
+        echo -e "  ${DIM}Use a different name for this network, or free that one first.${RESET}"
         pause; return 0
     fi
     if [[ "$domain" != "$cur" && -n "$cur" ]]; then
@@ -1217,6 +1281,15 @@ TORRC
         warn "tor has not published the hostname yet."
         echo -e "  ${DIM}Check shortly: cat $hs_dir/hostname${RESET}"
         echo -e "  ${DIM}Then re-run this action so the address is recorded and built in.${RESET}"
+        pause; return 0
+    fi
+    # Checked before it is recorded: this value goes into an nginx header and
+    # into every build, and a malformed one would fail `nginx -t` on the next
+    # TLS vhost write.
+    if ! _acn_valid_onion "$onion"; then
+        error "$hs_dir/hostname does not hold a v3 onion address: '$onion'"
+        echo -e "  ${DIM}Not recorded. Check $hs_dir/ — it holds the onion's SECRET KEY,${RESET}"
+        echo -e "  ${DIM}so do not delete it to get a fresh address without a backup.${RESET}"
         pause; return 0
     fi
 

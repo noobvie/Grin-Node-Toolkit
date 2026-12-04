@@ -49,8 +49,9 @@ scripts/
        changes the receiving address of every wallet that ever connected.
        De-branding was a 19-file overlay, now folded into src/ (the list is
        web/052_accio/docs/changes-from-upstream.md). Never rename MWC_WALLET_TYPE
-       (it is a chain discriminator, not branding — those paths are DELETED, under
-       the golden tests in web/052_accio/test/golden/). ⚠ src/ is edited in place,
+       (it is a chain discriminator, not branding — the MWC paths still exist in
+       src/ and are to be DELETED, under the golden tests in
+       web/052_accio/test/golden/, never renamed). ⚠ src/ is edited in place,
        but the build does NOT recompute SRI: an edited static file needs its
        Checksum + a Version bump in src/backend/resources.php, or the browser
        refuses it and the wallet never boots. ⚠ The theme ("Orbital Dawn", S10) is

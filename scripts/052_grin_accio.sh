@@ -509,7 +509,7 @@ acc_status() {
                     | cut -d= -f2-) || b_src=""
             if [[ -n "$b_src" ]]; then
                 echo -e "    From src    ${DIM}${b_src:0:16}…${RESET}" \
-                        "${DIM}(sha256 of the src/ file list)${RESET}"
+                        "${DIM}(sha256 over every src/ file's bytes)${RESET}"
             fi
             # Both of these are baked in at BUILD time, so a config change that
             # is not followed by a rebuild ships the OLD value to every visitor.

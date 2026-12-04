@@ -798,10 +798,11 @@ thing an operator is looking for.
 
 **Status:** overlay built 2026-08-10, MQS reduction built 2026-08-11, branding reviewed 2026-08-12, not VPS-tested. `ACCIO PATCH` is the review index — see `web/052_accio/docs/changes-from-upstream.md`.
 
-**The overlay is `web/052_accio/patches/public_html/`** (current file and marker counts → *Current state*). Every deviation
-from upstream carries the marker `ACCIO PATCH` followed by its reasoning; `grep -rn "ACCIO
-PATCH" web/052_accio/patches/` is the index of the overlay, and the right way to review it (a
-`diff` against `vendor/` is dominated by two 170 KB files in which four lines changed).
+**The overlay was `patches/public_html/`; since 2026-12-03 it is folded into
+`web/052_accio/src/`** (file table → `web/052_accio/docs/changes-from-upstream.md`). Every
+deviation from upstream carries the marker `ACCIO PATCH` followed by its reasoning; `grep -rn
+"ACCIO PATCH" web/052_accio/src/` is the index of what the overlay changed. The rest of this
+section is the as-built record from when it was an overlay.
 
 ### Two files rebrand the whole app
 

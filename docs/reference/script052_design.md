@@ -14,7 +14,7 @@ has no stub left in it, hub 05 key `2` dispatches to it for real, and
 longer a build packet at all: it is the acceptance session**, and until it passes, a menu with
 no stubs is not a tested product. Independence is already permanent — see §"Read this first".
 
-- Provenance and the pin → `web/052_accio/PROVENANCE.md`, `web/052_accio/PINNED_SHA`
+- Provenance → `web/052_accio/PROVENANCE.md` (the pin record it describes was retired 2026-12-03)
 - Session log (the handoff between build sessions) → `docs/reference/script052_implementation.md`
 - Moved here from `script05_design.md` PART A at S0, per the numbering rule: an unbuilt product
   lives under its hub's number; it gets its own the day its first file is created.

@@ -15,9 +15,29 @@
 		"File Path" => 2
 	];
 	
+	// ACCIO PATCH — SVG-only icons
+	//
+	// Upstream ships one favicon.ico, 20 app-icon PNGs, 8 touch-icon PNGs and
+	// 4 tile PNGs, every one of them a raster of the MWC mark. We replace the
+	// four SVG marks (images/logo_big.svg, logo_small.svg, app_icons/
+	// app_icon.svg, mask_images/mask_image.svg) and empty the raster lists,
+	// rather than commit 33 hand-made PNGs: the build is offline and
+	// deterministic by design, so it cannot rasterise at build time, and
+	// leaving the lists populated would ship the MWC bowtie as our favicon —
+	// exactly the branding leak this packet exists to close.
+	//
+	// SVG-only is also this repo's house convention: 051 Fidelius, 06b
+	// GrinScan, 06d Tiny Explorer and the 07 pool all ship an SVG favicon and
+	// no raster set.
+	//
+	// The PNG FILES stay in the tree (unreferenced, ~100 KB); deleting them is
+	// S9. The one real loss is the iOS home-screen touch icon, which has no
+	// SVG form — see script052_implementation.md, S5 residuals, for the
+	// recipe to add it later by dropping PNGs into patches/ with no code
+	// change.
+
 	// Favicons
 	const FAVICONS = [
-		["./favicon.ico"]
 	];
 	
 	// App icon parts
@@ -39,28 +59,8 @@
 		"File Path" => 4
 	];
 
-	// App icons
+	// App icons — ACCIO PATCH: the SVG mark only, see the note above
 	const APP_ICONS = [
-		[16, 16, TRUE, NULL, "./images/app_icons/app_icon-16x16.png"],
-		[24, 24, TRUE, NULL, "./images/app_icons/app_icon-24x24.png"],
-		[32, 32, TRUE, NULL, "./images/app_icons/app_icon-32x32.png"],
-		[48, 48, TRUE, NULL, "./images/app_icons/app_icon-48x48.png"],
-		[64, 64, TRUE, NULL, "./images/app_icons/app_icon-64x64.png"],
-		[96, 96, TRUE, NULL, "./images/app_icons/app_icon-96x96.png"],
-		[114, 114, TRUE, NULL, "./images/app_icons/app_icon-114x114.png"],
-		[120, 120, TRUE, NULL, "./images/app_icons/app_icon-120x120.png"],
-		[128, 128, TRUE, NULL, "./images/app_icons/app_icon-128x128.png"],
-		[144, 144, TRUE, NULL, "./images/app_icons/app_icon-144x144.png"],
-		[152, 152, TRUE, NULL, "./images/app_icons/app_icon-152x152.png"],
-		[180, 180, TRUE, NULL, "./images/app_icons/app_icon-180x180.png"],
-		[192, 192, TRUE, FALSE, "./images/app_icons/app_icon-192x192.png"],
-		[192, 192, FALSE, TRUE, "./images/app_icons/app_icon-192x192-mobile.png"],
-		[256, 256, TRUE, FALSE, "./images/app_icons/app_icon-256x256.png"],
-		[256, 256, FALSE, TRUE, "./images/app_icons/app_icon-256x256-mobile.png"],
-		[384, 384, TRUE, FALSE, "./images/app_icons/app_icon-384x384.png"],
-		[384, 384, FALSE, TRUE, "./images/app_icons/app_icon-384x384-mobile.png"],
-		[512, 512, TRUE, FALSE, "./images/app_icons/app_icon-512x512.png"],
-		[512, 512, FALSE, TRUE, "./images/app_icons/app_icon-512x512-mobile.png"],
 		["./images/app_icons/app_icon.svg"]
 	];
 	
@@ -77,17 +77,10 @@
 		"File Path" => 2
 	];
 
-	// Touch icons
+	// Touch icons — ACCIO PATCH: emptied, see the note above. iOS has no SVG
+	// touch icon, so a home-screen bookmark falls back to a screenshot until
+	// the PNG set is generated.
 	const TOUCH_ICONS = [
-		[57, 57, "./images/touch_icons/touch_icon-57x57.png"],
-		[76, 76, "./images/touch_icons/touch_icon-76x76.png"],
-		[114, 114, "./images/touch_icons/touch_icon-114x114.png"],
-		[120, 120, "./images/touch_icons/touch_icon-120x120.png"],
-		[144, 144, "./images/touch_icons/touch_icon-144x144.png"],
-		[152, 152, "./images/touch_icons/touch_icon-152x152.png"],
-		[167, 167, "./images/touch_icons/touch_icon-167x167.png"],
-		[180, 180, "./images/touch_icons/touch_icon-180x180.png"],
-		["./apple-touch-icon.png"]
 	];
 	
 	// Tile image parts
@@ -106,26 +99,46 @@
 		"File Path" => 3
 	];
 
-	// Tile images
+	// Tile images — ACCIO PATCH: emptied. These are Windows 8 / IE11 start
+	// tiles; no shipping browser reads browserconfig.xml any more.
 	const TILE_IMAGES = [
-		[70, 70, "square", "./images/tile_images/tile_image-70x70.png"],
-		[150, 150, "square", "./images/tile_images/tile_image-150x150.png"],
-		[310, 150, "wide", "./images/tile_images/tile_image-310x150.png"],
-		[310, 310, "square", "./images/tile_images/tile_image-310x310.png"]
 	];
 
 	// Mask images
 	const MASK_IMAGE = "./images/mask_images/mask_image.svg";
 
-	// Theme color
-	const THEME_COLOR = "#FFFFFF";
-	
-	// Background color
-	const BACKGROUND_COLOR = "#7A00D9";
+	// Theme color — ACCIO PATCH: the "Orbital Dawn" chrome rail, matching
+	// --acc-chrome in styles/accio.css. This is <meta name="theme-color">, i.e.
+	// the browser's own UI tint around the page; upstream's #FFFFFF would put a
+	// white bar above a near-black wallet on every mobile browser.
+	const THEME_COLOR = "#0F1226";
+
+	// Background color — ACCIO PATCH: the "Orbital Dawn" ground, matching
+	// --acc-space. Read by more than the manifest: the PWA splash, the Windows
+	// tile, the Safari pinned-tab mask tint, and scripts/
+	// startup_images_creator.js, which fills the generated iOS launch images
+	// with it before drawing the white mark. Leaving it violet is a violet
+	// flash every time the installed app opens.
+	const BACKGROUND_COLOR = "#080A16";
 	
 	// Files
 	$files = [
 		"./" => [
+			"Version" => 0,
+			"Cache" => TRUE,
+			"Minified" => FALSE,
+			"Checksum" => NULL
+		],
+		// ACCIO PATCH — the licence text the MWC Wallet credit in ATTRIBUTIONS
+		// links to. Listed here for the same reason every other "<name>
+		// license.txt" is: entries in this table are what scripts/
+		// service_worker.js precaches, and a credit whose licence link 404s
+		// once the PWA is offline is not much of a credit.
+		//
+		// Checksum NULL because nothing fetches it with an integrity
+		// attribute — it is an <a href>, exactly like upstream's own licence
+		// links. Version 0 means "emit no ?query".
+		"./MWC Wallet license.txt" => [
 			"Version" => 0,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
@@ -372,10 +385,10 @@
 			"Checksum" => "6IoZ640jM4IsPVC0QB7+wiuens2+mcxLasLwGkGoszew+RVumYtcUmdruWbpr2LVG0ntS06TvUrUt5DqIJwVXQ=="
 		],
 		"./scripts/language.js" => [
-			"Version" => 70,
+			"Version" => 71,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "TqsTMqq87ug15j/YAgFSqfcUJtCncccSZD/DiBN7a6v8jiQ6qJZ5r/kOSld09xefLpI/ye5HThHWkk1N9i3kMA=="
+			"Checksum" => "du5EH73q6TktYyZEy1c9H5429fcxpIjnYpaVJs6GZINH8G3RHFAiyfDfIYoY9DASlMCFhXyGCJu73PPEMXCS9g=="
 		],
 		"./scripts/protocol_handler.js" => [
 			"Version" => 10,
@@ -414,10 +427,10 @@
 			"Checksum" => "MkRkaXe8V7U6UZI/wJza3b8syfEflRaPzK6FS025whXZ3xCS+zeE8OuMlzYqCcZI4RURQ9ePc683eJrMAFdpnw=="
 		],
 		"./scripts/logo.js" => [
-			"Version" => 14,
+			"Version" => 15,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "djV+b/HtH4v0vFscECm8/b8dj/sZ1Y4NrkHhb8FlUfZHAAKDpta2XMhC/QNrlBQoBJBIBjN/VOgnP9AoxmYd1Q=="
+			"Checksum" => "akjrj1ZR0uC+X7Aj2u7qmmSDf4H04L5MzGMwssoLL8/9GpvvF6LWc5N+1fSYrHihDCnoPBBcm1fS6RbuH05bLw=="
 		],
 		"./scripts/service_worker_installer.js" => [
 			"Version" => 12,
@@ -432,10 +445,10 @@
 			"Checksum" => "PojnUykqdVTAwgBtx2yYUzZLawnNQZS1AtSTHvMeImMo1X+5IFTVSY6Xezl8CTywaVkJ0SyRIWogmrOPvAmHvA=="
 		],
 		"./scripts/consensus.js" => [
-			"Version" => 35,
+			"Version" => 36,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "A79TG18gPlgQCuR+lXgTDwp1l96hIT38IxVMnn3sPAGA4X4T0Ew8vP9deS9QDNB09sRWYqsIHVY5fJEkILth5w=="
+			"Checksum" => "oudPijH4D7ajLzXjNq7ES3bYDB10HFKWQTgP5FU3Kmx08n6NwU15lpDuEf64JnvPp0lk677RRxxR8pEySka5SA=="
 		],
 		"./scripts/transaction.js" => [
 			"Version" => 13,
@@ -672,10 +685,10 @@
 			"Checksum" => "2doLx4ctfywCBI/Y2W696qSAgbTR8Kcv7ycYKJirBKlWkdZ4rrL0wHIrQoiBd/OOtnIsvEmurr4F/Mbb6h5K4g=="
 		],
 		"./scripts/mqs.js" => [
-			"Version" => 21,
+			"Version" => 22,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "W/l1FoPiWZSm4CACmuMYOVYcjxZeFQedxDNAgRYytaNKgQbJv3MTCVc/BfSkaqiA+ffuNCowu1HBSCcCRbIg9g=="
+			"Checksum" => "XyEAZhIAF4vz96yUE3kzvJOUXaYm3cF8SUdJspAD0j2EP2Kk8TlebehzYj6u/aytm8Zgmhh9/3BEuyrLCWputw=="
 		],
 		"./scripts/slatepack.js" => [
 			"Version" => 20,
@@ -738,10 +751,10 @@
 			"Checksum" => "E1RTUPkUVSZiCkdmsWz8sDOdRZNnIIK1BD+/I5oVdeNVchsw7n3I5dIirtwAsDLqu7nUVMT52kKCYl2m5XvtUw=="
 		],
 		"./scripts/node.js" => [
-			"Version" => 41,
+			"Version" => 42,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "hVmiCvG+MwDS13ELqhZQdywTd2cOM87oASRI55AV0/8EZMyAwv0q2wXNihRDQYrSxp5O0tqcvdvEikUsfDICsg=="
+			"Checksum" => "+1g8yKwcSue9s5ohgDuJ422i3BUr5qXv53n7lYSxMk0z8fdx95ClCEngaagaC7kyYrK3TcAlU0Mlw7jQcjZO9w=="
 		],
 		"./scripts/message.js" => [
 			"Version" => 31,
@@ -864,10 +877,10 @@
 			"Checksum" => "tbo37DKhDLWgAFFmdHYd7m4aqyqHIQev/OEROMgr0+2IK+Wp9ldX+dzkDsxJWV0zsF8F9aDCf9AAaOkXWkF4eg=="
 		],
 		"./scripts/about_section.js" => [
-			"Version" => 22,
+			"Version" => 23,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "n0Rfxa2PR4j3vXuek9fBo0m2Jy8Bd/m80QNWYj0IOKVf5X9ryBoLzMroNAFVtKP0KQxpji2JDc4VFPWcNGNXOw=="
+			"Checksum" => "NeeCypPW45EYy5jtmH5IzMqoYuTeRQdZsDKmKgnxx39Z9lY5f30ecp5lUZtPby1aHnCXzDfqQC5zZ6xfjSKPNA=="
 		],
 		"./scripts/transaction_section.js" => [
 			"Version" => 39,
@@ -924,10 +937,10 @@
 			"Checksum" => "xh6+K21C5WY6AjqBUSM+JbFaXOwKz1f9yKIEOioe8p/ta4bwMXA8t1gkwPrIoVij+v7KAnoXCff1SQqvGtGsPw=="
 		],
 		"./scripts/check_for_updates.js" => [
-			"Version" => 1,
+			"Version" => 2,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "rhjvDSeCTzm92AWQGbOVZq1Mk/zfP8jEc8CaOUdxlpk6fLhLuc31ZPkdkBWjk2YRV6zxpMiI9uKtyt0Dw/Fbzw=="
+			"Checksum" => "Bhp1m/rcRG6/IWpprhVK78vNq4OGq5pHQyYmG6Obzxxmh4AOY6wSqko5nEdHGC7X3EaDf/HF412SSJmbe4KUxw=="
 		],
 		"./scripts/unlocked.js" => [
 			"Version" => 94,
@@ -1164,10 +1177,10 @@
 			"Checksum" => "T/jsBMu4qPCAkCZSFalH2q51ckHyeHnAAh2a6WOe7I9ueagN8IA4J3hnxAZTUJILm3Jjkzp3Ixz3v57nOhGcCg=="
 		],
 		"./images/logo_small.svg" => [
-			"Version" => 4,
+			"Version" => 5,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "rJbkkpimYFtsjtuPmVuGGCgWXkiquR7VQA7KVEie1VgUHv8gpaI/wDjvqrjfvgU0Bt/gmBFEZaQQv7KrvpjzlA=="
+			"Checksum" => "5eV4gyRjTqy0WoBf5KyuUXpWLHgXfNd4Oxdyvn4uHuTZ1Yu12BKJlIzIM8TQBPe9QSsSJptyvvFyDEE5/GKbaQ=="
 		],
 		"./images/touch_icons/touch_icon-57x57.png" => [
 			"Version" => 6,
@@ -1218,10 +1231,10 @@
 			"Checksum" => "m5Yogh0xABSeFHkZBQGFUPfgSVYH7W7O3bhpN5YHpJyRAaOKRg+QXEMuZU3dpBWj/sikKNsGG6iZjBbfxLYWKA=="
 		],
 		"./images/app_icons/app_icon.svg" => [
-			"Version" => 5,
+			"Version" => 6,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "UIFodK/iNH0RWZ4ZM38+jgwy3Epr0zzsjB3bfvHn70Er90AADyhpSkepGEr4yPtAcRNlzej6ar/0Ca0PNVTA9g=="
+			"Checksum" => "R4qoMHCE+8+B+zA58XfU500b31RKfNYOBuwV1bZIvLjIQeMkkrEQkZqxgKjsKVHDzGhp0OQ5WjkwleizggrqQQ=="
 		],
 		"./images/app_icons/app_icon-256x256.png" => [
 			"Version" => 4,
@@ -1248,16 +1261,16 @@
 			"Checksum" => "8/eMVhg6nGzmzd+fkZ7mlyQaLLy6VvmkXnJyzBPDz87/RX+e7oXcZbqYER5ShFh3mgxTF1hNMsgbqtWa19x2RA=="
 		],
 		"./images/mask_images/mask_image.svg" => [
-			"Version" => 4,
+			"Version" => 5,
 			"Cache" => FALSE,
 			"Minified" => FALSE,
-			"Checksum" => "XcExTTHQjlrim2gzmQv1abEKWqfpyhpziSvFMSocH6kqpcwgv1q6W+A10TiYPfIuykKM3/IP1c0zsHdx/cflnw=="
+			"Checksum" => "VlgAvSE2J0G2YpVHt2JJI8Yl8Xn6svY8E20ClSo4wmIiTbOvThYB/EM5cw70yHmpNeSqtSDioZAzNxUjOPFX7A=="
 		],
 		"./images/logo_big.svg" => [
-			"Version" => 4,
+			"Version" => 5,
 			"Cache" => TRUE,
 			"Minified" => FALSE,
-			"Checksum" => "IaNpPhqFb05ZL99m5IBX774TfKUav/8e6AodYC/gDADb/aFWaja/IBu3CJW9K/mt9D4OALdIxSOlUCev73iTiA=="
+			"Checksum" => "B7ewOj59QG12W7Gmavbhgjx41vAm8tiUbcNsOAmxdDNpzZ9ajCWLg2USDeFIhrS6td64YRww7M9rfgrCfkdL1w=="
 		],
 		"./images/app_icons/app_icon-120x120.png" => [
 			"Version" => 4,
@@ -1456,6 +1469,18 @@
 			"Cache" => TRUE,
 			"Minified" => FALSE,
 			"Checksum" => "he11vx/asU+kvHkYSNNVP3Ydb1qa7CE5hTB/o8gF33cJK0oT6pQfRnCWZbSr+hyDBwpsosfiSw8drEpypaBbLA=="
+		],
+		// ACCIO PATCH — "Orbital Dawn", added; upstream has no such file. The
+		// entry exists so the file is versioned and SRI'd like every other
+		// stylesheet: _acb_apply_patches rewrites the Checksum from the staged
+		// bytes and bumps the Version on every build, so the value below is a
+		// starting point, not something to maintain by hand. Without an entry
+		// here getChecksum() returns "" and the theme would ship un-SRI'd.
+		"./styles/accio.css" => [
+			"Version" => 2,
+			"Cache" => TRUE,
+			"Minified" => FALSE,
+			"Checksum" => "BmBYxLscQJPtYpz0Y5KK88Gk9HhojCInXA/T5jwnmeYKnz5eaea86r/18Hg5XzqP5MpW1MZ6Qz92P6tUX5YL3w=="
 		],
 		"./shaders/logo.frag" => [
 			"Version" => 3,
@@ -1714,6 +1739,27 @@
 		"js-sha3" => [
 			"URL" => "https://github.com/emn178/js-sha3",
 			"License Path" => "./scripts/js-sha3 license.txt",
+			"License Type" => "MIT License"
+		],
+		// ACCIO PATCH — the credit.
+		//
+		// Accio is a fork of MWC Wallet by Nicolas Flamel, vendored under MIT
+		// at adef11daadf04e4ec259d6febcc720da3daaa6c7 (v2.8.2). MIT requires
+		// the copyright notice be retained; this entry is the courteous
+		// version of that obligation, in the app's own idiom, and it is the
+		// ONE place "MWC" is meant to survive in the built output.
+		//
+		// Rendered by scripts/about_section.js, which passes the name and both
+		// link targets as translation ARGUMENTS — and scripts/language.js
+		// brands arguments by whole-value match only, so this name is never
+		// rewritten by the brand layer that renames everything else.
+		//
+		// The upstream copyright line in the About section's Copyright block
+		// ("© 2022–… Nicolas Flamel.") is upstream's and stays verbatim; it is
+		// the licence condition under which we may use the code at all.
+		"MWC Wallet" => [
+			"URL" => "https://github.com/NicolasFlamel1/mwcwallet.com",
+			"License Path" => "./MWC Wallet license.txt",
 			"License Type" => "MIT License"
 		],
 		"Noto" => [

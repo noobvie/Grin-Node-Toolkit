@@ -1,37 +1,25 @@
-<?php
-
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: application/javascript; charset=" . mb_internal_encoding());
-
-?>// Use strict
+// Use strict
 "use strict";
 
 
 // Import scripts
-importScripts(".<?= escapeString(getResource("./scripts/BLAKE2b-0.0.2.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/secp256k1-zkp-0.0.29.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/bignumber.js-9.1.1.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/common.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/crypto.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/identifier.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/proof_builder.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/legacy_proof_builder.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/new_proof_builder.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/view_proof_builder.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/output.js")); ?>");
+importScripts(".{{res.js "./scripts/BLAKE2b-0.0.2.js"}}");
+importScripts(".{{res.js "./scripts/secp256k1-zkp-0.0.29.js"}}");
+importScripts(".{{res.js "./scripts/bignumber.js-9.1.1.js"}}");
+importScripts(".{{res.js "./scripts/common.js"}}");
+importScripts(".{{res.js "./scripts/crypto.js"}}");
+importScripts(".{{res.js "./scripts/identifier.js"}}");
+importScripts(".{{res.js "./scripts/proof_builder.js"}}");
+importScripts(".{{res.js "./scripts/legacy_proof_builder.js"}}");
+importScripts(".{{res.js "./scripts/new_proof_builder.js"}}");
+importScripts(".{{res.js "./scripts/view_proof_builder.js"}}");
+importScripts(".{{res.js "./scripts/output.js"}}");
 
 
 // Constants
 
 // Files
-const FILES = <?= json_encode($files); ?>;
+const FILES = {{json.raw "files"}};
 
 // Dependencies initializations
 const DEPENDENCIES_INITIALIZATIONS = [

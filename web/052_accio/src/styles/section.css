@@ -1,16 +1,4 @@
-<?php
-
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: text/css; charset=" . mb_internal_encoding());
-
-?>@charset "UTF-8";
+@charset "UTF-8";
 
 
 main > div.unlocked > div > div > div.sections > div > div {
@@ -214,7 +202,7 @@ main > div.unlocked > div > div > div.sections > div > div > div > div > span.do
 	font-size: 6pt;
 	display: block;
 	height: 1em;
-	background-image: url(".<?= escapeString(getResource("./images/circle.svg")); ?>");
+	background-image: url(".{{res.js "./images/circle.svg"}}");
 	background-size: 2em 1em;
 	margin: auto 1em;
 	opacity: 0.2;
@@ -441,7 +429,7 @@ main > div.unlocked > div > div > div.sections > div > div > div > div > div.val
 }
 
 main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > select {
-	background-image: url(".<?= escapeString(getResource("./images/down_arrow.svg")); ?>");
+	background-image: url(".{{res.js "./images/down_arrow.svg"}}");
 	background-repeat: no-repeat;
 	background-position: calc(100% - 0.5em) center;
 	background-size: 0.9em;
@@ -490,7 +478,7 @@ main > div.unlocked > div > div > div.sections > div > div > div > div > div.val
 }
 
 main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > select:disabled {
-	background-image: url(".<?= escapeString(getResource("./images/down_arrow.svg")); ?>");
+	background-image: url(".{{res.js "./images/down_arrow.svg"}}");
 	background-repeat: no-repeat;
 	background-position: calc(100% - 0.5em) center;
 	background-size: 0.9em;

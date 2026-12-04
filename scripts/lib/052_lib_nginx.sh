@@ -200,7 +200,7 @@ add_header Cross-Origin-Embedder-Policy "require-corp"                  always;
 # object-src, base-uri, form-action and frame-ancestors do NOT fall back to
 # default-src, so without them they would be unrestricted. base-uri is 'self'
 # rather than 'none' because the rendered error pages legitimately carry a
-# <base href> pointing at this host (errors/template.php).
+# <base href> pointing at this host (web/052_accio/src/errors/_layout.html).
 add_header Content-Security-Policy "default-src 'self'; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
 # Everything this wallet legitimately asks for, and nothing else. `usb` and
@@ -445,8 +445,8 @@ $gw_include
     # ⚠ WITHOUT THIS BLOCK THE WALLET NEVER BOOTS. The service worker lives in
     # /scripts/ but registers for scope "/", and a browser refuses a scope above
     # the script's own folder unless the response says Service-Worker-Allowed.
-    # Upstream sent it from PHP at request time; the build prerenders that PHP,
-    # so the header has to come from here. Without it the install throws a
+    # Upstream sent it from PHP at request time; the build publishes static
+    # files, so the header has to come from here. Without it the install throws a
     # SecurityError and the page stops on "Failed to install or update the
     # service worker" before any crypto loads (verified in Chromium).
     # An exact match beats the asset regex below, so this block replaces that

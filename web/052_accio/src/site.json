@@ -1,0 +1,1436 @@
+{
+    "constants": {
+        "VERSION_NUMBER": "2.8.2",
+        "VERSION_RELEASE_DATE": "16 Jun 2026 16:02:00 UTC",
+        "VERSION_CHANGES": [
+            "Updated default Grin nodes.",
+            "Fixes loading site with Brave browser."
+        ],
+        "MAINTENANCE_START_TIME": "01 Jan 1970 00:00:00 UTC",
+        "COPYRIGHT_YEAR": 2022,
+        "THEME_COLOR": "#0F1226",
+        "BACKGROUND_COLOR": "#080A16",
+        "DEFAULT_LANGUAGE": "en-US"
+    },
+    "price_currencies": [
+        "BTC",
+        "ETH"
+    ],
+    "templates": [
+        "index.html",
+        "site.webmanifest",
+        "browserconfig.xml",
+        "robots.txt",
+        "sitemap.xml",
+        "scripts/languages.js",
+        "scripts/service_worker.js",
+        "scripts/camera_worker.js",
+        "scripts/output_worker.js",
+        "scripts/slate_worker.js",
+        "styles/section.css",
+        "styles/unlocked.css",
+        "fonts/btc/btc.css",
+        "fonts/epic/epic.css",
+        "fonts/eth/eth.css",
+        "fonts/font_awesome/font_awesome.css",
+        "fonts/grin/grin.css",
+        "fonts/mwc/mwc.css",
+        "fonts/open_sans/open_sans.css"
+    ],
+    "build_only": [
+        "site.json",
+        "i18n/",
+        "errors/pages.json",
+        "errors/_layout.html",
+        "errors/_maintenance.html"
+    ],
+    "files": {
+        "./": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./MWC Wallet license.txt": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./connection_test.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./fonts/font_awesome/font_awesome-5.15.4.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/font_awesome/font_awesome-5.15.4.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/font_awesome/font_awesome.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/font_awesome/font_awesome_solid-5.15.4.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/font_awesome/font_awesome_solid-5.15.4.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/open_sans/open_sans.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/open_sans/open_sans-1.10.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/open_sans/open_sans-1.10.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/open_sans/open_sans_semibold-1.10.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/open_sans/open_sans_semibold-1.10.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/mwc/mwc.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/mwc/mwc.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/mwc/mwc.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/grin/grin.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/grin/grin.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/grin/grin.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/epic/epic.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/epic/epic.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/epic/epic.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/btc/btc.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/btc/btc.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/btc/btc.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/eth/eth.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./fonts/eth/eth.woff": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/eth/eth.woff2": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./robots.txt": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./privacy_policy.txt": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./favicon.ico": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./apple-touch-icon.png": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./sitemap.xml": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./scripts/prices.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/log.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/qrcode-generator-1.4.4.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/jsQR-1.4.0.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/clipboard.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/wallets.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/application.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/automatic_lock.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/wake_lock.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/language.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/protocol_handler.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/copyright.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/settings.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/caps_lock.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/instance.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/tetris.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/logo.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/service_worker_installer.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/wallet.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/consensus.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/transaction.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/transactions.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/focus.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/identifier.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/crypto.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/api.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hardware_wallet.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hardware_wallet_usb_transport.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hardware_wallet_bluetooth_transport.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hardware_wallet_definitions.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/protocol_buffers.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/proof_builder.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/legacy_proof_builder.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/new_proof_builder.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/view_proof_builder.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/service_worker.js": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./scripts/bignumber.js-9.1.1.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/base64.js-3.7.5.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/crc32-1.2.0.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/database_transaction.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/database.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/output.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/output_information.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/output_worker.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/slate_worker.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/camera.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/emoji.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/languages.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/camera_worker.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/cookie_acceptance.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/listener.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/interaction.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/glMatrix-3.4.1.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/jQuery-3.6.4.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/js-sha3-0.8.0.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/js-sha256-0.10.0.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/chacha20_poly1305.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/json_rpc.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/tor.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/mqs.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slatepack.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/JSONBigNumber-1.1.1.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/BLAKE2b-0.0.2.wasm": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/BLAKE2b-0.0.2.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/seed.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/secp256k1-zkp-0.0.29.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/SMAZ-0.0.31.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/Ed25519-0.0.22.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/X25519-0.0.23.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/tor_proxy.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/node.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/message.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/common.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/bit_reader.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/bit_writer.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hi-base32-0.5.1.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/bech32-2.0.0.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/base58.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/fatal_error.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/scroll.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/startup_images_creator.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/extension.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/version.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/secp256k1-zkp-0.0.29.wasm": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/SMAZ-0.0.31.wasm": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/Ed25519-0.0.22.wasm": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/X25519-0.0.23.wasm": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/height.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/sections.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/settings_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/about_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/transaction_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/account_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/wallet_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/send_payment_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/log_section.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/initial_heights_obtained.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/recent_heights.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/maintenance_notification.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/install_app.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/check_for_updates.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/unlocked.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/uuid.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hash.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slate.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slate_participant.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slate_input.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slate_output.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/slate_kernel.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./errors/500.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./errors/401.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./errors/403.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./errors/504.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./errors/503.html": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./errors/error.html": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./errors/502.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./errors/404.html": {
+            "versioned": false,
+            "cache": false,
+            "sri": false
+        },
+        "./browserconfig.xml": {
+            "versioned": true,
+            "cache": false,
+            "sri": false
+        },
+        "./images/circle.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/down_arrow.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/usb.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/bluetooth.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/whale.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/ledger.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/trezor.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/america.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/china.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/greece.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/germany.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/netherlands.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/czech_republic.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-152x152.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-64x64.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-96x96.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/tile_images/tile_image-70x70.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/tile_images/tile_image-150x150.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/tile_images/tile_image-310x310.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-114x114.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-180x180.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-144x144.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/logo_small.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-57x57.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/tile_images/tile_image-310x150.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-167x167.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-120x120.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-384x384.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-384x384-mobile.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-512x512.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-512x512-mobile.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-256x256.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-192x192-mobile.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-256x256-mobile.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-32x32.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/mask_images/mask_image.svg": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/logo_big.svg": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-120x120.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-180x180.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-152x152.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-114x114.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-192x192.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-48x48.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-16x16.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-24x24.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/touch_icons/touch_icon-76x76.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-144x144.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/app_icons/app_icon-128x128.png": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./site.webmanifest": {
+            "versioned": false,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/cookie_acceptance.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/language.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/normalize.css-8.0.1.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/common.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/unlocked.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/sections.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/settings_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/about_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/transaction_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/account_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/wallet_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/send_payment_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/log_section.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/maintenance_notification.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/install_app.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/check_for_updates.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/application.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/message.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/tetris.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/logo.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/accio.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./shaders/logo.frag": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./shaders/logo.vert": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./models/mwc.json": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/BLAKE2b license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/base64.js license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/crc32 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/bignumber.js license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/bech32 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/countries/Country Flags license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/font_awesome/Font Awesome license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/glMatrix license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/hi-base32 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/JSONBigNumber license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/jQuery license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/jsQR license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/js-sha3 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/js-sha256 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/secp256k1-zkp license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/SMAZ license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/btc/BTC license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/eth/ETH license.txt": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./fonts/grin/GRIN license.txt": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./styles/normalize.css license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./fonts/open_sans/Open Sans license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/qrcode-generator license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/Ed25519 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/X25519 license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./images/down arrow license.txt": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/bluetooth license.txt": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./images/usb license.txt": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        }
+    },
+    "attributions": {
+        "BLAKE2b WASM Wrapper": {
+            "URL": "https://github.com/NicolasFlamel1/BLAKE2b-WASM-Wrapper",
+            "License Path": "./scripts/BLAKE2b license.txt",
+            "License Type": "MIT License"
+        },
+        "base64.js": {
+            "URL": "https://github.com/dankogai/js-base64",
+            "License Path": "./scripts/base64.js license.txt",
+            "License Type": "BSD 3-Clause \"New\" or \"Revised\" License"
+        },
+        "bech32": {
+            "URL": "https://github.com/bitcoinjs/bech32",
+            "License Path": "./scripts/bech32 license.txt",
+            "License Type": "MIT License"
+        },
+        "bignumber.js": {
+            "URL": "https://github.com/MikeMcl/bignumber.js",
+            "License Path": "./scripts/bignumber.js license.txt",
+            "License Type": "MIT License"
+        },
+        "Country Flags": {
+            "URL": "https://www.countryflags.com",
+            "License Path": "./images/countries/Country Flags license.txt",
+            "License Type": "Country Flags Non-Commercial License"
+        },
+        "crc32": {
+            "URL": "https://github.com/SheetJS/js-crc32",
+            "License Path": "./scripts/crc32 license.txt",
+            "License Type": "Apache License Version 2.0"
+        },
+        "Ed25519 WASM Wrapper": {
+            "URL": "https://github.com/NicolasFlamel1/Ed25519-WASM-Wrapper",
+            "License Path": "./scripts/Ed25519 license.txt",
+            "License Type": "MIT License"
+        },
+        "Font Awesome": {
+            "URL": "https://fontawesome.com",
+            "License Path": "./fonts/font_awesome/Font Awesome license.txt",
+            "License Type": "Font Awesome Free License"
+        },
+        "glMatrix": {
+            "URL": "https://github.com/toji/gl-matrix",
+            "License Path": "./scripts/glMatrix license.txt",
+            "License Type": "MIT License"
+        },
+        "hi-base32": {
+            "URL": "https://github.com/emn178/hi-base32",
+            "License Path": "./scripts/hi-base32 license.txt",
+            "License Type": "MIT License"
+        },
+        "JSONBigNumber": {
+            "URL": "https://github.com/wbuss/JSONBigNumber",
+            "License Path": "./scripts/JSONBigNumber license.txt",
+            "License Type": "MIT License"
+        },
+        "jQuery": {
+            "URL": "https://github.com/jquery/jquery",
+            "License Path": "./scripts/jQuery license.txt",
+            "License Type": "MIT License"
+        },
+        "jsQR": {
+            "URL": "https://github.com/cozmo/jsQR",
+            "License Path": "./scripts/jsQR license.txt",
+            "License Type": "Apache License Version 2.0"
+        },
+        "js-sha256": {
+            "URL": "https://github.com/emn178/js-sha256",
+            "License Path": "./scripts/js-sha256 license.txt",
+            "License Type": "MIT License"
+        },
+        "js-sha3": {
+            "URL": "https://github.com/emn178/js-sha3",
+            "License Path": "./scripts/js-sha3 license.txt",
+            "License Type": "MIT License"
+        },
+        "MWC Wallet": {
+            "URL": "https://github.com/NicolasFlamel1/mwcwallet.com",
+            "License Path": "./MWC Wallet license.txt",
+            "License Type": "MIT License"
+        },
+        "Noto": {
+            "URL": "https://fonts.google.com/noto",
+            "License Path": "./fonts/btc/BTC license.txt",
+            "License Type": "SIL Open Font License Version 1.1"
+        },
+        "normalize.css": {
+            "URL": "https://github.com/necolas/normalize.css",
+            "License Path": "./styles/normalize.css license.txt",
+            "License Type": "MIT License"
+        },
+        "Open Sans": {
+            "URL": "https://fonts.google.com/specimen/Open+Sans",
+            "License Path": "./fonts/open_sans/Open Sans license.txt",
+            "License Type": "Apache License Version 2.0"
+        },
+        "qrcode-generator": {
+            "URL": "https://github.com/kazuhikoarase/qrcode-generator",
+            "License Path": "./scripts/qrcode-generator license.txt",
+            "License Type": "MIT License"
+        },
+        "Secp256k1-zkp WASM Wrapper": {
+            "URL": "https://github.com/NicolasFlamel1/Secp256k1-zkp-WASM-Wrapper",
+            "License Path": "./scripts/secp256k1-zkp license.txt",
+            "License Type": "MIT License"
+        },
+        "SMAZ WASM Wrapper": {
+            "URL": "https://github.com/NicolasFlamel1/SMAZ-WASM-Wrapper",
+            "License Path": "./scripts/SMAZ license.txt",
+            "License Type": "MIT License"
+        },
+        "X25519 WASM Wrapper": {
+            "URL": "https://github.com/NicolasFlamel1/X25519-WASM-Wrapper",
+            "License Path": "./scripts/X25519 license.txt",
+            "License Type": "MIT License"
+        }
+    }
+}

@@ -26,12 +26,14 @@ not something engineering has to keep earning.
 |---|---|
 | everything | `vendor/upstream-wallet/public_html/` at `adef11da` |
 | 19 files replaced or added | `patches/public_html/` (sha256 of its file list `77233c75…a62a7f`) — the list and why each differs: [`docs/changes-from-upstream.md`](docs/changes-from-upstream.md) |
-| `backend/resources.php` | as the build rewrote it: refreshed SRI checksums and bumped versions for the overlaid files |
+| `backend/resources.php` | as the build rewrote it: refreshed SRI checksums and bumped versions for the overlaid files (deleted with PHP on 2026-12-03; the table is now `src/site.json`, with hashes and versions computed) |
 | dropped | `.user.ini` — php-fpm runtime config carrying upstream's own `session.save_path`; never served, never read by the CLI build |
 
-Proof that nothing changed: built from `src/`, the PHP build reproduces
-`test/golden/oracle/php_hosted.SHA256SUMS` (256 files) and `php_standalone.SHA256SUMS` byte for
-byte, and the golden tests are GREEN on both, mainnet and testnet (2026-12-03).
+Proof that nothing changed: built from `src/`, the PHP build reproduced the recorded oracle
+(256 hosted files, and the standalone artefact) byte for byte, and the golden tests were GREEN
+on both, mainnet and testnet (2026-12-03). PHP was then replaced by `build/build.js`, which
+reproduced the same bytes before content-derived versions were introduced; the oracle history
+is in [`test/golden/README.md`](test/golden/README.md).
 
 Removed from upstream's tree before any of this (2026-08-09): `fullchain.pem` and `privkey.pem`
 (upstream's own dev certificate and **private key** — never redistribute someone else's keys),
@@ -52,7 +54,7 @@ the spec our gateway replaces.
 `Copyright (c) 2022-2026 Nicolas Flamel`. MIT requires the notice be retained, however much
 else is deleted: it lives in `LICENSE-upstream.txt` and in the published
 `src/MWC Wallet license.txt`, which the upstream credit in `ATTRIBUTIONS`
-(`src/backend/resources.php`) links to from the About page. Renaming that published file
+(`src/site.json`) links to from the About page. Renaming that published file
 changes the build output, so it happens together with other output changes, never on its own.
 
 ## Upstream's other pieces — what replaced them

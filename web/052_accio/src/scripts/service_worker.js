@@ -1,38 +1,17 @@
-<?php
-
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Constants
-	
-	// Relative root path
-	const RELATIVE_ROOT_PATH = "../";
-	
-	
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: application/javascript; charset=" . mb_internal_encoding());
-	
-	// Set service worker allowed header
-	header("Service-Worker-Allowed: " . RELATIVE_ROOT_PATH);
-
-?>// Use strict
+// Use strict
 "use strict";
 
 
 // Constants
 
 // Files
-const FILES = <?= json_encode($files); ?>;
+const FILES = {{json.raw "files"}};
 
 // Relative root path
-const RELATIVE_ROOT_PATH = "<?= escapeString(RELATIVE_ROOT_PATH); ?>";
+const RELATIVE_ROOT_PATH = "../";
 
 // Host name
-const HOST_NAME = "<?= escapeString(rawurlencode($_SERVER["SERVER_NAME"])); ?>";
+const HOST_NAME = "{{server.js "domain"}}";
 
 // Response not in cache
 const RESPONSE_NOT_IN_CACHE = undefined;

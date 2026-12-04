@@ -33,7 +33,7 @@
 #     Both are thin wrappers whose only job is to clean up after the run
 #     (_acb_build_run / _acb_standalone_run do the work). A build can fail from
 #     ~20 places, and every one of them used to leave <outdir>.stage behind — a
-#     second complete copy of the wallet tree, backend PHP and all. On a box
+#     second complete copy of the wallet tree, build-only inputs and all. On a box
 #     that failed the build BECAUSE it ran out of disk, that is the worst
 #     possible moment to keep it. One wrapper covers every return path; adding
 #     the cleanup to each of them individually is how one gets missed.
@@ -65,23 +65,25 @@
 #     fetcher fails the build instead of quietly widening what a build trusts.
 #
 #   WHAT A BUILD IS
-#     The site is PHP-templated. Its per-request inputs are all fixed
-#     for a given deployment (server name, scheme, onion address), so PHP runs
-#     ONCE here, at build time, and the VPS serves plain static files. No
-#     php-fpm, no PHP request surface — the runtime stack is nginx + tor + the
-#     Node gateway, matching the rest of the toolkit.
+#     src/ holds templates ({{source.escape "arg"}}, listed in src/site.json)
+#     and plain files. Every per-deployment input is fixed for a box (domain,
+#     scheme, onion, year), so the templates are rendered ONCE here and the VPS
+#     serves plain static files — the runtime stack is nginx + tor + the Node
+#     gateway. The rendering is web/052_accio/build/build.js (Node, zero npm
+#     dependencies); this file keeps what is proven in bash: the deps check,
+#     staging, the post-conditions, the manifest, BUILD_INFO and the swap.
 #
 #       web/052_accio/src/   (the wallet source; the build never writes to it)
 #            │  copy
 #            ▼
 #       <outdir>.stage
-#            │  php, once per templated file
+#            │  node build/build.js --src <stage> --out <new>
 #            ▼
 #       <outdir>.new  →  swapped in last  →  <outdir>  (old kept as <outdir>.prev)
 #
-#     Everything is idempotent and the swap is last: unlike upstream's build.sh
-#     this runs against a live box with other vhosts, live certs and a running
-#     gateway, all of which must survive a failed build untouched.
+#     Everything is idempotent and the swap is last: this runs against a live
+#     box with other vhosts, live certs and a running gateway, all of which must
+#     survive a failed build untouched.
 #
 #     ⚠ "Last" is the guarantee; ATOMIC is not, so never claim it. POSIX
 #       cannot rename a directory over a non-empty one, so publishing is TWO
@@ -94,80 +96,20 @@
 #       succeeded and passed its post-conditions, and a failed publish rolls the
 #       previous tree back.
 #
-#   FIVE FACTS ABOUT UPSTREAM, EACH LEARNED BY READING ITS SOURCE (S1)
-#
-#   1. THE THREE `NO_*` ENV VARS ARE TESTED FOR PRESENCE, NOT VALUE.
-#      backend/resources.php:1760/1771/1782 all use array_key_exists(). So
-#      NO_FILE_VERSIONS="" DISABLES file versions — an empty value is still a
-#      key. build.sh sets all three to "" precisely to switch them off for the
-#      standalone artefact. A hosted site wants them ON, which means the vars
-#      must be ABSENT, so a hosted render runs under `env -u` for all three.
-#      Exporting one in a shell profile would silently strip cache-busting and
-#      Subresource Integrity from the whole site. (accio_build_standalone flips
-#      exactly this one switch and changes nothing else about the render — see
-#      _acb_render_one's 7th argument. It is a PARAMETER, not a global: as a
-#      global with a manual reset, any `return` added inside the standalone
-#      render loop would leak "standalone" into the next hosted build, and that
-#      build would strip SRI and file-versions off the SERVED site with no error
-#      anywhere.)
-#
-#   2. WE MUST RENDER 27 FILES; build.sh RENDERS 14.
-#      build.sh only needs what folds into one self-contained index.html. A
-#      hosted site also needs site.webmanifest, sitemap.xml, robots.txt,
-#      browserconfig.xml, scripts/service_worker.js and the eight errors/*.html
-#      pages — all of them PHP-templated too. Shipping build.sh's list would
-#      publish those as raw PHP SOURCE: the manifest breaks PWA install and
-#      service_worker.js breaks offline caching, both without an error anyone
-#      would connect to the build. Hence: DISCOVER the templated files, never
-#      list them. Every one starts with `<?php` at byte 0 (verified across all
-#      266 files, with zero false positives among the binaries), so that leading
-#      magic is the test — content-grep would false-positive on `<?=` bytes
-#      inside the 7 MB of WASM.
-#
-#   3. MOST RESOURCE ENTRIES CARRY A HARDCODED SRI CHECKSUM.
-#      src/backend/resources.php lists every served file with a Version (the
-#      `?N` cache-buster) and a Checksum: plain base64(sha512(bytes)), and every
-#      one of them verifies against src/ as committed. THIS BUILD DOES NOT
-#      RECOMPUTE THEM. Edit a file under src/ without updating its Checksum and
-#      bumping its Version in that table, and the browser refuses to execute it
-#      on SRI grounds — the wallet simply never boots, with a clean build log.
-#      (Assets are served `immutable` for two years, so a forgotten Version bump
-#      fails the same way for every returning visitor.)
-#      Every PHP-RENDERED file has Checksum => NULL: you cannot SRI bytes that
-#      vary per deployment, so a file that becomes templated must have its
-#      checksum CLEARED, not left — a hash the browser can never match is a
-#      page that will not load.
-#
-#   4. PHP CLI PRINTS WARNINGS TO STDOUT BY DEFAULT.
-#      Rendering redirects stdout into the built file, so one undefined-index
-#      notice would be injected straight into index.html or the manifest. Every
-#      render therefore forces display_errors=stderr, and a render whose stderr
-#      is non-empty is reported instead of being swallowed.
-#
-#   5. THE PHP NEEDS mbstring AND intl.
-#      mb_* is used throughout; backend/language.php calls
-#      locale_accept_from_http() and NumberFormatter (intl). It also calls
-#      setlocale(LC_ALL, "en_US.UTF-8") at line 604 — which FAILS SILENTLY on a
-#      minimal Debian VPS where that locale was never generated, changing the
-#      strcoll() ordering of the language menu. Non-fatal, but it makes two
-#      boxes produce different bytes, so acb_check_deps warns and prints the
-#      one-line fix.
-#
-#   KNOWN, ACCEPTED DEGRADATIONS OF PRERENDERING (record, don't "fix" blindly)
-#     • site.webmanifest picked desktop-vs-mobile app icons from the User-Agent,
-#       so prerendered everyone got the desktop set. RESOLVED in S5, which
-#       replaced the whole raster icon set with one SVG and emits it directly —
-#       the "Mobile Only" split no longer exists.
-#     • errors/503.html and errors/error.html branch on Referer/REQUEST_URI to
-#       hide the URL and to 404 a direct hit. Prerendered with REQUEST_URI="/"
-#       they render as the plain maintenance/error page, which is the correct
-#       fallback. Whether nginx wires error_page at them at all is S2's call.
-#     • Language is negotiated per request upstream. It does NOT need one page
-#       per language here: scripts/languages.js is itself PHP-rendered and
-#       embeds every translation as JSON, and every string in the DOM carries
-#       its English key in data-text, so language switching is CLIENT-side.
-#       One en-US render is the whole site. (The design doc's "one static page
-#       per language" predates reading languages.js.)
+#   WHAT THE NODE BUILD GUARANTEES (web/052_accio/build/, tests in build/test/)
+#     • An unknown tag, a malformed tag or a stray "{{" fails the build — a
+#       template never publishes its own markup.
+#     • SRI hashes AND the ?N cache-busters are computed from the bytes at
+#       build time; site.json says only WHICH files carry one. Assets are
+#       served `immutable` for two years, so a hand-kept version that was not
+#       bumped meant every returning visitor kept the old bytes against the new
+#       hash — a wallet that did not boot. That can no longer happen.
+#     • Its output is pinned byte for byte by web/052_accio/test/golden/oracle/
+#       (node_snapshot.sh). It reproduced the PHP build it replaced byte for
+#       byte; the oracle was re-recorded once, when versions became
+#       content-derived (web/052_accio/test/golden/README.md, "Oracle history").
+#     • Language order is the UTF-8 byte order of each catalog's language
+#       name, the same on every box (no locale is consulted).
 #
 #   src/ IS OURS AND IS EDITED IN PLACE. It was derived from upstream
 #   mwcwallet.com (web/052_accio/PROVENANCE.md); upstream is no longer
@@ -177,15 +119,21 @@
 # =============================================================================
 
 # ─── Tunables (override before calling if a box needs it) ────────────────────
-ACB_PHP_BIN="${ACB_PHP_BIN:-php}"
+ACB_NODE_BIN="${ACB_NODE_BIN:-node}"
+# The build needs Node ≥ 20 (fs.rmSync, String.matchAll, …).
+ACB_NODE_MIN_MAJOR=20
 
-# Build-time Accept-Language. Only decides which language the DOM is rendered
-# in; the visitor switches client-side (see the note above).
-ACB_BUILD_LANG="${ACB_BUILD_LANG:-en-US,en;q=0.9}"
+# The copyright line's last year. Empty = the current UTC year, which is what a
+# real build wants; the golden snapshot pins it so its output does not move on
+# 1 January.
+ACB_BUILD_YEAR="${ACB_BUILD_YEAR:-}"
 
-# Never served — build-time-only PHP libraries and php-fpm runtime config.
-# src/ carries no .user.ini (upstream's had its own session.save_path); the
-# entry keeps one from ever being published if it comes back.
+# Where the renderer lives, relative to the product tree.
+_acb_build_js() { echo "${ACC_PRODUCT_SRC:-${ACC_SRC%/src}}/build/build.js"; }
+
+# NOT CALLED — the PHP render's exclusion list; _acb_excluded (below) reads it
+# and nothing calls that either. The Node build excludes its build-only inputs
+# itself (src/site.json → build_only).
 ACB_EXCLUDE_DIRS="backend languages"
 ACB_EXCLUDE_FILES=".user.ini errors/template.php"
 
@@ -214,15 +162,15 @@ _acb_assert_offline() {
 
 # Reports what is missing; returns 1 so callers can stop before touching disk.
 acb_check_deps() {
-    local missing="" ext cmd
-    if ! command -v "$ACB_PHP_BIN" >/dev/null 2>&1; then
-        missing="php-cli"
+    local missing="" cmd major found
+    if ! command -v "$ACB_NODE_BIN" >/dev/null 2>&1; then
+        missing="node"
     else
-        for ext in mbstring intl json; do
-            if ! "$ACB_PHP_BIN" -m 2>/dev/null | grep -qix "$ext"; then
-                missing="$missing php-$ext"
-            fi
-        done
+        found=$("$ACB_NODE_BIN" --version 2>/dev/null) || found="?"
+        major=$(printf '%s' "$found" | tr -d 'v' | cut -d. -f1)
+        if [[ ! "$major" =~ ^[0-9]+$ || "$major" -lt "$ACB_NODE_MIN_MAJOR" ]]; then
+            missing="node>=$ACB_NODE_MIN_MAJOR(found $found)"
+        fi
     fi
     # Only the commands that can genuinely be absent are listed. The rest of
     # what the build shells out to (sed, grep, tr, head, cut, wc, sort, date,
@@ -233,61 +181,83 @@ acb_check_deps() {
     # the build stops), and no diff makes the reproducibility check report
     # "Differs from the previous build" on two identical trees — a false
     # negative on the one line S2 uses as acceptance evidence.
-    for cmd in openssl sha256sum awk find xargs diff; do
+    for cmd in sha256sum find xargs diff; do
         if ! command -v "$cmd" >/dev/null 2>&1; then missing="$missing $cmd"; fi
     done
+    if [[ ! -f "$(_acb_build_js)" ]]; then missing="$missing build.js($(_acb_build_js))"; fi
 
     if [[ -n "$missing" ]]; then
-        error "Build prerequisites missing:$missing"
+        error "Build prerequisites missing: ${missing# }"
         echo ""
-        echo -e "  ${DIM}PHP is a BUILD-time dependency only — no php-fpm is installed,${RESET}"
-        echo -e "  ${DIM}enabled or reachable, and the VPS serves plain static files.${RESET}"
-        echo -e "  ${BOLD}apt-get install -y php-cli php-mbstring php-intl${RESET}"
+        echo -e "  ${DIM}Node.js renders the site at build time only; the VPS serves plain${RESET}"
+        echo -e "  ${DIM}static files. The gateway installer (menu: Gateway → Install)${RESET}"
+        echo -e "  ${DIM}installs Node 24 from NodeSource.${RESET}"
         echo -e "  ${DIM}findutils / diffutils cover xargs and diff if those are listed.${RESET}"
         return 1
-    fi
-
-    # Fact 5: a missing en_US.UTF-8 makes setlocale() a silent no-op, which
-    # reorders the language menu. Warn, never fail — the wallet works either way.
-    if command -v locale >/dev/null 2>&1; then
-        if ! locale -a 2>/dev/null | tr 'A-Z' 'a-z' | grep -qE '^en_us\.utf-?8$'; then
-            warn "Locale en_US.UTF-8 is not generated — backend/language.php:604"
-            warn "  setlocale() will no-op and the language menu order will differ"
-            warn "  from a box that has it. Harmless, but not byte-reproducible."
-            warn "  Fix: apt-get install -y locales && locale-gen en_US.UTF-8"
-        fi
     fi
     return 0
 }
 
 acb_env_report() {
     local domain="$1" https="$2" onion="$3"
-    local v_https v_httpsaddr v_tor
-    local absent='(absent → browser uses location.hostname)'
-    if [[ "$https" == "on" ]]; then
-        v_https="on"; v_httpsaddr="https://$domain"
-    else
-        v_https="(absent)"; v_httpsaddr="$absent"
-    fi
+    local v_tor v_node
     # Spelled out rather than nested expansions: `${onion:+http://$onion}` and
     # `${onion:-...}` BOTH expand when onion is set, which printed the address
     # twice — exactly the line an operator reads to confirm the onion is right.
-    if [[ -n "$onion" ]]; then v_tor="http://$onion"; else v_tor="$absent"; fi
-    echo -e "  ${DIM}SERVER_NAME           = ${domain}${RESET}"
-    echo -e "  ${DIM}HTTPS                 = ${v_https}${RESET}"
-    echo -e "  ${DIM}HTTPS_SERVER_ADDRESS  = ${v_httpsaddr}${RESET}"
-    echo -e "  ${DIM}TOR_SERVER_ADDRESS    = ${v_tor}${RESET}"
-    echo -e "  ${DIM}NO_FILE_VERSIONS      = (unset — versions ON)${RESET}"
-    echo -e "  ${DIM}NO_FILE_CHECKSUMS     = (unset — SRI ON)${RESET}"
-    echo -e "  ${DIM}NO_MINIFIED_FILES     = (unset — no .min.* exists at this pin anyway)${RESET}"
+    if [[ -n "$onion" ]]; then
+        v_tor="http://$onion"
+    else
+        v_tor="(none → the page uses location.hostname)"
+    fi
+    v_node=$("$ACB_NODE_BIN" --version 2>/dev/null) || v_node="?"
+    echo -e "  ${DIM}domain   = ${domain}${RESET}"
+    echo -e "  ${DIM}https    = ${https}${RESET}"
+    echo -e "  ${DIM}onion    = ${v_tor}${RESET}"
+    echo -e "  ${DIM}year     = ${ACB_BUILD_YEAR:-(current UTC year)}${RESET}"
+    echo -e "  ${DIM}renderer = $(_acb_build_js) on node ${v_node}${RESET}"
+}
+
+# Runs build.js with this box's inputs plus the given arguments. The renderer's
+# own messages go straight to the terminal (stderr). On success its counts line
+# ("rendered=N copied=N excluded=N", the last stdout line) is left in
+# _ACB_COUNTS as "N N N" — a count the post-conditions compare the tree against.
+_ACB_COUNTS=""
+_acb_node_run() {
+    local domain="$1" https="$2" onion="$3"; shift 3
+    local -a inputs=()
+    local out
+    _ACB_COUNTS=""
+    mapfile -t inputs < <(_acb_node_inputs "$domain" "$https" "$onion")
+    out=$("$ACB_NODE_BIN" "$(_acb_build_js)" "${inputs[@]}" "$@") || {
+        error "The renderer failed (its message is above) — nothing was published."
+        return 1
+    }
+    out="${out##*$'\n'}"
+    if [[ ! "$out" =~ ^rendered=([0-9]+)\ copied=([0-9]+)\ excluded=([0-9]+)$ ]]; then
+        error "The renderer did not report its counts (last line: ${out:-empty})."
+        return 1
+    fi
+    _ACB_COUNTS="${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"
+    return 0
+}
+
+# The build.js arguments for this box's inputs, one per line (for mapfile).
+_acb_node_inputs() {
+    local domain="$1" https="$2" onion="$3"
+    printf '%s\n' --domain "$domain"
+    if [[ "$https" == "on" ]]; then printf '%s\n' --https; fi
+    if [[ -n "$onion" ]]; then printf '%s\n' --onion "$onion"; fi
+    if [[ -n "$ACB_BUILD_YEAR" ]]; then printf '%s\n' --year "$ACB_BUILD_YEAR"; fi
 }
 
 # =============================================================================
 # Rendering
 # =============================================================================
 
-# Fact 2: a templated file always begins with `<?php`. Cheap, exact, and immune
-# to the `<?=` byte sequences that occur naturally inside 7 MB of WASM.
+# True for a file that starts with `<?php`. src/ holds no PHP; _acb_assert_output
+# uses this as a post-condition so a PHP file can never be published as text.
+# The leading magic, not a content grep: `<?=` byte sequences occur naturally
+# inside 7 MB of WASM.
 _acb_is_templated() {
     # `tr -d '\0'` is not cosmetic: a command substitution over the first bytes
     # of a WASM blob, PNG or woff2 makes bash print "ignored null byte in
@@ -315,6 +285,7 @@ _acb_source_sha256() {
     echo "$out"
 }
 
+# NOT CALLED — the PHP render loop's exclusion test.
 _acb_excluded() {
     local rel="$1" d f
     for d in $ACB_EXCLUDE_DIRS; do
@@ -326,8 +297,7 @@ _acb_excluded() {
     return 1
 }
 
-# Renders one templated file. stdout is the built file, so PHP diagnostics are
-# forced to stderr (fact 4) and surfaced rather than injected into the output.
+# NOT CALLED — the PHP render of one file, replaced by build/build.js.
 _acb_render_one() {
     local src="$1" dst="$2" domain="$3" https="$4" onion="$5"
     # The path to name in diagnostics. Passed in, not derived: `src` lives under
@@ -440,9 +410,9 @@ _acb_render_one() {
 # Overlay + Subresource Integrity — NOT CALLED
 # =============================================================================
 # Nothing calls _acb_apply_patches or _acb_set_resource_entry: src/ is already
-# the overlaid tree with its resources.php rewritten, so there is no overlay
-# step. They stay until the build moves to Node, which derives SRI and
-# versions from the bytes; until then fact 3 above is a manual duty.
+# the overlaid tree and build/build.js derives SRI and versions from the bytes,
+# so there is no overlay step and no table to rewrite. Dead code, kept only
+# until the dead-code removal pass deletes it with the other NOT CALLED blocks.
 
 _acb_sri() { openssl dgst -sha512 -binary -- "$1" | openssl base64 -A; }
 
@@ -540,7 +510,7 @@ _acb_set_resource_entry() {
 }
 
 # Overlays patches/public_html by whole-file replacement, then keeps SRI honest
-# for anything it replaced (fact 3).
+# for anything it replaced.
 #
 # TWO passes, deliberately. The SRI pass reads the $files table out of the
 # STAGED backend/resources.php, and that file is itself patchable — so a single
@@ -810,24 +780,10 @@ _acb_build_run() {
     cp -a -- "$ACC_SRC/." "$stage/" || {
         error "Failed to stage the wallet source."; return 1; }
 
-    # ── 2. render or copy, file by file ──────────────────────────────────────
-    local rendered=0 copied=0 skipped=0 rel
-    while IFS= read -r -d '' f; do
-        rel="${f#"$stage"/}"
-        if _acb_excluded "$rel"; then skipped=$((skipped + 1)); continue; fi
-        mkdir -p -- "$new/$(dirname -- "$rel")" || {
-            error "Could not create the output directory for $rel"; return 1; }
-        if _acb_is_templated "$f"; then
-            _acb_render_one "$f" "$new/$rel" "$domain" "$https" "$onion" "$rel" 0 || return 1
-            rendered=$((rendered + 1))
-        else
-            # Guarded: the counter increments either way, so an unguarded copy
-            # publishes a site missing an asset and still logs it as copied.
-            cp -p -- "$f" "$new/$rel" || {
-                error "Could not copy $rel into the build."; return 1; }
-            copied=$((copied + 1))
-        fi
-    done < <(find "$stage" -type f -print0 | LC_ALL=C sort -z)
+    # ── 2. render templates, copy everything else (build/build.js) ───────────
+    local rendered copied skipped
+    _acb_node_run "$domain" "$https" "$onion" --src "$stage" --out "$new" || return 1
+    read -r rendered copied skipped <<< "$_ACB_COUNTS"
 
     info "Rendered $rendered, copied $copied, excluded $skipped."
 
@@ -874,7 +830,7 @@ _acb_build_run() {
         echo "https=$https"
         echo "onion=${onion:-}"
         echo "source_sha256=$srcsum"
-        echo "php=$("$ACB_PHP_BIN" -r 'echo PHP_VERSION;' 2>/dev/null || echo unknown)"
+        echo "node=$("$ACB_NODE_BIN" --version 2>/dev/null || echo unknown)"
         echo "files_rendered=$rendered"
         echo "files_copied=$copied"
         echo "files_excluded=$skipped"
@@ -944,33 +900,15 @@ _acb_build_run() {
 #     own gateway and pointing the wallet at it; with nothing, they can build,
 #     sign and broadcast payments, and that is all.
 #
-#   ─── WHY THIS IS A LOOP AND UPSTREAM'S IS 253 sed COMMANDS ─────────────────
-#   The spec is web/052_accio/docs/upstream-standalone-build.sh.reference, lines 39-311 — 273
-#   lines, 253 of them machine-generated `sed -i` calls, one per asset, each
-#   naming a file path and an HTML attribute verbatim. Transcribing that would
-#   have produced a build that silently stops inlining an asset the moment
-#   upstream renames one — and our own tree renames several (S5 replaced the
-#   whole raster icon set with a single SVG, so a third of build.sh's image list
-#   does not exist in our tree at all). So every phase below DISCOVERS its
-#   asset list from the rendered files, and upstream's list is used only as
-#   proof that the eight phases are the right eight.
+#   The folding itself — eight phases, A to H, each DISCOVERING its asset list
+#   from the rendered files rather than listing it, in the one order that
+#   works — is web/052_accio/build/lib/standalone.js, whose header explains
+#   the order. It renders with versions and SRI off and otherwise exactly as
+#   the hosted build does, so the same src/ bytes produce the same artefact.
 #
-#   The order of those phases is not free:
-#     A  strip the head links that only make sense on a served site
-#     B  images        -> data: URIs inside index.html
-#     C  shaders/models/WASM -> data: URIs inside the .js that loads them
-#     D  fonts         -> data: URIs inside the rendered .css
-#     E  workers' importScripts() -> the imported file's text
-#     F  workers       -> <script type="javascript/worker"> + a Blob URL rewrite
-#     G  stylesheets   -> <style> in index.html
-#     H  scripts       -> <script> in index.html
-#   C/D/E must precede F/G/H: once a .js or .css has been folded into the page
-#   it is no longer a file anyone can substitute into. F must precede H because
-#   it rewrites the very script (slate.js, output.js, camera.js) that H inlines.
-#
-#   Reproducibility: this shares accio_build's staging and PHP
-#   rendering, so the same src/ bytes produce the same
-#   artefact. The one difference is the env — see _acb_render_one, fact 1.
+#   NOT CALLED — everything from here to the public entry below is the bash
+#   form of those phases, which build/lib/standalone.js reproduces byte for
+#   byte (the golden oracle pins the artefact).
 
 # What data: URI type each extension gets. Anything not listed is not inlined,
 # which is deliberate: an unknown type is far more likely to be a file that
@@ -1533,14 +1471,9 @@ _acb_standalone_run() {
     mkdir -p -- "$stage" "$rend" "$outdir" || {
         error "Could not create the standalone work directories."; return 1; }
 
-    # Per-build, so the "unknown asset type" warnings are not suppressed by an
-    # earlier build in the same session.
-    _ACB_SA_WARNED=""
-
     info "Accio standalone artefact — $ACC_NET_LABEL"
     acb_env_report "$domain" "$https" "$onion"
-    echo -e "  ${DIM}NO_FILE_VERSIONS / NO_FILE_CHECKSUMS / NO_MINIFIED_FILES = (set — OFF)${RESET}"
-    echo -e "  ${DIM}  versions and SRI mean nothing once nothing is fetched${RESET}"
+    echo -e "  ${DIM}versions + SRI = off — they mean nothing once nothing is fetched${RESET}"
     echo ""
 
     # ── 1. stage, exactly as the hosted build does ───────────────────────────
@@ -1548,57 +1481,24 @@ _acb_standalone_run() {
         error "Failed to stage the wallet source."; return 1; }
 
     local version
-    # `|| true` — head -n1 can SIGPIPE the sed, which is a non-zero pipeline
-    # under pipefail for a case the next line already handles.
-    version=$(sed -n 's/.*VERSION_NUMBER[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
-              "$stage/backend/common.php" 2>/dev/null | head -n1 || true)
+    version=$("$ACB_NODE_BIN" "$(_acb_build_js)" --src "$stage" --print-version 2>/dev/null) \
+        || version=""
     version="${version:-unknown}"
     # It lands in a filename. Refuse anything that could climb out of $outdir.
     case "$version" in
         *[!A-Za-z0-9._-]*|*..*) version="unknown" ;;
     esac
 
-    # ── 2. render, with the standalone env contract ──────────────────────────
-    # The trailing 1 is the standalone env contract (fact 1). A parameter, so
-    # there is no mode left set on a global for the next hosted build to inherit.
-    local rendered=0 copied=0 rel f
-    while IFS= read -r -d '' f; do
-        rel="${f#"$stage"/}"
-        if _acb_excluded "$rel"; then continue; fi
-        mkdir -p -- "$rend/$(dirname -- "$rel")" || {
-            error "Could not create the render directory for $rel"; return 1; }
-        if _acb_is_templated "$f"; then
-            _acb_render_one "$f" "$rend/$rel" "$domain" "$https" "$onion" "$rel" 1 || return 1
-            rendered=$((rendered + 1))
-        else
-            cp -p -- "$f" "$rend/$rel" || {
-                error "Could not copy $rel into the render tree."; return 1; }
-            copied=$((copied + 1))
-        fi
-    done < <(find "$stage" -type f -print0 | LC_ALL=C sort -z)
-    info "Rendered $rendered, copied $copied."
-
+    # ── 2. render with versions and SRI off, then fold into one page ─────────
+    # build.js renders into a scratch tree beside $index, runs the eight
+    # folding phases (build/lib/standalone.js) and keeps only the page.
+    info "Rendering and folding the site into a single page..."
     local index="$rend/index.html"
+    _acb_node_run "$domain" "$https" "$onion" --src "$stage" --standalone "$index" || return 1
     if [[ ! -s "$index" ]]; then
-        error "No index.html was rendered — nothing to fold into."
+        error "The renderer reported success but wrote no page."
         return 1
     fi
-
-    # PRE-conditions for the folding, and the same count check the hosted build
-    # runs. An asset lost here does not fail loudly the way a hosted one does —
-    # it just never gets inlined, and the artefact silently reaches for a file
-    # that is not there on a page with no server to ask.
-    _acb_assert_output "$rend" "$((rendered + copied))" || return 1
-
-    # ── 3. the eight phases, in the one order that works ─────────────────────
-    info "Folding the site into a single page..."
-    _acb_sa_strip_head            "$index"          || return 1
-    _acb_sa_inline_images  "$rend" "$index"         || return 1
-    _acb_sa_inline_js_resources "$rend"             || return 1
-    _acb_sa_inline_css     "$rend"                  || return 1
-    _acb_sa_inline_worker_imports "$rend"           || return 1
-    _acb_sa_inline_workers "$rend" "$index"         || return 1
-    _acb_sa_inline_page    "$rend" "$index"         || return 1
 
     # ── 4. post-conditions ───────────────────────────────────────────────────
     if _acb_is_templated "$index"; then
@@ -1660,7 +1560,7 @@ _acb_standalone_run() {
 
     echo ""
     success "Standalone artefact: $final"
-    info "Size: $(du -h "$final" 2>/dev/null | cut -f1)   upstream version: $version"
+    info "Size: $(du -h "$final" 2>/dev/null | cut -f1)   version: $version"
     info "Served as: https://${domain}/standalone.html  (as a download)"
     echo ""
     echo -e "  ${YELLOW}⚠ It can SEND but it cannot RECEIVE.${RESET}"

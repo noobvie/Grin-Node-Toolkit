@@ -51,10 +51,12 @@ scripts/
        web/052_accio/docs/changes-from-upstream.md). Never rename MWC_WALLET_TYPE
        (it is a chain discriminator, not branding — the MWC paths still exist in
        src/ and are to be DELETED, under the golden tests in
-       web/052_accio/test/golden/, never renamed). ⚠ src/ is edited in place,
-       but the build does NOT recompute SRI: an edited static file needs its
-       Checksum + a Version bump in src/backend/resources.php, or the browser
-       refuses it and the wallet never boots. ⚠ The theme ("Orbital Dawn", S10) is
+       web/052_accio/test/golden/, never renamed). No PHP anywhere: the build is
+       web/052_accio/build/build.js (Node, zero npm deps, `node --test build/test`);
+       templates use `{{source.escape "arg"}}` and are LISTED in src/site.json (a
+       "{{" in an unlisted .html/.js/.css fails the build). SRI hashes and ?N
+       versions are computed from the bytes — edit a file, touch nothing else.
+       Translations live in src/i18n/<id>.json, stored ALREADY BRANDED. ⚠ The theme ("Orbital Dawn", S10) is
        ONE added stylesheet loaded LAST — styles/accio.css — plus three hooks;
        upstream's 21 stylesheets were not edited for it. It must
        stay last, retuning is a :root token edit, and it carries no url() because
@@ -79,9 +81,10 @@ scripts/
        with a payment proof. A removal must never change how a slate is READ.
        The overlay's departures from upstream still carry `ACCIO PATCH` markers in
        src/ (R8 found an unmarked one beaconing to api.github.com from the
-       "offline" standalone — markers are why). ⚠ Branding is a phrase map duplicated in backend/language.php
-       and scripts/language.js: the maps being IDENTICAL is necessary and proves
-       nothing, because a phrase map keyed on English word order misses every
+       "offline" standalone — markers are why). ⚠ Branding: the catalogs are stored branded; scripts/language.js
+       still carries a client-side phrase map for strings that live in JS sources (it goes
+       once those strings are edited directly), and a phrase
+       map proves nothing on its own, because a phrase map keyed on English word order misses every
        translator who reordered it — Dutch/Greek/Chinese shipped 27 unbranded
        strings, the page title and the CURRENCY LABEL among them. Check a new
        language against the map programmatically before shipping it.

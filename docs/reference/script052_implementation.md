@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/` (byte-preserving: the build output is unchanged), `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`. Sections below that describe the pin and the overlay are as-built history until the rebuild's docs fold rewrites them; *Invariants* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -31,19 +31,20 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
-| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (`backend/` and `errors/template.php` are build-time only, never served). Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
-| Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/template.php`, and the `$files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` in `backend/resources.php`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
+| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03). Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
+| Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
-| Branding | Two files (`backend/language.php`, `scripts/language.js`) carry a phrase map that rebrands the whole app in all six languages. **The two maps must stay identical** — 12 entries each. A new language must be checked against the map before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
+| Branding | Server-side text is stored **already branded** in `src/i18n/<id>.json` (the build applies no phrase map). `scripts/language.js` still carries the 12-entry phrase map for strings that live in JS sources; it goes once those strings are edited directly. A new language must be branded before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **24 tests, 24 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-03). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). `src/` = 267 files; the hosted build publishes 256 (`oracle/php_hosted.SHA256SUMS`) |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 256 files (`oracle/node_hosted.SHA256SUMS`): 27 rendered, 229 copied, 10 build-only excluded |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
 
-**Verified 2026-08-24, on the tree as it now stands:** `bash -n` 5/5 · `node --check` 9/9 ·
+**Verified 2026-08-24, on the tree as it stood then** (vendor/ and the PHP brand map no longer exist): `bash -n` 5/5 · `node --check` 9/9 ·
 `node --test` **78 pass / 0 fail** · `sha256sum -c vendor/SHA256SUMS` 274/274, zero mismatches ·
 `git status --short -- web/052_accio/vendor/` empty · the two brand phrase maps parsed out of
 `backend/language.php` and `scripts/language.js` and compared as ordered pairs — **12 entries
@@ -57,9 +58,13 @@ No change to this product may break these.
 - **`web/052_accio/src/` is ours and edited in place**, but the build output stays
   byte-identical to `web/052_accio/test/golden/oracle/` until a change deliberately re-records
   it (and says which value and why). Golden (`test/golden/run.js`) must stay GREEN.
-- **The build does not recompute SRI.** An edited static file under `src/` needs its
-  `Checksum` and a `Version` bump in `src/backend/resources.php`, or the browser refuses it and
-  the wallet never boots (assets are cached `immutable` for two years).
+- **SRI hashes and `?N` versions are computed from the bytes, never stored.** Edit a file under
+  `src/` and touch nothing else. A new file needs a `files` entry in `src/site.json`
+  (`versioned`/`cache`/`sri`); a file with `{{` tags must be listed in `templates` or the build
+  fails. A version is a decimal integer, because `scripts/service_worker.js` compares it with
+  `toFixed()` — never hex.
+- **The build is offline and dependency-free** — `build/test/offline.test.js` fails on any
+  network module, `child_process`, `fetch(` or `eval`.
 - **`src/** -text`** (`web/052_accio/.gitattributes`): `scripts/bignumber.js-9.1.1.js` holds CR
   bytes under an SRI. Never `git add --renormalize` there.
 - **`MWC_WALLET_TYPE` is a chain discriminator, not branding** — never renamed.
@@ -73,14 +78,39 @@ No change to this product may break these.
 - Menu loops under `set -e`: every `case` dispatch `||`-guarded; no function ending in
   `[[ … ]] && cmd`.
 
+## Site build (Node)
+
+**Built 2026-12-03, not VPS-tested.** `052_lib_build.sh` stages `src/`, then runs
+`node build/build.js --src <stage> --out <new> --domain … [--https] [--onion …]`; the standalone
+artefact is `--standalone <file>`, and the version comes from `--print-version`. The bash side
+still writes the manifest and `BUILD_INFO` (`node=` line) and swaps the tree in.
+
+| Part | Where |
+|---|---|
+| Templates | Listed in `src/site.json` → `templates`. Grammar `{{source.escape "arg"}}` (arg is a JSON string); sources `t dt res sri const lang server json frag page`, escapes `html js data raw` (`raw` only for `json`/`frag`/`server`); `{{!-- … --}}` is a comment. Unknown tags and stray `{{` fail the build — `build/lib/template.js` |
+| Resource table | `src/site.json` → `files`: `{versioned, cache, sri}` per path — `build/lib/resources.js`. A plain file's version = first 48 bits of sha256(bytes); a template's = a hash of the whole `src/` tree plus the build inputs (two workers embed the table, so a template cannot hash its own output) |
+| Translations | `src/i18n/<id>.json`, branded — `build/lib/i18n.js` (lookup with en-US fallback, PHP `vsprintf` subset) |
+| Generated snippets | `build/lib/fragments.js` — language buttons, currency options, error-page arguments, the maintenance script (`errors/_maintenance.html`) |
+| Error pages | `src/errors/_layout.html` rendered once per entry in `src/errors/pages.json`; the generic error page is the 404 page |
+| Standalone | `build/lib/standalone.js` — the inlining phases ported from the bash build |
+| PHP-compatible escapes | `build/lib/php_compat.js` — `htmlspecialchars` + backtick, PHP `json_encode` (`\/`, lowercase `\uXXXX`), byte-order sort; test vectors recorded from PHP 8.4 in `build/test/vectors/` |
+
+The Node build reproduced the PHP output **byte for byte** (hosted 256 files and standalone,
+recorded as the P4 oracle) before versions changed; the one deliberate re-record that followed
+changed only `?N` / `"Version"` numbers in 23 rendered files — the standalone artefact is
+unchanged. Golden GREEN hosted + standalone, mainnet + testnet, after that re-record.
+
+The onion check in `build.js` is shape-only (`[a-z2-7]+.onion`); the 56-character v3 rule is
+enforced where the address is minted and served (`052_lib_nginx.sh`, `052_lib_gateway.sh`).
+
 ## Vendor, pin and integrity
 
 **Status: RETIRED 2026-12-03.** The operator decided Accio stops tracking upstream. `vendor/`,
 `patches/`, `PINNED_SHA` and `vendor/SHA256SUMS` are gone; their content is
 `web/052_accio/src/` — exactly the tree the build used to stage (vendor + patches + the rewritten
 `resources.php`), minus `.user.ini`. The move changed no published byte: the PHP build of
-`src/` reproduces `oracle/php_hosted.SHA256SUMS` and `php_standalone.SHA256SUMS`, and golden
-is GREEN hosted + standalone, both networks. Kept: `LICENSE-upstream.txt` (the MIT notice),
+`src/` reproduced the P4 oracle, and golden was GREEN hosted + standalone, both networks.
+PHP has since been removed — see *Site build (Node)*. Kept: `LICENSE-upstream.txt` (the MIT notice),
 `docs/upstream-standalone-build.sh.reference`,
 `docs/upstream-third-party-libraries.txt.reference` (how each bundled library and WASM blob
 was built), `docs/changes-from-upstream.md` (the overlay's file table and the theme/mark

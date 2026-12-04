@@ -4,7 +4,9 @@ Until 2026-12-03 Accio was upstream's wallet (`mwcwallet.com` @`adef11da`) vendo
 in `vendor/`, plus a 19-file **overlay** in `patches/` that the build copied on top by
 whole-file replacement. Both are now `src/` (see [`../PROVENANCE.md`](../PROVENANCE.md)), and
 this file — formerly `patches/README.md` — is the record of what the overlay changed. `src/`
-is edited in place from here on; this table is not kept up to date with later edits.
+is edited in place from here on; this table is not kept up to date with later edits. The three
+PHP rows were deleted with PHP (2026-12-03): their content lives on in `src/i18n/*.json`
+(already branded), `src/site.json` and `src/errors/_layout.html`.
 
 Every place an overlaid file departed from upstream is marked in `src/` with the literal
 string `ACCIO PATCH`, followed by what it does and why (`grep -rn 'ACCIO PATCH' src/`). A
@@ -62,13 +64,13 @@ and the pair sits **side by side, never overlapping** — merged ink is one shap
 
 Regenerate with `scratchpad/gen_duo_marks.sh`-style extraction rather than retyping: the glyph `d`
 is 1206 chars and is lifted verbatim from the house mark. **Rebuild, never copy onto the VPS** —
-each of these has an SRI hash in `src/backend/resources.php`, and an edited one needs that
-hash updated and its Version bumped, or the browser refuses it.
+each of these is served with an SRI hash; the build computes it, and its version, from the
+file's bytes.
 
 ## The theme is one file
 
 "Orbital Dawn" is `styles/accio.css` plus three one-line hooks: the `<link>` in `index.html`,
-the same `<link>` in `errors/template.php`, and the `$files` entry in `backend/resources.php`.
+the same `<link>` in `errors/_layout.html`, and the `files` entry in `src/site.json`.
 Upstream's 21 stylesheets were **not** edited for it. The sheet repeats upstream selectors
 verbatim and wins on source order. Whether to fold it into the base CSS is an open UI question.
 
@@ -80,8 +82,8 @@ Three things a reviewer should hold on to:
   rule stops matching and a violet control appears on screen. Compare a `sed`-based reskin,
   which fails by exiting 0 on an address that never fired.
 - **Retuning is a token edit.** The `:root` block at the top maps upstream's 62 hardcoded
-  colours onto ~20 tokens; the rules below it are plumbing. After a retune, update the
-  file's SRI and bump its Version in `src/backend/resources.php` — the build does not.
+  colours onto ~20 tokens; the rules below it are plumbing. The build recomputes the
+  file's SRI and version, so a retune touches no other file.
 
 Two traps the 2026-08-16 review found the hard way, both of which had shipped into this file:
 

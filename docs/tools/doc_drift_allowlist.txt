@@ -97,3 +97,8 @@ docs/reference/script07_reference_audit_session_plan.md | deleted | same file, r
 scripts/lib/07_lib_satellite.sh | deleted | the retired satellite role's lib, deleted 2026-06-22 in f2ebade; the audit's Status roll-up and CLAUDE.md name it to say it is GONE
 back-end-pool/satellite.js | deleted | satellite app entry point, deleted with the role in f2ebade
 lib/share-relay.js | deleted | satellite share-forwarding module, deleted with the role in f2ebade
+backend/*.php        | deleted    | Accio's PHP build-time libraries, removed when the build moved to Node (2026-12-03); script052 as-built history names them
+resources.php        | deleted    | short form of Accio's backend/resources.php, removed with PHP (2026-12-03); script052 as-built history
+languages/*.php      | deleted    | Accio's PHP translation tables, replaced by web/052_accio/src/i18n/*.json (2026-12-03); script052 as-built history
+errors/template.php  | deleted    | Accio's PHP error-page template, replaced by web/052_accio/src/errors/_layout.html (2026-12-03); script052 as-built history
+errors/*.html        | not-a-path | Accio's published error pages: build OUTPUT rendered from src/errors/_layout.html per src/errors/pages.json, never a repo file

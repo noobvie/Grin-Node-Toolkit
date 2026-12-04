@@ -1,53 +1,41 @@
-<?php
-
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: application/javascript; charset=" . mb_internal_encoding());
-
-?>// Use strict
+// Use strict
 "use strict";
 
 
 // Import scripts
-importScripts(".<?= escapeString(getResource("./scripts/BLAKE2b-0.0.2.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/Ed25519-0.0.22.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/js-sha3-0.8.0.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/js-sha256-0.10.0.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/secp256k1-zkp-0.0.29.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/SMAZ-0.0.31.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/hi-base32-0.5.1.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/bech32-2.0.0.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/base58.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/bignumber.js-9.1.1.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/common.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/consensus.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/bit_reader.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/bit_writer.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/crypto.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/tor.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/mqs.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slatepack.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/uuid.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/hash.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slate.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slate_participant.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slate_input.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slate_output.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/slate_kernel.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/identifier.js")); ?>");
-importScripts(".<?= escapeString(getResource("./scripts/output.js")); ?>");
+importScripts(".{{res.js "./scripts/BLAKE2b-0.0.2.js"}}");
+importScripts(".{{res.js "./scripts/Ed25519-0.0.22.js"}}");
+importScripts(".{{res.js "./scripts/js-sha3-0.8.0.js"}}");
+importScripts(".{{res.js "./scripts/js-sha256-0.10.0.js"}}");
+importScripts(".{{res.js "./scripts/secp256k1-zkp-0.0.29.js"}}");
+importScripts(".{{res.js "./scripts/SMAZ-0.0.31.js"}}");
+importScripts(".{{res.js "./scripts/hi-base32-0.5.1.js"}}");
+importScripts(".{{res.js "./scripts/bech32-2.0.0.js"}}");
+importScripts(".{{res.js "./scripts/base58.js"}}");
+importScripts(".{{res.js "./scripts/bignumber.js-9.1.1.js"}}");
+importScripts(".{{res.js "./scripts/common.js"}}");
+importScripts(".{{res.js "./scripts/consensus.js"}}");
+importScripts(".{{res.js "./scripts/bit_reader.js"}}");
+importScripts(".{{res.js "./scripts/bit_writer.js"}}");
+importScripts(".{{res.js "./scripts/crypto.js"}}");
+importScripts(".{{res.js "./scripts/tor.js"}}");
+importScripts(".{{res.js "./scripts/mqs.js"}}");
+importScripts(".{{res.js "./scripts/slatepack.js"}}");
+importScripts(".{{res.js "./scripts/uuid.js"}}");
+importScripts(".{{res.js "./scripts/hash.js"}}");
+importScripts(".{{res.js "./scripts/slate.js"}}");
+importScripts(".{{res.js "./scripts/slate_participant.js"}}");
+importScripts(".{{res.js "./scripts/slate_input.js"}}");
+importScripts(".{{res.js "./scripts/slate_output.js"}}");
+importScripts(".{{res.js "./scripts/slate_kernel.js"}}");
+importScripts(".{{res.js "./scripts/identifier.js"}}");
+importScripts(".{{res.js "./scripts/output.js"}}");
 
 
 // Constants
 
 // Files
-const FILES = <?= json_encode($files); ?>;
+const FILES = {{json.raw "files"}};
 
 // Dependencies initializations
 const DEPENDENCIES_INITIALIZATIONS = [

@@ -1,0 +1,517 @@
+{
+    "strings": [
+        {
+            "in": "",
+            "encodeString": "",
+            "escapeString": "",
+            "escapeData": "[\"\"]",
+            "json": "\"\"",
+            "rawurlencode": "",
+            "urlencode": ""
+        },
+        {
+            "in": "plain",
+            "encodeString": "plain",
+            "escapeString": "plain",
+            "escapeData": "[\"plain\"]",
+            "json": "\"plain\"",
+            "rawurlencode": "plain",
+            "urlencode": "plain"
+        },
+        {
+            "in": "a & b",
+            "encodeString": "a &amp; b",
+            "escapeString": "a & b",
+            "escapeData": "[\"a &amp; b\"]",
+            "json": "\"a & b\"",
+            "rawurlencode": "a%20%26%20b",
+            "urlencode": "a+%26+b"
+        },
+        {
+            "in": "<tag attr=\"v\">",
+            "encodeString": "&lt;tag attr=&quot;v&quot;&gt;",
+            "escapeString": "<tag attr=\\\"v\\\">",
+            "escapeData": "[\"<tag attr=\\\"v\\\">\"]",
+            "json": "\"<tag attr=\\\"v\\\">\"",
+            "rawurlencode": "%3Ctag%20attr%3D%22v%22%3E",
+            "urlencode": "%3Ctag+attr%3D%22v%22%3E"
+        },
+        {
+            "in": "it's",
+            "encodeString": "it&#039;s",
+            "escapeString": "it's",
+            "escapeData": "[\"it&#39;s\"]",
+            "json": "\"it's\"",
+            "rawurlencode": "it%27s",
+            "urlencode": "it%27s"
+        },
+        {
+            "in": "back`tick",
+            "encodeString": "back&#x60;tick",
+            "escapeString": "back`tick",
+            "escapeData": "[\"back`tick\"]",
+            "json": "\"back`tick\"",
+            "rawurlencode": "back%60tick",
+            "urlencode": "back%60tick"
+        },
+        {
+            "in": "back\\slash",
+            "encodeString": "back\\slash",
+            "escapeString": "back\\\\slash",
+            "escapeData": "[\"back\\\\slash\"]",
+            "json": "\"back\\\\slash\"",
+            "rawurlencode": "back%5Cslash",
+            "urlencode": "back%5Cslash"
+        },
+        {
+            "in": "quote\"d",
+            "encodeString": "quote&quot;d",
+            "escapeString": "quote\\\"d",
+            "escapeData": "[\"quote\\\"d\"]",
+            "json": "\"quote\\\"d\"",
+            "rawurlencode": "quote%22d",
+            "urlencode": "quote%22d"
+        },
+        {
+            "in": "%",
+            "encodeString": "%",
+            "escapeString": "%",
+            "escapeData": "[\"%\"]",
+            "json": "\"%\"",
+            "rawurlencode": "%25",
+            "urlencode": "%25"
+        },
+        {
+            "in": "%%",
+            "encodeString": "%%",
+            "escapeString": "%%",
+            "escapeData": "[\"%%\"]",
+            "json": "\"%%\"",
+            "rawurlencode": "%25%25",
+            "urlencode": "%25%25"
+        },
+        {
+            "in": "100%% sure",
+            "encodeString": "100%% sure",
+            "escapeString": "100%% sure",
+            "escapeData": "[\"100%% sure\"]",
+            "json": "\"100%% sure\"",
+            "rawurlencode": "100%25%25%20sure",
+            "urlencode": "100%25%25+sure"
+        },
+        {
+            "in": "slash/es",
+            "encodeString": "slash/es",
+            "escapeString": "slash/es",
+            "escapeData": "[\"slash\\/es\"]",
+            "json": "\"slash\\/es\"",
+            "rawurlencode": "slash%2Fes",
+            "urlencode": "slash%2Fes"
+        },
+        {
+            "in": "Čeština",
+            "encodeString": "Čeština",
+            "escapeString": "Čeština",
+            "escapeData": "[\"\\u010ce\\u0161tina\"]",
+            "json": "\"\\u010ce\\u0161tina\"",
+            "rawurlencode": "%C4%8Ce%C5%A1tina",
+            "urlencode": "%C4%8Ce%C5%A1tina"
+        },
+        {
+            "in": "简体中文",
+            "encodeString": "简体中文",
+            "escapeString": "简体中文",
+            "escapeData": "[\"\\u7b80\\u4f53\\u4e2d\\u6587\"]",
+            "json": "\"\\u7b80\\u4f53\\u4e2d\\u6587\"",
+            "rawurlencode": "%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87",
+            "urlencode": "%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87"
+        },
+        {
+            "in": "Ελληνικά",
+            "encodeString": "Ελληνικά",
+            "escapeString": "Ελληνικά",
+            "escapeData": "[\"\\u0395\\u03bb\\u03bb\\u03b7\\u03bd\\u03b9\\u03ba\\u03ac\"]",
+            "json": "\"\\u0395\\u03bb\\u03bb\\u03b7\\u03bd\\u03b9\\u03ba\\u03ac\"",
+            "rawurlencode": "%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%AC",
+            "urlencode": "%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%AC"
+        },
+        {
+            "in": "emoji 😀",
+            "encodeString": "emoji 😀",
+            "escapeString": "emoji 😀",
+            "escapeData": "[\"emoji \\ud83d\\ude00\"]",
+            "json": "\"emoji \\ud83d\\ude00\"",
+            "rawurlencode": "emoji%20%F0%9F%98%80",
+            "urlencode": "emoji+%F0%9F%98%80"
+        },
+        {
+            "in": "tab\there",
+            "encodeString": "tab\there",
+            "escapeString": "tab\there",
+            "escapeData": "[\"tab\\there\"]",
+            "json": "\"tab\\there\"",
+            "rawurlencode": "tab%09here",
+            "urlencode": "tab%09here"
+        },
+        {
+            "in": "nl\nhere",
+            "encodeString": "nl\nhere",
+            "escapeString": "nl\nhere",
+            "escapeData": "[\"nl\\nhere\"]",
+            "json": "\"nl\\nhere\"",
+            "rawurlencode": "nl%0Ahere",
+            "urlencode": "nl%0Ahere"
+        },
+        {
+            "in": "cr\rhere",
+            "encodeString": "cr\rhere",
+            "escapeString": "cr\rhere",
+            "escapeData": "[\"cr\\rhere\"]",
+            "json": "\"cr\\rhere\"",
+            "rawurlencode": "cr%0Dhere",
+            "urlencode": "cr%0Dhere"
+        },
+        {
+            "in": "ctl\u0001\u001f",
+            "encodeString": "ctl\u0001\u001f",
+            "escapeString": "ctl\u0001\u001f",
+            "escapeData": "[\"ctl\\u0001\\u001f\"]",
+            "json": "\"ctl\\u0001\\u001f\"",
+            "rawurlencode": "ctl%01%1F%7F",
+            "urlencode": "ctl%01%1F%7F"
+        },
+        {
+            "in": "&amp; already",
+            "encodeString": "&amp;amp; already",
+            "escapeString": "&amp; already",
+            "escapeData": "[\"&amp;amp; already\"]",
+            "json": "\"&amp; already\"",
+            "rawurlencode": "%26amp%3B%20already",
+            "urlencode": "%26amp%3B+already"
+        },
+        {
+            "in": "<?php ?>",
+            "encodeString": "&lt;?php ?&gt;",
+            "escapeString": "<?php ?>",
+            "escapeData": "[\"<?php ?>\"]",
+            "json": "\"<?php ?>\"",
+            "rawurlencode": "%3C%3Fphp%20%3F%3E",
+            "urlencode": "%3C%3Fphp+%3F%3E"
+        },
+        {
+            "in": "{{x}}",
+            "encodeString": "{{x}}",
+            "escapeString": "{{x}}",
+            "escapeData": "[\"{{x}}\"]",
+            "json": "\"{{x}}\"",
+            "rawurlencode": "%7B%7Bx%7D%7D",
+            "urlencode": "%7B%7Bx%7D%7D"
+        },
+        {
+            "in": "–—…",
+            "encodeString": "–—…",
+            "escapeString": "–—…",
+            "escapeData": "[\"\\u2013\\u2014\\u2026\"]",
+            "json": "\"\\u2013\\u2014\\u2026\"",
+            "rawurlencode": "%E2%80%93%E2%80%94%E2%80%A6",
+            "urlencode": "%E2%80%93%E2%80%94%E2%80%A6"
+        },
+        {
+            "in": "\u2028\u2029",
+            "encodeString": "\u2028\u2029",
+            "escapeString": "\u2028\u2029",
+            "escapeData": "[\"\\u2028\\u2029\"]",
+            "json": "\"\\u2028\\u2029\"",
+            "rawurlencode": "%E2%80%A8%E2%80%A9",
+            "urlencode": "%E2%80%A8%E2%80%A9"
+        }
+    ],
+    "values": [
+        {
+            "in": [],
+            "json": "[]",
+            "escapeData": "[]"
+        },
+        {
+            "in": [
+                1,
+                2
+            ],
+            "json": "[1,2]",
+            "escapeData": "[1,2]"
+        },
+        {
+            "in": {
+                "a": 1
+            },
+            "json": "{\"a\":1}",
+            "escapeData": "{\"a\":1}"
+        },
+        {
+            "in": [
+                true,
+                false,
+                null
+            ],
+            "json": "[true,false,null]",
+            "escapeData": "[true,false,null]"
+        },
+        {
+            "in": [
+                [
+                    "Enable Price",
+                    true
+                ]
+            ],
+            "json": "[[\"Enable Price\",true]]",
+            "escapeData": "[[\"Enable Price\",true]]"
+        },
+        {
+            "in": 0,
+            "json": "0",
+            "escapeData": "0"
+        },
+        {
+            "in": 2022,
+            "json": "2022",
+            "escapeData": "2022"
+        },
+        {
+            "in": -5,
+            "json": "-5",
+            "escapeData": "-5"
+        },
+        {
+            "in": "x/y",
+            "json": "\"x\\/y\"",
+            "escapeData": "\"x\\/y\""
+        }
+    ],
+    "vsprintf": [
+        {
+            "format": "About",
+            "args": [],
+            "out": "About"
+        },
+        {
+            "format": "100%% sure",
+            "args": [],
+            "out": "100% sure"
+        },
+        {
+            "format": "%1$s–%2$s",
+            "args": [
+                "2022",
+                "2026"
+            ],
+            "out": "2022–2026"
+        },
+        {
+            "format": "© %1$s Nicolas Flamel.",
+            "args": [
+                "2022"
+            ],
+            "out": "© 2022 Nicolas Flamel."
+        },
+        {
+            "format": "Error %1$s",
+            "args": [
+                "401"
+            ],
+            "out": "Error 401"
+        },
+        {
+            "format": "no args %%",
+            "args": [
+                "x"
+            ],
+            "out": "no args %"
+        },
+        {
+            "format": "%2$s then %1$s",
+            "args": [
+                "a",
+                "b"
+            ],
+            "out": "b then a"
+        }
+    ],
+    "vsprintf_edge": [
+        {
+            "format": "%1$s",
+            "args": [],
+            "throws": "ValueError"
+        },
+        {
+            "format": "%1$y",
+            "args": [
+                "a"
+            ],
+            "throws": "ValueError"
+        },
+        {
+            "format": "%s",
+            "args": [
+                "a"
+            ],
+            "out": "a"
+        },
+        {
+            "format": "%d",
+            "args": [
+                1
+            ],
+            "out": "1"
+        },
+        {
+            "format": "trailing %",
+            "args": [],
+            "throws": "ValueError"
+        }
+    ],
+    "number_translation": [
+        {
+            "lang": "de-DE",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "de-DE",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "de-DE",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "de-DE",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "en-US",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "en-US",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "en-US",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "en-US",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "nl-NL",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "nl-NL",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "nl-NL",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "nl-NL",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "cs-CZ",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "cs-CZ",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "cs-CZ",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "cs-CZ",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "el-GR",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "el-GR",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "el-GR",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "el-GR",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "zh-CN",
+            "n": 401,
+            "out": "401"
+        },
+        {
+            "lang": "zh-CN",
+            "n": 2022,
+            "out": "2022"
+        },
+        {
+            "lang": "zh-CN",
+            "n": 2026,
+            "out": "2026"
+        },
+        {
+            "lang": "zh-CN",
+            "n": 504,
+            "out": "504"
+        },
+        {
+            "lang": "en-US",
+            "n": "",
+            "out": ""
+        }
+    ],
+    "sprintf_0F": [
+        {
+            "in": 401,
+            "out": "401"
+        },
+        {
+            "in": 2022,
+            "out": "2022"
+        },
+        {
+            "in": "",
+            "out": "0"
+        },
+        {
+            "in": 0,
+            "out": "0"
+        }
+    ]
+}

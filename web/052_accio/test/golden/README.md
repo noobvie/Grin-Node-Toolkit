@@ -2,8 +2,8 @@
 
 These tests pin what the wallet's money path produces today, so any later change that alters
 a key, an address, a commitment or a slate byte fails, however tidy the change looks. They are
-recorded on the **untouched** tree (vendored upstream + `patches/` overlay, upstream pin
-`adef11da`) and must stay green through every refactor step.
+recorded on the **untouched** tree (vendored upstream + the overlay that became `src/`,
+upstream pin `adef11da`) and must stay green through every refactor step.
 
 They test the **built** site, not the sources. They prove nothing about the UI.
 
@@ -58,26 +58,34 @@ only when a change is **meant** to alter a value, and say which value and why.
 
 ## Getting a built site
 
-The site must be built from the same inputs as the oracle (`oracle/inputs.env`). Today that
-is the PHP build:
+The site must be built from the same inputs as the oracle (`oracle/inputs.env`):
 
 ```bash
-# Linux with php-cli php-mbstring php-intl (dev box: WSL Ubuntu-24.04)
-bash web/052_accio/test/golden/php_snapshot.sh /tmp/accio_golden    # → /tmp/accio_golden/site + standalone.html
+# Node >= 20 and bash: Linux, or Git Bash on the Windows dev box
+bash web/052_accio/test/golden/node_snapshot.sh /tmp/accio_golden    # → /tmp/accio_golden/site + standalone.html
 ```
 
-`php_snapshot.sh` runs the real build functions from `scripts/lib/052_lib_build.sh` on
-`web/052_accio/src/` with fixed inputs and writes `oracle/php_hosted.SHA256SUMS` and
-`oracle/php_standalone.SHA256SUMS`: path + sha256 of every published file. That is the
-byte-for-byte target a replacement build must hit. It overwrites `oracle/` in place, so
-`git status` on `oracle/` is the comparison: no change = identical.
+`node_snapshot.sh` runs the real build functions from `scripts/lib/052_lib_build.sh` (which render
+with `web/052_accio/build/build.js`) on `web/052_accio/src/` with fixed inputs and writes
+`oracle/node_hosted.SHA256SUMS` and `oracle/node_standalone.SHA256SUMS`: path + sha256 of every
+published file. That is the byte-for-byte target: it overwrites `oracle/` in place, so `git status`
+on `oracle/` is the comparison — no change = identical. A change that is MEANT to alter published
+bytes re-records them and says which and why, in the table below.
 
-The oracle carries the year (`BUILD_YEAR` in `inputs.env`): the copyright line prints it. In any
-other UTC year the script re-runs itself under `faketime` (`apt install faketime`) or refuses.
+The copyright line prints a year, so the year is an input (`BUILD_YEAR`), passed to the build:
+the oracle does not move on 1 January.
 
-The fixtures and the oracle were recorded on 2026-12-03 from the vendored upstream tree plus the
-`patches/` overlay; that tree became `src/` the same day, and the PHP build of `src/` reproduced
-both oracle manifests byte for byte.
+### Oracle history
+
+| Date | Recorded from | Why the bytes moved |
+|---|---|---|
+| 2026-12-03 | PHP build of the vendored tree + `patches/` overlay | first recording (P2) |
+| 2026-12-03 | PHP build of `src/` (the same tree, moved) | nothing moved: both manifests reproduced byte for byte (P4) |
+| 2026-12-03 | Node build (`build/build.js`), table versions | nothing moved: both manifests equal to the PHP build's, hosted (256 files) and standalone (`4b24a840…`) — the PHP build was then deleted (P5) |
+| 2026-12-03 | Node build, content versions | every `?N` cache-buster and every `"Version": N` in the workers' file table became content-derived (first 48 bits of sha256, decimal); 23 rendered files changed and nothing else in them, proven by normalising the numbers on both sides. The standalone page carries no versions and is unchanged (`4b24a840…`). Golden GREEN on both (P5, D23) |
+
+The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
+overlay; that tree became `src/` the same day. No fixture has been re-recorded since.
 
 ## The interop fixture
 

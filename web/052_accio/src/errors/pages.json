@@ -1,0 +1,67 @@
+{
+    "401.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 401,
+        "error": "Error %1$s",
+        "error_argument": 401,
+        "message": "Unauthorized",
+        "maintenance": false
+    },
+    "403.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 403,
+        "error": "Error %1$s",
+        "error_argument": 403,
+        "message": "Forbidden",
+        "maintenance": false
+    },
+    "404.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 404,
+        "error": "Error %1$s",
+        "error_argument": 404,
+        "message": "Not Found",
+        "maintenance": false
+    },
+    "500.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 500,
+        "error": "Error %1$s",
+        "error_argument": 500,
+        "message": "Internal Server Error",
+        "maintenance": false
+    },
+    "502.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 502,
+        "error": "Error %1$s",
+        "error_argument": 502,
+        "message": "Bad Gateway",
+        "maintenance": false
+    },
+    "503.html": {
+        "title": "Accio — Maintenance",
+        "title_argument": "",
+        "error": "Maintenance",
+        "error_argument": "",
+        "message": "This site is currently down for maintenance.",
+        "maintenance": true
+    },
+    "504.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 504,
+        "error": "Error %1$s",
+        "error_argument": 504,
+        "message": "Gateway Timeout",
+        "maintenance": false
+    },
+    "error.html": {
+        "title": "Accio — Error %1$s",
+        "title_argument": 404,
+        "error": "Error %1$s",
+        "error_argument": 404,
+        "message": "Not Found",
+        "maintenance": false,
+        "note": "Upstream's error.html 404s any request without a same-origin Referer, and a prerender has none, so it has always been published as the 404 page."
+    }
+}

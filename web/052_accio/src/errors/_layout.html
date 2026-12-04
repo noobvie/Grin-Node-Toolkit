@@ -1,30 +1,5 @@
-<?php
-	
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/language.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Constants
-	
-	// Language
-	$language = getLanguage();
-	
-	// Get year
-	$year = getYear();
-	
-	// Is crawler
-	$isCrawler = array_key_exists("HTTP_USER_AGENT", $_SERVER) === TRUE && is_string($_SERVER["HTTP_USER_AGENT"]) === TRUE && mb_stristr($_SERVER["HTTP_USER_AGENT"], "googlebot") !== FALSE;
-	
-	
-	// Main function
-	
-	// Set content language header
-	header("Content-Language: " . $language);
-
-?><!DOCTYPE html>
-<html class="translatable" lang="<?= encodeString($language); ?>" dir="<?= encodeString(getConstant("Direction")); ?>">
+<!DOCTYPE html>
+<html class="translatable" lang="{{lang.html "id"}}" dir="{{lang.html "Direction"}}">
 
 <head>
 
@@ -32,8 +7,8 @@
 	<meta name="robots" content="none">
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-	<title class="translatable" data-text="<?= encodeString($title); ?>" data-arguments='<?= escapeData([sprintf("%.0F", $titleArgument)]); ?>'><?= encodeString(getTranslation($title, [getNumberTranslation($titleArgument)])); ?></title>
-	<base href="<?= "http" . ((array_key_exists("HTTPS", $_SERVER) === TRUE && $_SERVER["HTTPS"] === "on") ? "s" : "") . "://" . rawurlencode($_SERVER["SERVER_NAME"]) . "/errors/"; ?>">
+	<title class="translatable" data-text="{{page.html "title"}}" data-arguments='{{frag.raw "page_title_arguments"}}'>{{frag.raw "page_title_text"}}</title>
+	<base href="{{server.html "origin"}}/errors/">
 	
 	<script>
 	
@@ -171,7 +146,7 @@
 		// Main function
 		
 		// Log message
-		console.log("%c%s", "color: red; font-size: 30px; text-transform: uppercase;", "<?= escapeString(getTranslation('If someone asked you to copy/paste something here you are being scammed!!!')); ?>");
+		console.log("%c%s", "color: red; font-size: 30px; text-transform: uppercase;", "{{t.js "If someone asked you to copy/paste something here you are being scammed!!!"}}");
 		
 		// Make older browsers aware of newer tags
 		document.createElement("aside");
@@ -183,25 +158,7 @@
 			// Check extension or device locale code
 			switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
 			
-				<?php
-				
-					// Go through all available languages
-					foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-					
-						// Display available language case
-						echo "case \"" . escapeString($languageIdentifier) . "\":" .
-						
-						// Display available language's extension locale case if it exists
-						((($extensionLocaleCode = getConstant("Extension Locale Code", $languageIdentifier)) !== "" && $extensionLocaleCode !== $languageIdentifier) ? "case \"" . escapeString($extensionLocaleCode) . "\":" : "") .
-						
-							// Set title to language's translation
-							"document[\"title\"] = \"" . escapeString(getTranslation($title, [getNumberTranslation($titleArgument)], $languageIdentifier)) . "\";" .
-							
-							// Break
-							"break;";
-					}
-				?>
-				
+				{{frag.raw "page_title_cases_ext"}}				
 			}
 		}
 		
@@ -213,38 +170,23 @@
 			// Check saved language
 			switch(savedLanguage) {
 			
-				<?php
-				
-					// Go through all available languages
-					foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-					
-						// Display available language case
-						echo "case \"" . escapeString($languageIdentifier) . "\":" .
-						
-							// Set title to language's translation
-							"document[\"title\"] = \"" . escapeString(getTranslation($title, [getNumberTranslation($titleArgument)], $languageIdentifier)) . "\";" .
-							
-							// Break
-							"break;";
-					}
-				?>
-				
+				{{frag.raw "page_title_cases"}}				
 			}
 		}
 	
 	</script>
 	
-	<link rel="preload" as="image" href=".<?= encodeString(getResource("./images/logo_big.svg")); ?>" type="image/svg+xml" fetchpriority="high">
-	<link rel="preload" as="image" href=".<?= encodeString(getResource("./images/logo_small.svg")); ?>" type="image/svg+xml" fetchpriority="high">
-	<link rel="preload" as="font" href=".<?= encodeString(getResource("./fonts/open_sans/open_sans-1.10.woff2")); ?>" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
-	<link rel="preload" as="font" href=".<?= encodeString(getResource("./fonts/open_sans/open_sans_semibold-1.10.woff2")); ?>" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
-	<link rel="preload" as="style" href=".<?= encodeString(getResource("./styles/normalize.css-8.0.1.css")); ?>" type="text/css" fetchpriority="high">
-	<link rel="preload" as="style" href=".<?= encodeString(getResource("./fonts/open_sans/open_sans.css")); ?>" type="text/css" fetchpriority="high">
-	<link rel="preload" as="style" href=".<?= encodeString(getResource("./fonts/font_awesome/font_awesome.css")); ?>" type="text/css" fetchpriority="high">
+	<link rel="preload" as="image" href=".{{res.html "./images/logo_big.svg"}}" type="image/svg+xml" fetchpriority="high">
+	<link rel="preload" as="image" href=".{{res.html "./images/logo_small.svg"}}" type="image/svg+xml" fetchpriority="high">
+	<link rel="preload" as="font" href=".{{res.html "./fonts/open_sans/open_sans-1.10.woff2"}}" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
+	<link rel="preload" as="font" href=".{{res.html "./fonts/open_sans/open_sans_semibold-1.10.woff2"}}" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
+	<link rel="preload" as="style" href=".{{res.html "./styles/normalize.css-8.0.1.css"}}" type="text/css" fetchpriority="high">
+	<link rel="preload" as="style" href=".{{res.html "./fonts/open_sans/open_sans.css"}}" type="text/css" fetchpriority="high">
+	<link rel="preload" as="style" href=".{{res.html "./fonts/font_awesome/font_awesome.css"}}" type="text/css" fetchpriority="high">
 	
-	<link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./styles/normalize.css-8.0.1.css")); ?>" integrity="<?= encodeString(getChecksum("./styles/normalize.css-8.0.1.css")); ?>">
-	<link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./fonts/open_sans/open_sans.css")); ?>" integrity="<?= encodeString(getChecksum("./fonts/open_sans/open_sans.css")); ?>">
-	<link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./fonts/font_awesome/font_awesome.css")); ?>" integrity="<?= encodeString(getChecksum("./fonts/font_awesome/font_awesome.css")); ?>">
+	<link rel="stylesheet" type="text/css" href=".{{res.html "./styles/normalize.css-8.0.1.css"}}" integrity="{{sri.html "./styles/normalize.css-8.0.1.css"}}">
+	<link rel="stylesheet" type="text/css" href=".{{res.html "./fonts/open_sans/open_sans.css"}}" integrity="{{sri.html "./fonts/open_sans/open_sans.css"}}">
+	<link rel="stylesheet" type="text/css" href=".{{res.html "./fonts/font_awesome/font_awesome.css"}}" integrity="{{sri.html "./fonts/font_awesome/font_awesome.css"}}">
 	
 	<style>
 	
@@ -457,7 +399,7 @@
 		}
 
 		main > div > div > div.logo {
-			background-image: url(".<?= encodeString(getResource("./images/logo_big.svg")); ?>");
+			background-image: url(".{{res.html "./images/logo_big.svg"}}");
 			background-size: 100%;
 			background-repeat: no-repeat;
 			background-position: center;
@@ -476,7 +418,7 @@
 		@media only screen and (max-width: 500px) {
 
 			main > div > div > div.logo {
-				background-image: url(".<?= encodeString(getResource("./images/logo_small.svg")); ?>");
+				background-image: url(".{{res.html "./images/logo_small.svg"}}");
 				background-size: 59%;
 			}
 		}
@@ -484,7 +426,7 @@
 		@media only screen and (max-height: 500px) {
 
 			main > div > div > div.logo {
-				background-image: url(".<?= encodeString(getResource("./images/logo_small.svg")); ?>");
+				background-image: url(".{{res.html "./images/logo_small.svg"}}");
 				background-size: 35%;
 			}
 		}
@@ -1053,103 +995,24 @@
 		}
 	</style>
 	
-	<link class="translatable" rel="manifest" href=".<?= encodeString(getResource("./site.webmanifest")); ?>" crossorigin="use-credentials">
-	<meta name="msapplication-config" content=".<?= encodeString(getResource("./browserconfig.xml")); ?>">
+	<link class="translatable" rel="manifest" href=".{{res.html "./site.webmanifest"}}" crossorigin="use-credentials">
+	<meta name="msapplication-config" content=".{{res.html "./browserconfig.xml"}}">
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="mobile-web-app-capable" content="yes">
 	<meta name="apple-touch-fullscreen" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="default">
-	<meta name="msapplication-TileColor" content="<?= encodeString(BACKGROUND_COLOR); ?>">
-	<link rel="mask-icon" color="<?= encodeString(BACKGROUND_COLOR); ?>" href=".<?= encodeString(getResource(MASK_IMAGE)); ?>">
-	<meta class="translatable" name="apple-mobile-web-app-title" data-text="<?= encodeString(getDefaultTranslation('MWC Wallet')); ?>" content="<?= encodeString(getTranslation('MWC Wallet')); ?>">
-	<meta class="translatable" name="application-name" data-text="<?= encodeString(getDefaultTranslation('MWC Wallet')); ?>" content="<?= encodeString(getTranslation('MWC Wallet')); ?>">
-	<meta class="translatable" name="msapplication-tooltip" data-text="<?= encodeString(getDefaultTranslation('MWC Wallet')); ?>" content="<?= encodeString(getTranslation('MWC Wallet')); ?>">
-	<meta name="msapplication-starturl" content="<?= "http" . ((array_key_exists("HTTPS", $_SERVER) === TRUE && $_SERVER["HTTPS"] === "on") ? "s" : "") . "://" . rawurlencode($_SERVER["SERVER_NAME"]) . "/"; ?>">
-	<meta class="translatable" name="description" data-text="<?= encodeString(getDefaultTranslation('MWC Wallet is a self-custodial web wallet that allows you to manage your MimbleWimble Coin in your web browser.')); ?>" content="<?= encodeString(getTranslation('MWC Wallet is a self-custodial web wallet that allows you to manage your MimbleWimble Coin in your web browser.')); ?>">
-	<meta class="translatable" name="author" data-text="<?= encodeString(getDefaultTranslation('Nicolas Flamel')); ?>" content="<?= encodeString(getTranslation('Nicolas Flamel')); ?>">
+	<meta name="msapplication-TileColor" content="{{const.html "BACKGROUND_COLOR"}}">
+	<link rel="mask-icon" color="{{const.html "BACKGROUND_COLOR"}}" href=".{{res.html "./images/mask_images/mask_image.svg"}}">
+	<meta class="translatable" name="apple-mobile-web-app-title" data-text="{{dt.html "Accio"}}" content="{{t.html "Accio"}}">
+	<meta class="translatable" name="application-name" data-text="{{dt.html "Accio"}}" content="{{t.html "Accio"}}">
+	<meta class="translatable" name="msapplication-tooltip" data-text="{{dt.html "Accio"}}" content="{{t.html "Accio"}}">
+	<meta name="msapplication-starturl" content="{{server.html "origin"}}/">
+	<meta class="translatable" name="description" data-text="{{dt.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}" content="{{t.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}">
+	<meta class="translatable" name="author" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
 	<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
-	<meta class="translatable" name="dcterms.rightsHolder" data-text="<?= encodeString(getDefaultTranslation('Nicolas Flamel')); ?>" content="<?= encodeString(getTranslation('Nicolas Flamel')); ?>">
+	<meta class="translatable" name="dcterms.rightsHolder" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
 	
-	<?php
-	
-		// Check if copyright year is newer than the copyright year
-		if($year > COPYRIGHT_YEAR) {
-		
-			// Display copyright information with the current year
-			echo "<meta class=\"translatable\" name=\"dcterms.dateCopyrighted\" data-text=\"" . encodeString(getDefaultTranslation('%1$s–%2$s')) . "\" data-arguments='" . escapeData([sprintf("%.0F", COPYRIGHT_YEAR), sprintf("%.0F", $year)]) . "' content=\"" . encodeString(getTranslation('%1$s–%2$s', [getNumberTranslation(COPYRIGHT_YEAR), getNumberTranslation($year)])) . "\">";
-			echo "<meta class=\"translatable\" name=\"dcterms.rights\" data-text=\"" . encodeString(getDefaultTranslation('© %1$s–%2$s Nicolas Flamel.')) . "\" data-arguments='" . escapeData([sprintf("%.0F", COPYRIGHT_YEAR), sprintf("%.0F", $year)]) . "' content=\"" . encodeString(getTranslation('© %1$s–%2$s Nicolas Flamel.', [getNumberTranslation(COPYRIGHT_YEAR), getNumberTranslation($year)])) . "\">";
-		}
-		
-		// Otherwise
-		else {
-		
-			// Display copyright information with the copyright year
-			echo "<meta class=\"translatable\" name=\"dcterms.dateCopyrighted\" data-text=\"" . encodeString("%1\$s") . "\" data-arguments='" . escapeData([sprintf("%.0F", COPYRIGHT_YEAR)]) . "' content=\"" . encodeString(getTranslation("%1\$s", [getNumberTranslation(COPYRIGHT_YEAR)])) . "\">";
-			echo "<meta class=\"translatable\" name=\"dcterms.rights\" data-text=\"" . encodeString(getDefaultTranslation('© %1$s Nicolas Flamel.')) . "\" data-arguments='" . escapeData([sprintf("%.0F", COPYRIGHT_YEAR)]) . "' content=\"" . encodeString(getTranslation('© %1$s Nicolas Flamel.', [getNumberTranslation(COPYRIGHT_YEAR)])) . "\">";
-		}
-		
-		// Display theme color
-		echo "<meta name=\"theme-color\" content=\"" . encodeString(THEME_COLOR) . "\">";
-		
-		// Check if not crawler
-		if($isCrawler === FALSE) {
-		
-			// Go through all touch icons
-			foreach(TOUCH_ICONS as $touchIcon) {
-			
-				// Check if touch icon's parts aren't provided
-				if(count($touchIcon) !== count(TOUCH_ICON_PARTS))
-			
-					// Display touch icon
-					echo "<link rel=\"apple-touch-icon\" href=\"" . encodeString(mb_substr(getResource($touchIcon[0]), 1)) . "\">";
-				
-				// Otherwise
-				else
-			
-					// Display touch icon
-					echo "<link rel=\"apple-touch-icon\" sizes=\"" . encodeString($touchIcon[TOUCH_ICON_PARTS["X Dimension"]]) . "x" . encodeString($touchIcon[TOUCH_ICON_PARTS["Y Dimension"]]) . "\" href=\"." . encodeString(getResource($touchIcon[TOUCH_ICON_PARTS["File Path"]])) . "\">";
-			}
-		}
-		
-		// Go through all favicons
-		foreach(FAVICONS as $favicon) {
-		
-			// Check if favicon's parts aren't provided
-			if(count($favicon) !== count(FAVICON_PARTS))
-			
-				// Display favicon
-				echo "<link rel=\"shortcut icon\" href=\"" . encodeString(mb_substr(getResource($favicon[0]), 1)) . "\"><link rel=\"icon\" type=\"image/x-icon\" href=\"." . encodeString(getResource($favicon[0])) . "\">";
-			
-			// Otherwise
-			else
-			
-				// Display favicon
-				echo "<link rel=\"icon\" type=\"image/png\" sizes=\"" . encodeString($favicon[FAVICON_PARTS["X Dimension"]]) . "x" . encodeString($favicon[FAVICON_PARTS["Y Dimension"]]) . "\" href=\"." . encodeString(getResource($favicon[FAVICON_PARTS["File Path"]])) . "\">";
-		}
-		
-		// Go through all app icons
-		foreach(APP_ICONS as $appIcon) {
-		
-			// Check if app icon's parts aren't provided
-			if(count($appIcon) !== count(APP_ICON_PARTS))
-			
-				// Display app icon
-				echo "<link rel=\"icon\" type=\"image/svg+xml\" href=\"." . encodeString(getResource($appIcon[0])) . "\">";
-			
-			// Otherwise check if app icon can be used as a favicon
-			else if($appIcon[APP_ICON_PARTS["Use As Favicon"]] === TRUE)
-		
-				// Display app icon
-				echo "<link rel=\"icon\" type=\"image/png\" sizes=\"" . encodeString($appIcon[APP_ICON_PARTS["X Dimension"]]) . "x" . encodeString($appIcon[APP_ICON_PARTS["Y Dimension"]]) . "\" href=\"." . encodeString(getResource($appIcon[APP_ICON_PARTS["File Path"]])) . "\">";
-		}
-		
-		// Go through all tile images
-		foreach(TILE_IMAGES as $tileImage)
-		
-			// Display tile image
-			echo "<meta name=\"msapplication-" . encodeString(mb_strtolower($tileImage[TILE_IMAGE_PARTS["Ratio"]])) . encodeString($tileImage[TILE_IMAGE_PARTS["X Dimension"]]) . "x" . encodeString($tileImage[TILE_IMAGE_PARTS["Y Dimension"]]) . "logo\" content=\"." . encodeString(getResource($tileImage[TILE_IMAGE_PARTS["File Path"]])) . "\">";
-	?>
-
+	{{frag.raw "copyright_meta"}}<meta name="theme-color" content="{{const.html "THEME_COLOR"}}"><link rel="icon" type="image/svg+xml" href=".{{res.html "./images/app_icons/app_icon.svg"}}">
 </head>
 
 <body class="loading" spellcheck="false"><!--
@@ -1160,34 +1023,18 @@
 					--><div><!--
 						--><select tabindex="-1"><!--
 							
-							--><?php
-							
-								// Go through all available languages
-								foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-								
-									// Display language currency option
-									echo "<option value=\"" . encodeString($languageIdentifier) . "\"" . (($language === $languageIdentifier) ? " selected=\"selected\" disabled=\"disabled\"" : "") . ">" . encodeString($availableLanguage["Constants"]["Language"]) . "</option>";
-								}
-							?><!--
+							-->{{frag.raw "language_options"}}<!--
 							
 						--></select><!--
 						--><button><!--
 							--><span class="icon"></span><!--
 							--><span><!--
-								--><span class="translatable" data-text="<?= encodeString(getDefaultTranslation('Language')); ?>"><?= encodeString(getTranslation('Language')); ?></span><!--
+								--><span class="translatable" data-text="{{dt.html "Language"}}">{{t.html "Language"}}</span><!--
 							--></span><!--
 						--></button><!--
 						--><div class="scrollable hide"><!--
 						
-							--><?php
-							
-								// Go through all available languages
-								foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-								
-									// Display available language button
-									echo "<button data-language=\"" . encodeString($languageIdentifier) . "\"" . (($language === $languageIdentifier) ? " disabled=\"disabled\"" : "") . "><img src=\"." . encodeString(getResource($availableLanguage["Constants"]["Image"])) . "\"><span>" . encodeString($availableLanguage["Constants"]["Language"]) . "</span></button>";
-								}
-							?><!--
+							-->{{frag.raw "language_buttons_errors"}}<!--
 						--></div><!--
 					--></div><!--
 				--></div><!--
@@ -1196,7 +1043,7 @@
 						--><div class="logo"></div><!--
 						--><div class="spinner"><!--
 							--><div class="errorHide"></div><!--
-							--><p class="errorHide translatable" data-text="<?= encodeString(getDefaultTranslation('Loading…')); ?>"><?= encodeString(getTranslation('Loading…')); ?></p><!--
+							--><p class="errorHide translatable" data-text="{{dt.html "Loading…"}}">{{t.html "Loading…"}}</p><!--
 						--></div><!--
 					--></div><!--
 				--></div><!--
@@ -1204,7 +1051,7 @@
 			--><aside class="message noButtons hide errorShow"><!--
 				--><div class="message"><!--
 					--><div><!--
-						--><h2 class="translatable" data-text="<?= encodeString($error); ?>" data-arguments='<?= escapeData([sprintf("%.0F", $errorArgument)]); ?>'><?= encodeString(getTranslation($error, [getNumberTranslation($errorArgument)])); ?></h2><!--
+						--><h2 class="translatable" data-text="{{page.html "error"}}" data-arguments='{{frag.raw "page_error_arguments"}}'>{{frag.raw "page_error_text"}}</h2><!--
 						--><script>
 							
 							// Use strict
@@ -1222,25 +1069,7 @@
 								// Check extension or device locale code
 								switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
 								
-									<?php
-									
-										// Go through all available languages
-										foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-										
-											// Display available language case
-											echo "case \"" . escapeString($languageIdentifier) . "\":" .
-											
-											// Display available language's extension locale case if it exists
-											((($extensionLocaleCode = getConstant("Extension Locale Code", $languageIdentifier)) !== "" && $extensionLocaleCode !== $languageIdentifier) ? "case \"" . escapeString($extensionLocaleCode) . "\":" : "") .
-											
-												// Set message display header to language's translation
-												"messageDisplayHeader[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation($error, [getNumberTranslation($errorArgument)], $languageIdentifier)) . "\");" .
-												
-												// Break
-												"break;";
-										}
-									?>
-									
+									{{frag.raw "page_error_cases_ext"}}									
 								}
 							}
 							
@@ -1252,22 +1081,7 @@
 								// Check saved language
 								switch(savedLanguage) {
 								
-									<?php
-									
-										// Go through all available languages
-										foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-										
-											// Display available language case
-											echo "case \"" . escapeString($languageIdentifier) . "\":" .
-											
-												// Set message display header to language's translation
-												"messageDisplayHeader[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation($error, [getNumberTranslation($errorArgument)], $languageIdentifier)) . "\");" .
-												
-												// Break
-												"break;";
-										}
-									?>
-									
+									{{frag.raw "page_error_cases"}}									
 								}
 							}
 							
@@ -1275,7 +1089,7 @@
 						--><span class="upArrow"></span><!--
 						--><p class="scrollable"><!--
 							--><span class="text"><!--
-								--><span class="translatable" data-text="<?= encodeString($message); ?>"><?= encodeString(getTranslation($message)); ?></span><!--
+								--><span class="translatable" data-text="{{page.html "message"}}">{{frag.raw "page_message_text"}}</span><!--
 								--><script>
 							
 									// Use strict
@@ -1293,75 +1107,7 @@
 										// Check extension or device locale code
 										switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
 										
-											<?php
-											
-												// Go through all available languages
-												foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-												
-													// Display available language case
-													echo "case \"" . escapeString($languageIdentifier) . "\":" .
-													
-													// Display available language's extension locale case if it exists
-													((($extensionLocaleCode = getConstant("Extension Locale Code", $languageIdentifier)) !== "" && $extensionLocaleCode !== $languageIdentifier) ? "case \"" . escapeString($extensionLocaleCode) . "\":" : "");
-													
-														// Check if is generic error
-														if(isset($isGenericError) === TRUE) {
-														
-														?>
-														
-															// Check if is an app
-															if(isApp() === true) {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('An error has occurred. This app will automatically reload in a few seconds.', [], $languageIdentifier)) . "\");"; ?>
-															}
-															
-															// Otherwise
-															else {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('An error has occurred. This site will automatically reload in a few seconds.', [], $languageIdentifier)) . "\");"; ?>
-															}
-														
-														<?php
-														
-														}
-														
-														// Otherwise check if is maintenance error
-														else if(isset($isMaintenanceError) === TRUE) {
-														
-														?>
-														
-															// Check if is an app
-															if(isApp() === true) {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('This app is currently down for maintenance.', [], $languageIdentifier)) . "\");"; ?>
-															}
-															
-															// Otherwise
-															else {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('This site is currently down for maintenance.', [], $languageIdentifier)) . "\");"; ?>
-															}
-														
-														<?php
-														
-														}
-														
-														// Otherwise
-														else {
-														
-															// Set message display text to language's translation
-															echo "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation($message, [], $languageIdentifier)) . "\");";
-														}
-														
-														// Break
-														echo "break;";
-												}
-											?>
-											
+											{{frag.raw "page_message_cases_ext"}}											
 										}
 									}
 									
@@ -1373,72 +1119,7 @@
 										// Check saved language
 										switch(savedLanguage) {
 										
-											<?php
-											
-												// Go through all available languages
-												foreach(getAvailableLanguages() as $languageIdentifier => $availableLanguage) {
-												
-													// Display available language case
-													echo "case \"" . escapeString($languageIdentifier) . "\":";
-													
-														// Check if is generic error
-														if(isset($isGenericError) === TRUE) {
-														
-														?>
-														
-															// Check if is an app
-															if(isApp() === true) {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('An error has occurred. This app will automatically reload in a few seconds.', [], $languageIdentifier)) . "\");"; ?>
-															}
-															
-															// Otherwise
-															else {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('An error has occurred. This site will automatically reload in a few seconds.', [], $languageIdentifier)) . "\");"; ?>
-															}
-														
-														<?php
-														
-														}
-														
-														// Otherwise check if is maintenance error
-														else if(isset($isMaintenanceError) === TRUE) {
-														
-														?>
-														
-															// Check if is an app
-															if(isApp() === true) {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('This app is currently down for maintenance.', [], $languageIdentifier)) . "\");"; ?>
-															}
-															
-															// Otherwise
-															else {
-															
-																// Set message display text to language's translation
-																<?= "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation('This site is currently down for maintenance.', [], $languageIdentifier)) . "\");"; ?>
-															}
-														
-														<?php
-														
-														}
-														
-														// Otherwise
-														else {
-														
-															// Set message display text to language's translation
-															echo "messageDisplayText[\"innerHTML\"] = escapeHtml(\"" . escapeString(getTranslation($message, [], $languageIdentifier)) . "\");";
-														}
-														
-														// Break
-														echo "break;";
-												}
-											?>
-											
+											{{frag.raw "page_message_cases"}}											
 										}
 									}
 									
@@ -1473,12 +1154,12 @@
 		--><span></span><!--
 	--></span><!--
 	
-	--><link rel="prefetch" as="font" href=".<?= encodeString(getResource("./fonts/font_awesome/font_awesome-5.15.4.woff2")); ?>" type="font/woff2" crossorigin="anonymous"><!--
-	--><link rel="prefetch" as="font" href=".<?= encodeString(getResource("./fonts/font_awesome/font_awesome_solid-5.15.4.woff2")); ?>" type="font/woff2" crossorigin="anonymous"><!--
+	--><link rel="prefetch" as="font" href=".{{res.html "./fonts/font_awesome/font_awesome-5.15.4.woff2"}}" type="font/woff2" crossorigin="anonymous"><!--
+	--><link rel="prefetch" as="font" href=".{{res.html "./fonts/font_awesome/font_awesome_solid-5.15.4.woff2"}}" type="font/woff2" crossorigin="anonymous"><!--
 	
-	--><link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./styles/common.css")); ?>" integrity="<?= encodeString(getChecksum("./styles/common.css")); ?>"><!--
-	--><link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./styles/language.css")); ?>" integrity="<?= encodeString(getChecksum("./styles/language.css")); ?>"><!--
-	--><?php /* ACCIO PATCH — the ONLY change in this file: "Orbital Dawn" is
+	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/common.css"}}" integrity="{{sri.html "./styles/common.css"}}"><!--
+	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/language.css"}}" integrity="{{sri.html "./styles/language.css"}}"><!--
+	-->{{!-- ACCIO PATCH — the ONLY change in this file: "Orbital Dawn" is
 	          linked last here too, so the eight error pages this template
 	          renders are the same wallet. They carry their own copy of the
 	          ground, the spinner and the whole message dialog in the inline
@@ -1486,8 +1167,8 @@
 	          503 from here, so without this line the theme stops at the app.
 	          The leading "." is upstream's convention in this file, and every
 	          link above it does the same: errors/ is one directory down, so
-	          "." . "./styles/accio.css" resolves to "../styles/accio.css". */ ?><!--
-	--><link rel="stylesheet" type="text/css" href=".<?= encodeString(getResource("./styles/accio.css")); ?>" integrity="<?= encodeString(getChecksum("./styles/accio.css")); ?>"><!--
+	          "." . "./styles/accio.css" resolves to "../styles/accio.css". --}}<!--
+	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/accio.css"}}" integrity="{{sri.html "./styles/accio.css"}}"><!--
 
 	--><script>
 	
@@ -1498,16 +1179,16 @@
 		// Constants
 		
 		// Files
-		var FILES = <?= json_encode($files); ?>;
+		var FILES = {{json.raw "files"}};
 		
 		// Copyright year
-		var COPYRIGHT_YEAR = <?= COPYRIGHT_YEAR; ?>;
+		var COPYRIGHT_YEAR = {{const.js "COPYRIGHT_YEAR"}};
 		
 		// Default language
-		var DEFAULT_LANGUAGE = "<?= escapeString(DEFAULT_LANGUAGE); ?>";
+		var DEFAULT_LANGUAGE = "{{const.js "DEFAULT_LANGUAGE"}}";
 		
 		// Background color
-		var BACKGROUND_COLOR = "<?= escapeString(BACKGROUND_COLOR); ?>";
+		var BACKGROUND_COLOR = "{{const.js "BACKGROUND_COLOR"}}";
 		
 		// Scroll tolerance
 		var SCROLL_TOLERANCE = 2;
@@ -1765,200 +1446,18 @@
 	
 	</script><!--
 	
-	--><script src=".<?= encodeString(getResource("./scripts/jQuery-3.6.4.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/jQuery-3.6.4.js")); ?>" type="application/javascript" charset="UTF-8"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/common.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/common.js")); ?>" type="application/javascript" charset="UTF-8"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/consensus.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/consensus.js")); ?>" type="application/javascript" charset="UTF-8"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/languages.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/languages.js")); ?>" type="application/javascript" charset="UTF-8"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/language.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/language.js")); ?>" type="application/javascript" charset="UTF-8"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/startup_images_creator.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/startup_images_creator.js")); ?>" type="application/javascript" charset="UTF-8" defer="true"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/copyright.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/copyright.js")); ?>" type="application/javascript" charset="UTF-8" defer="true"></script><!--
-	--><script src=".<?= encodeString(getResource("./scripts/log.js")); ?>" integrity="<?= encodeString(getChecksum("./scripts/log.js")); ?>" type="application/javascript" charset="UTF-8" defer="true"></script><!--
+	--><script src=".{{res.html "./scripts/jQuery-3.6.4.js"}}" integrity="{{sri.html "./scripts/jQuery-3.6.4.js"}}" type="application/javascript" charset="UTF-8"></script><!--
+	--><script src=".{{res.html "./scripts/common.js"}}" integrity="{{sri.html "./scripts/common.js"}}" type="application/javascript" charset="UTF-8"></script><!--
+	--><script src=".{{res.html "./scripts/consensus.js"}}" integrity="{{sri.html "./scripts/consensus.js"}}" type="application/javascript" charset="UTF-8"></script><!--
+	--><script src=".{{res.html "./scripts/languages.js"}}" integrity="{{sri.html "./scripts/languages.js"}}" type="application/javascript" charset="UTF-8"></script><!--
+	--><script src=".{{res.html "./scripts/language.js"}}" integrity="{{sri.html "./scripts/language.js"}}" type="application/javascript" charset="UTF-8"></script><!--
+	--><script src=".{{res.html "./scripts/startup_images_creator.js"}}" integrity="{{sri.html "./scripts/startup_images_creator.js"}}" type="application/javascript" charset="UTF-8" defer="true"></script><!--
+	--><script src=".{{res.html "./scripts/copyright.js"}}" integrity="{{sri.html "./scripts/copyright.js"}}" type="application/javascript" charset="UTF-8" defer="true"></script><!--
+	--><script src=".{{res.html "./scripts/log.js"}}" integrity="{{sri.html "./scripts/log.js"}}" type="application/javascript" charset="UTF-8" defer="true"></script><!--
 	
-	--><?php
-		
-		// Check if hiding URL
-		if(isset($hideUrl) === TRUE) {
-		
-	?><!--
+	--><!--
 	
-	--><script>
-	
-		// Use strict
-		"use strict";
-		
-		
-		// Constants
-			
-		// No state
-		var NO_STATE = null;
-		
-		// Referrer
-		var REFERRER = "<?= escapeString($_SERVER["HTTP_REFERER"]); ?>";
-		
-		
-		// Main function
-		
-		// Initialize error occurred
-		var errorOccurred = false;
-		
-		// Try
-		try {
-	
-			// Parse referrer as a URL
-			var url = new URL(REFERRER);
-		}
-		
-		// Catch errors
-		catch(error) {
-		
-			// Set error occurred
-			errorOccurred = true;
-		}
-		
-		// Check if an error didn't occur
-		if(errorOccurred === false) {
-		
-			// Update URL
-			updateUrl(url["pathname"] + url["search"]);
-			
-			// Check if jQuery and language exists
-			if(typeof jQuery === "function" && typeof Language !== "undefined") {
-		
-				// Title language change event
-				$("title").on(Language.CHANGE_EVENT, function() {
-				
-					// Set timeout
-					setTimeout(function() {
-					
-						// Update URL
-						updateUrl(url["pathname"] + url["search"]);
-					}, 0);
-				});
-			}
-		}
-		
-		
-		// Supporting function implementation
-
-		// Update URL
-		function updateUrl(path) {
-		
-			// Check if history is supported
-			if(typeof history === "object" && history !== null) {
-			
-				// Try
-				try {
-				
-					// Check if language exists
-					if(typeof Language !== "undefined") {
-					
-						// Change displayed URL
-						history.replaceState(NO_STATE, Language.getTranslation('MWC Wallet'), path);
-					}
-				}
-				
-				// Catch errors
-				catch(error) {
-				
-				}
-			}
-		}
-		
-	</script><!--
-	
-	--><?php
-					
-		}
-	?><!--
-	
-	--><?php
-		
-		// Check if is generic error
-		if(isset($isGenericError) === TRUE) {
-		
-	?><!--
-	
-	--><script>
-	
-		// Use strict
-		"use strict";
-		
-		
-		// Main function
-		
-		// Check if jQuery, common, and language exists
-		if(typeof jQuery === "function" && typeof Common !== "undefined" && typeof Language !== "undefined") {
-		
-			// Get message text display
-			var messageTextDisplay = $("aside.message").find("p").children("span.text").children("span");
-		
-			// Check if is an app
-			if(Common.isApp() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('An error has occurred. This app will automatically reload in a few seconds.');
-			}
-			
-			// Otherwise
-			else {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('An error has occurred. This site will automatically reload in a few seconds.');
-			}
-			
-			// Replace message text display
-			messageTextDisplay.replaceWith(Language.createTranslatableContainer("<span>", message));
-		}
-		
-	</script><!--
-	
-	--><?php
-					
-		}
-		
-		// Otherwise check if is maintenance error
-		else if(isset($isMaintenanceError) === TRUE) {
-		
-	?><!--
-	
-	--><script>
-	
-		// Use strict
-		"use strict";
-		
-		
-		// Main function
-		
-		// Check if jQuery, common, and language exists
-		if(typeof jQuery === "function" && typeof Common !== "undefined" && typeof Language !== "undefined") {
-		
-			// Get message text display
-			var messageTextDisplay = $("aside.message").find("p").children("span.text").children("span");
-		
-			// Check if is an app
-			if(Common.isApp() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('This app is currently down for maintenance.');
-			}
-			
-			// Otherwise
-			else {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('This site is currently down for maintenance.');
-			}
-			
-			// Replace message text display
-			messageTextDisplay.replaceWith(Language.createTranslatableContainer("<span>", message));
-		}
-		
-	</script><!--
-	
-	--><?php
-					
-		}
-	?><!--
+	-->{{frag.raw "maintenance_script"}}<!--
 	
 --></body>
 </html>

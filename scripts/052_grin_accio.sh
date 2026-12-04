@@ -34,8 +34,8 @@
 #
 #  Around it we write three things:
 #    1. the BUILD (052_lib_build.sh)   — replaces upstream's unpinned `wget`
-#       build.sh; reads only from src/, prerenders the PHP at build time so
-#       no php-fpm ever reaches the VPS.
+#       build.sh; reads only from src/ and renders its templates once, at
+#       build time (web/052_accio/build/, Node), so the VPS serves static files.
 #    2. the GATEWAY (Node, grin-accio-gateway) — one service carrying four
 #       jobs: the /tor/ forwarder (replaces the SOCKS-Proxy nginx module), the
 #       SSRF destination allowlist (Block-Access), the response-header
@@ -58,7 +58,7 @@
 #  testnet before mainnet (see the NOTHING … RUN warning above).
 #    • Build (052_lib_build.sh) — reads only src/. The acceptance check is to
 #      run "Rebuild site" twice on the VPS and diff site.SHA256SUMS.prev against
-#      site.SHA256SUMS. Needs php-cli + php-mbstring + php-intl (build time only).
+#      site.SHA256SUMS. Needs Node >= 20 (build time; the gateway needs it anyway).
 #    • Gateway (web/052_accio/gateway/, Node, ZERO npm deps) + 052_lib_gateway.sh —
 #      /tor/ forwarder, /listen and /wallet/<suffix>. It writes ONE thing to disk:
 #      the suffix<->session table at /opt/grin/accio-<net>/gateway-state/. Lose it
@@ -132,9 +132,9 @@ pause()   { echo ""; echo -e "${DIM}Press Enter to continue...${RESET}"; read -r
 
 # ─── Source paths (single copy, both networks) ────────────────────────────────
 # src/ is the wallet tree the build renders: our code, edited in place. Its
-# files keep upstream's layout (backend/ languages/ errors/ scripts/ …), and the
-# build's file table in src/backend/resources.php carries each file's version
-# and SRI hash, so an edited file needs its table entry updated too.
+# file table (src/site.json) says which files are templates, cache-busted,
+# precached or SRI-checked; versions and hashes are computed from the bytes,
+# so editing a file needs no table update.
 ACC_PRODUCT_SRC="$TOOLKIT_ROOT/web/052_accio"
 ACC_SRC="$ACC_PRODUCT_SRC/src"
 ACC_GATEWAY_SRC="$ACC_PRODUCT_SRC/gateway"
@@ -355,8 +355,8 @@ acc_rebuild() {
     echo -e "${BOLD}${CYAN} 052) ACCIO — REBUILD SITE [$ACC_NET_LABEL]${RESET}"
     echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
     echo ""
-    echo -e "  ${DIM}Renders the wallet (src/) into static files. PHP runs HERE,${RESET}"
-    echo -e "  ${DIM}once, at build time — no php-fpm is installed or reachable.${RESET}"
+    echo -e "  ${DIM}Renders the wallet (src/) into static files with Node, once,${RESET}"
+    echo -e "  ${DIM}at build time — the VPS serves plain files, nothing is executed.${RESET}"
     echo -e "  ${DIM}Reads only web/052_accio/src/. Makes no network request.${RESET}"
     echo ""
 

@@ -1,0 +1,16 @@
+{
+    "Constants": {
+        "Language": "English",
+        "Direction": "ltr",
+        "Image": "./images/countries/america.svg",
+        "Currency": "USD",
+        "Extension Locale Code": "en",
+        "Fallback": "en"
+    },
+    "Text": {
+        "(?<=,) ": " ",
+        "(?<=.) ": " ",
+        "(?<=:) ": " ",
+        ",(?= )": ","
+    }
+}

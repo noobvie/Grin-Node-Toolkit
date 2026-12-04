@@ -1,16 +1,4 @@
-<?php
-
-	// Included files
-	require_once __DIR__ . "/../backend/common.php";
-	require_once __DIR__ . "/../backend/resources.php";
-	
-	
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: text/css; charset=" . mb_internal_encoding());
-
-?>@charset "UTF-8";
+@charset "UTF-8";
 
 
 main > div.unlocked {
@@ -203,7 +191,7 @@ main > div.unlocked > div > div.menu > div > button.log::before {
 
 main > div.unlocked > div > div.menu > div > button.about::before {
 	content: "";
-	background-image: url(".<?= escapeString(getResource("./images/logo_small.svg")); ?>");
+	background-image: url(".{{res.js "./images/logo_small.svg"}}");
 	background-repeat: no-repeat;
 	background-position: center;
 	width: 1.5em;
@@ -482,23 +470,23 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button::before 
 	background-size: 2.8em;
 	transform: rotate(45deg);
 	opacity: 0;
-	background-image: url(".<?= escapeString(getResource("./images/whale.svg")); ?>");
+	background-image: url(".{{res.js "./images/whale.svg"}}");
 	transition: opacity 0.2s linear;
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button.whale::before {
-	background-image: url(".<?= escapeString(getResource("./images/whale.svg")); ?>");
+	background-image: url(".{{res.js "./images/whale.svg"}}");
 	opacity: 0.1;
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button.ledger::before {
-	background-image: url(".<?= escapeString(getResource("./images/ledger.svg")); ?>");
+	background-image: url(".{{res.js "./images/ledger.svg"}}");
 	opacity: 0.1;
 	background-size: 2.5em;
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button.trezor::before {
-	background-image: url(".<?= escapeString(getResource("./images/trezor.svg")); ?>");
+	background-image: url(".{{res.js "./images/trezor.svg"}}");
 	opacity: 0.1;
 	background-size: 2.1em;
 }
@@ -653,7 +641,7 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button.hardware
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status::before {
 	content: "";
-	background-image: url(".<?= escapeString(getResource("./images/usb.svg")); ?>");
+	background-image: url(".{{res.js "./images/usb.svg"}}");
 	background-repeat: no-repeat;
 	background-position: center;
 	width: 1.3em;
@@ -664,7 +652,7 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button > span.n
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status.bluetooth::before {
-	background-image: url(".<?= escapeString(getResource("./images/bluetooth.svg")); ?>");
+	background-image: url(".{{res.js "./images/bluetooth.svg"}}");
 	width: 0.63em;
 	top: 1px;
 }

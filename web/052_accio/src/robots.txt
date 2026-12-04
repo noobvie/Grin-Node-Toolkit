@@ -1,12 +1,5 @@
-<?php
-
-	// Main function
-	
-	// Set content type header
-	header("Content-Type: text/plain; charset=" . mb_internal_encoding());
-
-?># Sitemap
-Sitemap: https://<?= rawurlencode($_SERVER["SERVER_NAME"]); ?>/sitemap.xml
+# Sitemap
+Sitemap: https://{{server.raw "domain"}}/sitemap.xml
 
 # Prevent and allow access
 User-agent: *

@@ -9,7 +9,7 @@
  *
  * scan      TSV `file<TAB>line<TAB>class<TAB>text` for every comment that breaks a rule.
  *           Classes: PLAN_TAG DIARY_DATE DEAD_PATH DEAD_SECTION STALE_TERM COMMENTED_CODE
- *                    TODO PATCH_MARKER.
+ *                    TODO.
  * diffgate  exit 1 if any line changed since REV (default HEAD, working tree included) is not a
  *           comment or blank line — on EITHER side of the diff. Heredoc bodies are code (they are
  *           file CONTENT written onto the VPS). A line whose only change is its trailing comment
@@ -21,7 +21,8 @@
  *
  * Allowlist: docs/tools/comment_allowlist.txt, `file-glob:regex  CLASS|*  reason` (reason mandatory).
  * Stale terms: docs/tools/comment_stale_terms.txt, `js-regex => reason` (each a CANDIDATE).
- * Excluded: vendor/, node_modules, *.min.*, 0z0_media; patches/ only gets the marker check.
+ * Excluded: vendor/, node_modules, *.min.*, 0z0_media, patches/, and web/052_accio/src/ (the
+ *           wallet derived from upstream mwcwallet.com: its comments are upstream's, not ours).
  * Exit: 0 clean, 1 findings, 2 tool error. Zero dependencies.
  */
 const fs = require('fs');
@@ -41,7 +42,8 @@ function git(args, opts) {
 const EXT = { sh: 'sh', js: 'js', mjs: 'js', cjs: 'js', css: 'css', html: 'html', htm: 'html', php: 'php', py: 'py' };
 function langOf(f) { return EXT[(f.split('.').pop() || '').toLowerCase()] || null; }
 function excluded(f) {
-  return /(^|\/)(vendor|node_modules|0z0_media)\//.test(f) || /\.min\./.test(f) || SELF.test(f) ||
+  return /(^|\/)(vendor|node_modules|0z0_media)\//.test(f) || /^web\/052_accio\/src\//.test(f) ||
+    /\.min\./.test(f) || SELF.test(f) ||
     /package-lock\.json$/.test(f);
 }
 function isPatch(f) { return /(^|\/)patches\//.test(f); }
@@ -466,19 +468,8 @@ function scanFiles(filter) {
   const ctx = { all, stale };
   const out = [];
   let allowed = 0;
-  const patchReadme = fs.existsSync(path.join(ROOT, 'web/052_accio/patches/README.md'))
-    ? fs.readFileSync(path.join(ROOT, 'web/052_accio/patches/README.md'), 'utf8') : '';
   for (const f of files) {
-    if (excluded(f)) continue;
-    if (isPatch(f)) {
-      if (/\/patches\/public_html\//.test(f)) {
-        const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
-        if (!t.includes('ACCIO PATCH') && !patchReadme.includes(path.basename(f))) {
-          out.push({ f, line: 1, cls: 'PATCH_MARKER', text: 'no ACCIO PATCH marker and not listed in patches/README.md' });
-        }
-      }
-      continue;
-    }
+    if (excluded(f) || isPatch(f)) continue;
     const lang = langOf(f);
     if (!lang) continue;
     let text;

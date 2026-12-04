@@ -50,6 +50,8 @@ express/lib/utils.js | not-a-path | node_modules path written without the node_m
 # ---------------------------------------------------------------------------
 evil.html       | not-a-path | attacker-supplied filename in the script07 upload finding
 backdoor.js     | not-a-path | hypothetical dropped-in file in the script052 vendor-integrity argument
+build.sh        | not-a-path | upstream's standalone build script named by its upstream filename in script052 prose; kept as web/052_accio/docs/upstream-standalone-build.sh.reference
+*upstream-standalone-build.sh | not-a-path | tokeniser truncation of web/052_accio/docs/upstream-standalone-build.sh.reference (the real file; .reference is not a tracked extension)
 notes.svg       | not-a-path | example uploaded filename in a stored-upload audit excerpt
 1788363314180-174ac525-notes.svg | not-a-path | the stored form of that same example upload
 scratchpad/j4harness.js | not-a-path | one-shot harness in the scratchpad, deleted with it (the doc says so)

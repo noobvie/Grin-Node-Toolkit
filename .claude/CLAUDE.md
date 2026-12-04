@@ -46,7 +46,8 @@ grin-node-toolkit.sh  Main menu
 lib/ Sourced libraries, prefixed with the parent script number (059_lib_wallet.sh)
 ```
 - Assign a number when a build STARTS, never to an idea. Never renumber a deployed product.
-- **Never edit `web/052_accio/vendor/`** or an `ACCIO PATCH` marker.
+- **`web/052_accio/src/` is ours** (upstream no longer tracked), but its build output must stay
+  byte-identical to `web/052_accio/test/golden/oracle/` unless a change deliberately re-records it.
 
 ## Common Commands
 ```bash

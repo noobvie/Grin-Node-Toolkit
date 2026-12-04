@@ -23,11 +23,13 @@ scripts/
        S2 is no longer a build packet at all: it is the ACCEPTANCE session and owes
        every packet's runs at once, testnet before mainnet. A menu with no stubs is
        not a tested one. Self-custodial (keys in the browser
-       tab) — the exact opposite of 051, which holds keys server-side. Vendored, not
-       written: web/052_accio/vendor/ pins two MIT upstreams; the gateway
-       (web/052_accio/gateway/, 9 modules, ZERO npm deps) is ours and carries both
-       rails — /tor/ out, /listen + /wallet/<suffix> in. Four libs: build (site +
-       the offline standalone HTML), gateway, nginx (vhost/certbot/onion), vendor.
+       tab) — the exact opposite of 051, which holds keys server-side. The wallet is
+       web/052_accio/src/: OUR tree since 2026-12, derived from MIT upstream
+       mwcwallet.com @adef11da, which is no longer tracked (PROVENANCE.md there).
+       The gateway (web/052_accio/gateway/, 9 modules, ZERO npm deps) is ours and
+       carries both rails — /tor/ out, /listen + /wallet/<suffix> in. Libs: build
+       (site + the offline standalone HTML), gateway, nginx (vhost/certbot/onion);
+       052_lib_vendor.sh is no longer called by anything.
        ⚠ nginx security headers live in TWO snippets (shared, and TLS-only for the
        headers the onion front must NOT emit) that every block adding any header of
        its own must include — `add_header` in a child block DISCARDS the parent's
@@ -45,12 +47,15 @@ scripts/
        goes green whichever won. Verify the listener after the reload. ⚠ Its
        /opt/grin/accio-<net>/gateway-state/ is DURABLE STATE, not a cache: losing it
        changes the receiving address of every wallet that ever connected.
-       De-branding lives in web/052_accio/patches/ (S5, 16 files; S9 pass 1 added a
-       17th; S10's theme added a 18th + 19th) — NEVER edit vendor/, and never rename
-       MWC_WALLET_TYPE (it is a chain discriminator, not branding; S9+ deletes those
-       paths). ⚠ The theme ("Orbital Dawn", S10) is ONE added stylesheet loaded LAST
-       — styles/accio.css — plus three hooks; upstream's 21 stylesheets are NOT
-       overlaid, so `git log PINNED_SHA..upstream/master` stays readable. It must
+       De-branding was a 19-file overlay, now folded into src/ (the list is
+       web/052_accio/docs/changes-from-upstream.md). Never rename MWC_WALLET_TYPE
+       (it is a chain discriminator, not branding — those paths are DELETED, under
+       the golden tests in web/052_accio/test/golden/). ⚠ src/ is edited in place,
+       but the build does NOT recompute SRI: an edited static file needs its
+       Checksum + a Version bump in src/backend/resources.php, or the browser
+       refuses it and the wallet never boots. ⚠ The theme ("Orbital Dawn", S10) is
+       ONE added stylesheet loaded LAST — styles/accio.css — plus three hooks;
+       upstream's 21 stylesheets were not edited for it. It must
        stay last, retuning is a :root token edit, and it carries no url() because
        the standalone inliner only rewrites the double-quoted form. It is a
        light→dark FLIP (upstream's content panels are near-white with near-black
@@ -71,23 +76,19 @@ scripts/
        `Slate.compactProofAddress` switches on `Mqs.ADDRESS_LENGTH` on the slatepack
        ENCODE path, un-gated — deleting the file would ReferenceError on every send
        with a payment proof. A removal must never change how a slate is READ.
-       Every patch is marked `ACCIO PATCH`;
-       grep for that rather than diffing — ⚠ which makes an UNMARKED patch invisible
-       to the only review method there is. R8 found one (check_for_updates.js, six
-       rewritten URLs, no marker, unread through S5/S6/S8 and four review packets;
-       it was beaconing to api.github.com from the "offline" standalone). The rule
-       and a table of all 19 files — including the five whose format cannot hold an
-       inline marker — now live in patches/README.md, which is where a patch author
-       actually looks. ⚠ Branding is a phrase map duplicated in backend/language.php
+       The overlay's departures from upstream still carry `ACCIO PATCH` markers in
+       src/ (R8 found an unmarked one beaconing to api.github.com from the
+       "offline" standalone — markers are why). ⚠ Branding is a phrase map duplicated in backend/language.php
        and scripts/language.js: the maps being IDENTICAL is necessary and proves
        nothing, because a phrase map keyed on English word order misses every
        translator who reordered it — Dutch/Greek/Chinese shipped 27 unbranded
        strings, the page title and the CURRENCY LABEL among them. Check a new
        language against the map programmatically before shipping it.
-       ⚠ Since S6 the build is GATED on
-       052_lib_vendor.sh verifying vendor/ against vendor/SHA256SUMS (no bypass) —
-       an edited or added byte there stops the build; the fix is a re-vendor in this
-       repo, NEVER regenerating the manifest on the VPS.
+       ⚠ The build output must stay byte-identical to
+       web/052_accio/test/golden/oracle/ until a change means to alter it; such a
+       change re-records the oracle and says why. NEVER edit
+       web/052_accio/src/scripts/bignumber.js-9.1.1.js line endings or run
+       `git add --renormalize` there (CR bytes + an SRI — .gitattributes says why).
        Design → docs/reference/script052_design.md;
        the build handoff is script052_implementation.md's Open items + Build notes, never the chat.
   053_ WooCommerce payment gateway

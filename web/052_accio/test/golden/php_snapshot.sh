@@ -17,7 +17,13 @@
 # <workdir>/site and the standalone page in <workdir>/standalone.html — the
 # golden harness serves the first one. Without --keep nothing else is left.
 #
+# The oracle carries the YEAR: index.html and the error pages print the
+# current year in their copyright line. Run in any other UTC year than
+# SNAP_YEAR, the script re-runs itself under faketime (apt install faketime),
+# or refuses — never a manifest that differs from the oracle for that reason.
+#
 # Exit 0 = manifests written. Exit 1 = the build failed (its own log says why).
+# Exit 2 = refused (bad arguments, or the wrong year and no faketime).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +37,18 @@ SNAP_HTTPS="on"
 # A syntactically valid v3 onion (56 base32 chars) that is nobody's service.
 SNAP_ONION="accioaccioaccioaccioaccioaccioaccioaccioaccioaccioaccio.onion"
 SNAP_NETWORK="mainnet"
+SNAP_YEAR="2026"
+
+if [[ "$(date -u +%Y)" != "$SNAP_YEAR" ]]; then
+    if [[ -n "${ACCIO_SNAP_FAKETIME:-}" ]]; then
+        echo "refusing: still not $SNAP_YEAR under faketime" >&2; exit 2
+    fi
+    if ! command -v faketime >/dev/null 2>&1; then
+        echo "refusing: the oracle bakes in the year $SNAP_YEAR; install faketime" >&2; exit 2
+    fi
+    exec faketime -f "@$SNAP_YEAR-12-31 12:00:00" \
+        env ACCIO_SNAP_FAKETIME=1 bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work="${1:-}"
 keep="${2:-}"
@@ -53,9 +71,7 @@ log()     { :; }
 LOG_DIR="$work/log"; mkdir -p "$LOG_DIR"
 
 ACC_PRODUCT_SRC="$TOOLKIT_ROOT/web/052_accio"
-ACC_VENDOR_SRC="$ACC_PRODUCT_SRC/vendor/upstream-wallet"
-ACC_PATCHES_SRC="$ACC_PRODUCT_SRC/patches"
-ACC_PINNED_SHA="$ACC_PRODUCT_SRC/PINNED_SHA"
+ACC_SRC="$ACC_PRODUCT_SRC/src"
 ACC_NETWORK="$SNAP_NETWORK"; ACC_NET_SHORT="main"; ACC_NET_LABEL="MAINNET (golden snapshot)"
 ACC_DIR="$work/accio"
 ACC_SITE_DIR="$ACC_DIR/site"
@@ -70,8 +86,6 @@ _acc_conf_get() {
     if [[ -n "$v" ]]; then echo "$v"; else echo "$default"; fi
 }
 
-# shellcheck source=../../../../scripts/lib/052_lib_vendor.sh
-source "$TOOLKIT_ROOT/scripts/lib/052_lib_vendor.sh"
 # shellcheck source=../../../../scripts/lib/052_lib_build.sh
 source "$TOOLKIT_ROOT/scripts/lib/052_lib_build.sh"
 
@@ -98,9 +112,12 @@ mkdir -p "$ORACLE_DIR"
     echo "SNAP_ONION=$SNAP_ONION"
     echo "SNAP_NETWORK=$SNAP_NETWORK"
     echo "ACB_BUILD_LANG=$ACB_BUILD_LANG"
-    echo "UPSTREAM_SHA=$(grep -E '^UPSTREAM_SHA=' "$ACC_PINNED_SHA" | cut -d'"' -f2)"
-    echo "PATCHES_SHA256=$( (cd "$ACC_PATCHES_SRC" && find . -type f -print0 \
-        | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1)"
+    echo "BUILD_YEAR=$SNAP_YEAR"
+    echo "# History, not inputs: the oracle was first recorded from upstream at"
+    echo "# UPSTREAM_SHA plus the patches/ overlay (sha256 of its file list), which is"
+    echo "# the tree web/052_accio/src/ was made from."
+    echo "UPSTREAM_SHA=adef11daadf04e4ec259d6febcc720da3daaa6c7"
+    echo "PATCHES_SHA256=77233c756924571e7df7c36a63eb85c948614401fbe1f5de6925c378aea62a7f"
 } > "$ORACLE_DIR/inputs.env"
 
 rm -rf -- "${work:?}/site" "${work:?}/standalone.html"

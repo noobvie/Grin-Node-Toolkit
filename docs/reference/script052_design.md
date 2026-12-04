@@ -2,6 +2,9 @@
 
 > **Covers code as of:** 2026-08-16 · **Last verified:** never systematically verified
 > **Product code last changed:** 2026-08-22 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_*.sh`, `web/052_accio/`
+> **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
+> `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
+> [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
 
 **Status: BUILT, NEVER RUN.** `052` was born on **2026-08-09** with build packet **S0 (Vendor &
 pin)**; every packet through **S7** was written by **2026-08-10**, so `scripts/052_grin_accio.sh`
@@ -157,7 +160,7 @@ must handle three differences, and the first one fails *silently*:
    value to `nginx` but cannot remove the header. Accept that, or strip it in the Node gateway
    for the gateway's own responses.
 
-**COOP/COEP are not load-bearing** — `public_html/scripts/common.js:16` uses
+**COOP/COEP are not load-bearing** — `src/scripts/common.js:16` uses
 `SharedArrayBuffer` only when `crossOriginIsolated`, and `:1994` defines a `false` fallback,
 so losing cross-origin isolation degrades the wallet instead of breaking it. CSP and HSTS are
 a different matter: those are security posture on a self-custodial wallet, and trap #1 above
@@ -549,8 +552,8 @@ after commit; recorded file count and total size match what upstream's archive c
 > run against the real vendored tree.
 
 **Read first:** §"Liability 2 — PHP at runtime"; `vendor/upstream-wallet/` top-level layout;
-`vendor/upstream-standalone-build/build.sh` (pinned at `043c2ddc` — it is **vendored**, so read
-it locally; do not fetch it, and never run it).
+`web/052_accio/docs/upstream-standalone-build.sh.reference` (upstream @`043c2ddc`, kept in the
+repo, so read it locally; do not fetch it, and never run it).
 
 Two key facts about upstream's `build.sh`, both of which shrink this packet:
 
@@ -685,7 +688,7 @@ arrive. Then confirm the guard: a `/tor/http://127.0.0.1:3413/...` request is re
 Split out precisely because it is the one read-heavy packet. Reading `listener.js` (48 KB) and
 writing the gateway in one session is what would force a compaction.
 
-**Read first:** §"The one hard blocker"; `vendor/upstream-wallet/public_html/scripts/listener.js`.
+**Read first:** §"The one hard blocker"; `web/052_accio/src/scripts/listener.js`.
 
 **Do** — append a **§"Listen protocol"** section to `script052_design.md` recording, from the
 MIT client alone: the four request names (`CREATE_URL`, `CHANGE_URL`, `OWN_URL`, `DELETE_URL`),
@@ -908,7 +911,7 @@ certbot vhost for mainnet, a Tor hidden service for Accio itself, mainnet node d
 05 key `2` switched from `_slot_notice` to the real dispatch (`|| true`-guarded, per CLAUDE.md).
 
 The **standalone single-HTML artefact** goes here too — this is where build.sh's inlining phase
-(its lines 39–311, vendored at `vendor/upstream-standalone-build/build.sh`) finally becomes
+(its lines 39–311, vendored at `web/052_accio/docs/upstream-standalone-build.sh.reference`) finally becomes
 relevant. That range is 273 lines, **253 of them `sed -i`**. Reimplement it as a loop over the
 asset list, not as 253 transcribed substitutions against markup: base64 each image/font/WASM/shader/model
 and fold each script into the page. Ship it with an explicit note in the UI that it **cannot
@@ -949,7 +952,7 @@ audit covers the same Node+Tor+queue shape.
 ### S9+ — Deletion passes *(optional, one subsystem per session)*
 
 > **Pass 1 (MQS) — ✅ CODE DONE 2026-08-11.** One new overlay file,
-> `patches/public_html/scripts/mqs.js`: 1,361 lines → 105. Full record in
+> `src/scripts/mqs.js` (then the overlay's copy): 1,361 lines → 105. Full record in
 > `script052_implementation.md` §"S9 pass 1".
 >
 > **⚠ The gate below was not met and was knowingly crossed.** S7 is not green — nothing in Accio
@@ -1063,7 +1066,7 @@ into a self-custodial wallet is a supply-chain hole with a cron schedule attache
 
 Written in **S4a** (2026-08-10) by reading the MIT client only. This section is the **sole
 input to S4b** — S4b must not re-read `listener.js`. Every claim below carries a citation;
-`L:<n>` = `vendor/upstream-wallet/public_html/scripts/listener.js`, other files are named in
+`L:<n>` = `web/052_accio/src/scripts/listener.js`, other files are named in
 full. Paths are relative to `web/052_accio/`.
 
 Sources read: `scripts/listener.js` (1901 lines, the whole file), `scripts/interaction.js`,

@@ -1,34 +1,18 @@
-# `patches/` — the build overlay
+# What `src/` changed from upstream
 
-Every change we make to the vendored wallet lives here, **never inside `vendor/`**.
+Until 2026-12-03 Accio was upstream's wallet (`mwcwallet.com` @`adef11da`) vendored unedited
+in `vendor/`, plus a 19-file **overlay** in `patches/` that the build copied on top by
+whole-file replacement. Both are now `src/` (see [`../PROVENANCE.md`](../PROVENANCE.md)), and
+this file — formerly `patches/README.md` — is the record of what the overlay changed. `src/`
+is edited in place from here on; this table is not kept up to date with later edits.
 
-## How it works
-
-`052_lib_build.sh` copies `vendor/upstream-wallet/public_html` into the build tree, then
-applies this directory on top by **whole-file replacement**, mirroring the same relative
-paths. No `sed`, no in-place patching of the vendored tree.
-
-```
-patches/public_html/index.html            replaces vendor/…/public_html/index.html
-patches/public_html/scripts/node.js       replaces vendor/…/public_html/scripts/node.js
-```
-
-## Every deviation carries an `ACCIO PATCH` marker
-
-A patched file is a whole-file copy, so the change itself is invisible — the only way to see
-it is to diff 19 k lines against `vendor/`, and that is not a review anyone repeats. So **every
-place a patched file departs from upstream is marked with the literal string `ACCIO PATCH`,
-followed by what it does and why.** `grep -rn 'ACCIO PATCH' patches/` is the index of this
-overlay, and `script052_implementation.md` §"Review plan" tells reviewers to work from that
-grep rather than from a diff.
-
-⚠ **A patch with no marker is invisible to the documented review method.** The R8 review found
-exactly that: `scripts/check_for_updates.js` had six rewritten URLs and not one marker, so it
-had never been read by anyone but its author.
-
-Some formats have no comment syntax that stays out of the rendered output — plain `.txt`, and
-SVG where a comment would ride along in every cached copy. **Those are recorded in the table
-below instead**, which is therefore part of the marker convention and not a courtesy index.
+Every place an overlaid file departed from upstream is marked in `src/` with the literal
+string `ACCIO PATCH`, followed by what it does and why (`grep -rn 'ACCIO PATCH' src/`). A
+marker in a published file is a published byte, so markers leave together with other changes
+to the build output, not on their own. The R8 review is why markers existed: an unmarked
+`scripts/check_for_updates.js` with six rewritten URLs had never been read by anyone but its
+author. Formats with no comment syntax that stays out of the output (plain `.txt`, SVG) carry
+no marker; the table records them instead.
 
 | File | Marked inline | Why it is here |
 |---|---|---|
@@ -50,7 +34,7 @@ below instead**, which is therefore part of the marker convention and not a cour
 | `images/logo_small.svg` | ❌ *(SVG)* | **Duo** pair, white on transparent |
 | `images/app_icons/app_icon.svg` | ❌ *(SVG)* | **Duo** favicon / PWA icon — two ringed discs, see below |
 | `images/mask_images/mask_image.svg` | ❌ *(SVG)* | Safari pinned-tab mask — **Duo** pair, alpha only |
-| `MWC Wallet license.txt` | ❌ *(licence text — must stay verbatim)* | **added, not replaced.** Byte-identical to `vendor/upstream-wallet/LICENSE`; it is what the upstream credit in `ATTRIBUTIONS` links to, and MIT requires it be retained |
+| `MWC Wallet license.txt` | ❌ *(licence text — must stay verbatim)* | **added, not replaced.** Byte-identical to upstream's `LICENSE` (now `../LICENSE-upstream.txt`); it is what the upstream credit in `ATTRIBUTIONS` links to, and MIT requires it be retained |
 
 ## The mark is a pair ("Duo"), and the pairing is a security property
 
@@ -78,15 +62,15 @@ and the pair sits **side by side, never overlapping** — merged ink is one shap
 
 Regenerate with `scratchpad/gen_duo_marks.sh`-style extraction rather than retyping: the glyph `d`
 is 1206 chars and is lifted verbatim from the house mark. **Rebuild, never copy onto the VPS** —
-each of these shifts an SRI hash that `_acb_apply_patches` recomputes.
+each of these has an SRI hash in `src/backend/resources.php`, and an edited one needs that
+hash updated and its Version bumped, or the browser refuses it.
 
 ## The theme is one file
 
 "Orbital Dawn" is `styles/accio.css` plus three one-line hooks: the `<link>` in `index.html`,
 the same `<link>` in `errors/template.php`, and the `$files` entry in `backend/resources.php`.
-Upstream's 21 stylesheets are **not** overlaid. The sheet repeats upstream selectors verbatim
-and wins on source order, so upstream CSS keeps flowing through the pin untouched and
-`git log <PINNED_SHA>..upstream/master` stays readable.
+Upstream's 21 stylesheets were **not** edited for it. The sheet repeats upstream selectors
+verbatim and wins on source order. Whether to fold it into the base CSS is an open UI question.
 
 Three things a reviewer should hold on to:
 
@@ -96,8 +80,8 @@ Three things a reviewer should hold on to:
   rule stops matching and a violet control appears on screen. Compare a `sed`-based reskin,
   which fails by exiting 0 on an address that never fired.
 - **Retuning is a token edit.** The `:root` block at the top maps upstream's 62 hardcoded
-  colours onto ~20 tokens; the rules below it are plumbing. The build recomputes the file's
-  SRI and bumps its cache version on every run, so no hash is maintained by hand.
+  colours onto ~20 tokens; the rules below it are plumbing. After a retune, update the
+  file's SRI and bump its Version in `src/backend/resources.php` — the build does not.
 
 Two traps the 2026-08-16 review found the hard way, both of which had shipped into this file:
 
@@ -121,30 +105,16 @@ Upstream sets `box-sizing: content-box`, so a border on the message dialog — s
 `width: calc(100% - …)` — pushed it 2px past its parent, on the screen that shows seed phrases.
 
 There is **no operator switch for the theme** and there should not be one: a per-deploy
-visual variant doubles the acceptance surface for a build nobody watches run, and A-11 /
-A-12 (`patches/` sits outside the pin; the deployed site is never re-verified) are still open.
+visual variant doubles the acceptance surface for a build nobody watches run, and A-12 (the
+deployed site is never re-verified) is still open.
 
-## Why an overlay and not surgery
-
-- `vendor/SHA256SUMS` pins 270 files. One edited byte there fails the integrity check (S6).
-- `git log <PINNED_SHA>..upstream/master` is how we review upstream security fixes on a
-  self-custodial wallet. Editing in place makes that diff unreadable, retiring the policy.
-- A replaced file is a one-line revert; a `sed` that half-applied is a debugging session.
-
-## What S5 puts here
-
-Grin forced as the default (and only selectable) wallet type, our node defaults first, Accio
-branding/title/icons, and one `ATTRIBUTIONS` entry in `backend/resources.php` crediting the
-upstream wallet — the About-page credits mechanism already exists and already renders that
-list for jQuery, bech32, BLAKE2b and the rest.
-
-## What must NOT go here
+## What must never be done
 
 ⚠️ **A global `MWC_WALLET_TYPE` → Grin rename.** It is a protocol discriminator, not branding:
 MWC and Grin are different chains in this code (different HRPs, emission, address types). A
 rename would not remove MWC — it would make a wallet silently running MWC consensus under a
 Grin label invisible to review. If we want MWC out of the codebase we **delete** those code
-paths (S9+, one subsystem per commit, each verified by rebuild + the S2 send + S4b receive).
+paths, one subsystem at a time, each under the golden tests (`../test/golden/`).
 
 Deleting cannot introduce a cryptographic bug the way rewriting can. **Never rewrite the
 browser crypto** — that is 128k audited, shipping, hardware-wallet-compatible lines, and

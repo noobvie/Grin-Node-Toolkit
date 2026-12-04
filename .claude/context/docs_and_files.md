@@ -18,8 +18,10 @@
   6. **Header = what the file is + its contract + its traps.** History already in a doc → a 2–4
      line summary + pointer. A trap never leaves the code. Add a comment only for a provable trap.
   7. A comment-only change must pass `check_comments.js diffgate`; a comment inside a heredoc is
-     file CONTENT written onto the VPS, i.e. behaviour — not a comment edit. Never touch
-     `web/052_accio/vendor/` or an `ACCIO PATCH` marker.
+     file CONTENT written onto the VPS, i.e. behaviour — not a comment edit.
+     `web/052_accio/src/` is outside the scan: its comments are upstream's. A comment
+     there is often a PUBLISHED byte (HTML, CSS, JS are served as-is), so editing one
+     changes the build output the golden oracle pins.
 
 ## Generated & Temporary Files
 ALL generated docs go to `docs/reference/` — never scatter into `web/` etc. The old

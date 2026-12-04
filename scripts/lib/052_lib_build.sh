@@ -1,5 +1,5 @@
 # =============================================================================
-# lib/052_lib_build.sh — build the Accio site from the vendored upstream tree
+# lib/052_lib_build.sh — build the Accio site from web/052_accio/src/
 # =============================================================================
 # Sourced by 052_grin_accio.sh. Inherits colours, info/warn/error/success/log
 # and every ACC_* variable set by acc_set_network. No shebang.
@@ -33,7 +33,7 @@
 #     Both are thin wrappers whose only job is to clean up after the run
 #     (_acb_build_run / _acb_standalone_run do the work). A build can fail from
 #     ~20 places, and every one of them used to leave <outdir>.stage behind — a
-#     second complete copy of the upstream tree, backend PHP and all. On a box
+#     second complete copy of the wallet tree, backend PHP and all. On a box
 #     that failed the build BECAUSE it ran out of disk, that is the worst
 #     possible moment to keep it. One wrapper covers every return path; adding
 #     the cleanup to each of them individually is how one gets missed.
@@ -51,31 +51,30 @@
 #     acb_env_report                        print the env contract a build uses
 #
 #   WHY THIS FILE EXISTS — the reason is one word: OFFLINE
-#     Upstream ships a build script (vendored as a SPEC at
-#     vendor/upstream-standalone-build/build.sh, pinned 043c2ddc, never run).
+#     Upstream ships a build script (kept as a SPEC at
+#     web/052_accio/docs/upstream-standalone-build.sh.reference, never run).
 #     Its first act is to fetch an UNPINNED master.zip over the network, then
 #     `chmod 777 -R` the result and `rm -rf` its own working files. Running it
 #     would mean every build silently takes whatever upstream pushed that
-#     morning — which is the precise failure S0 vendored the tree to prevent.
+#     morning instead of the tree in this repo.
 #
 #     So: THIS SCRIPT MAKES NO NETWORK REQUEST OF ANY KIND. It reads
-#     web/052_accio/vendor/ and web/052_accio/patches/ and nothing else. That
-#     is not a style preference — it is the property that makes the pin mean
-#     something. `_acb_assert_offline` re-checks it at runtime, so an edit that
-#     adds a fetcher fails the build instead of quietly weakening the pin.
+#     web/052_accio/src/ and nothing else. That is not a style preference — it
+#     is what makes the committed tree the whole of what ships.
+#     `_acb_assert_offline` re-checks it at runtime, so an edit that adds a
+#     fetcher fails the build instead of quietly widening what a build trusts.
 #
 #   WHAT A BUILD IS
-#     Upstream's site is PHP-templated. Its per-request inputs are all fixed
+#     The site is PHP-templated. Its per-request inputs are all fixed
 #     for a given deployment (server name, scheme, onion address), so PHP runs
 #     ONCE here, at build time, and the VPS serves plain static files. No
 #     php-fpm, no PHP request surface — the runtime stack is nginx + tor + the
 #     Node gateway, matching the rest of the toolkit.
 #
-#       vendor/upstream-wallet/public_html   (immutable, pinned, never written)
+#       web/052_accio/src/   (the wallet source; the build never writes to it)
 #            │  copy
 #            ▼
-#       <outdir>.stage      ← patches/public_html/ overlaid by whole-file
-#            │                replacement, then SRI checksums refreshed
+#       <outdir>.stage
 #            │  php, once per templated file
 #            ▼
 #       <outdir>.new  →  swapped in last  →  <outdir>  (old kept as <outdir>.prev)
@@ -125,20 +124,19 @@
 #      magic is the test — content-grep would false-positive on `<?=` bytes
 #      inside the 7 MB of WASM.
 #
-#   3. 221 OF 252 RESOURCE ENTRIES CARRY A HARDCODED SRI CHECKSUM.
-#      They are plain base64(sha512(bytes)) of the pristine file and they all
-#      verify against the vendored tree. `scripts/node.js` — the file S5 must
-#      patch to make our Grin nodes the default — is one of them. Patch it
-#      without refreshing its checksum and the browser refuses to execute it on
-#      SRI grounds: the wallet simply never boots. So the overlay step below
-#      recomputes the checksum and bumps the cache version for every patched
-#      file. S5 only has to drop a file in patches/; the build keeps SRI honest.
-#      (Note upstream's own invariant: every PHP-RENDERED file has
-#      Checksum => NULL. You cannot SRI bytes that vary per deployment. A patch
-#      that makes a currently-static file templated therefore has to CLEAR the
-#      checksum, not skip it — _acb_apply_patches passes "NULL" for that case.
-#      Skipping left upstream's hash of the original static bytes in place, and
-#      a hash the browser can never match is a page that will not load.)
+#   3. MOST RESOURCE ENTRIES CARRY A HARDCODED SRI CHECKSUM.
+#      src/backend/resources.php lists every served file with a Version (the
+#      `?N` cache-buster) and a Checksum: plain base64(sha512(bytes)), and every
+#      one of them verifies against src/ as committed. THIS BUILD DOES NOT
+#      RECOMPUTE THEM. Edit a file under src/ without updating its Checksum and
+#      bumping its Version in that table, and the browser refuses to execute it
+#      on SRI grounds — the wallet simply never boots, with a clean build log.
+#      (Assets are served `immutable` for two years, so a forgotten Version bump
+#      fails the same way for every returning visitor.)
+#      Every PHP-RENDERED file has Checksum => NULL: you cannot SRI bytes that
+#      vary per deployment, so a file that becomes templated must have its
+#      checksum CLEARED, not left — a hash the browser can never match is a
+#      page that will not load.
 #
 #   4. PHP CLI PRINTS WARNINGS TO STDOUT BY DEFAULT.
 #      Rendering redirects stdout into the built file, so one undefined-index
@@ -171,17 +169,11 @@
 #       One en-US render is the whole site. (The design doc's "one static page
 #       per language" predates reading languages.js.)
 #
-#   NEVER EDIT vendor/. Changes are whole-file replacements in patches/ — see
-#   web/052_accio/patches/README.md. vendor/SHA256SUMS is the pin and
-#   `git log <PINNED_SHA>..upstream/master` is how we review upstream security
-#   fixes; editing in place retires both.
-#
-#   Since S6 that is ENFORCED rather than requested: accio_build sources
-#   052_lib_vendor.sh and will not stage a single file until acv_verify_vendor
-#   passes. An edited vendored byte, or a file added under vendor/ that the
-#   manifest never listed, stops the build with the site untouched. That check
-#   is offline too, and asserts itself so (`_acv_assert_offline_path`) — this
-#   lib's no-network property now spans two files and is proved in both.
+#   src/ IS OURS AND IS EDITED IN PLACE. It was derived from upstream
+#   mwcwallet.com (web/052_accio/PROVENANCE.md); upstream is no longer
+#   tracked, so there is no pin to verify before a build. What a build
+#   published is recorded in <outdir>.SHA256SUMS, and BUILD_INFO names the src/
+#   it came from (source_sha256, see _acb_source_sha256).
 # =============================================================================
 
 # ─── Tunables (override before calling if a box needs it) ────────────────────
@@ -192,7 +184,8 @@ ACB_PHP_BIN="${ACB_PHP_BIN:-php}"
 ACB_BUILD_LANG="${ACB_BUILD_LANG:-en-US,en;q=0.9}"
 
 # Never served — build-time-only PHP libraries and php-fpm runtime config.
-# public_html/.user.ini even hardcodes upstream's own session.save_path.
+# src/ carries no .user.ini (upstream's had its own session.save_path); the
+# entry keeps one from ever being published if it comes back.
 ACB_EXCLUDE_DIRS="backend languages"
 ACB_EXCLUDE_FILES=".user.ini errors/template.php"
 
@@ -304,6 +297,22 @@ _acb_is_templated() {
     local magic
     magic="$(head -c 5 -- "$1" 2>/dev/null | tr -d '\0')" || return 1
     [[ "$magic" == "<?php" ]]
+}
+
+# One sha256 naming a whole source tree: the sha256 of its `sha256sum` list in
+# LC_ALL=C path order — the same shape as site.SHA256SUMS, so two trees with
+# equal sums hold equal bytes at equal paths. BUILD_INFO records it for the
+# staged copy of src/, i.e. what was actually rendered.
+_acb_source_sha256() {
+    local dir="$1" out
+    # Checked first: a failed cd inside the pipeline still lets the last
+    # sha256sum print the hash of EMPTY input, a valid-looking 64-hex value.
+    if [[ ! -d "$dir" ]]; then return 1; fi
+    out=$( (cd "$dir" && find . -type f -print0 | LC_ALL=C sort -z \
+            | xargs -0 sha256sum) | sha256sum ) || return 1
+    out="${out%% *}"
+    if [[ ! "$out" =~ ^[0-9a-f]{64}$ ]]; then return 1; fi
+    echo "$out"
 }
 
 _acb_excluded() {
@@ -428,8 +437,12 @@ _acb_render_one() {
 }
 
 # =============================================================================
-# Overlay + Subresource Integrity
+# Overlay + Subresource Integrity — NOT CALLED
 # =============================================================================
+# Nothing calls _acb_apply_patches or _acb_set_resource_entry: src/ is already
+# the overlaid tree with its resources.php rewritten, so there is no overlay
+# step. They stay until the build moves to Node, which derives SRI and
+# versions from the bytes; until then fact 3 above is a manual duty.
 
 _acb_sri() { openssl dgst -sha512 -binary -- "$1" | openssl base64 -A; }
 
@@ -710,7 +723,7 @@ _ACB_NEW=""
 #
 # This wrapper exists only so that failure cleanup lives in ONE place. The build
 # proper can return non-zero from roughly twenty points, and each of them used to
-# leave <outdir>.stage on disk — a second complete copy of the upstream tree,
+# leave <outdir>.stage on disk — a second complete copy of the wallet tree,
 # backend PHP and .user.ini included. Cleaning up at each return is how one of
 # them gets missed on the next edit.
 accio_build() {
@@ -772,30 +785,8 @@ _acb_build_run() {
         error "(Install / deploy writes it; the build never prompts.)"
         return 1
     fi
-    if [[ ! -d "$ACC_VENDOR_SRC/public_html" ]]; then
-        error "Vendored tree missing: $ACC_VENDOR_SRC/public_html"
-        return 1
-    fi
-
-    # ── S6: the pin is checked, not assumed ──────────────────────────────────
-    # Step 1 below copies the whole vendored tree into the build, so anything
-    # sitting in vendor/ ships to a self-custodial wallet. One changed byte
-    # fails here instead. 052_lib_vendor.sh is REQUIRED, not best-effort: a
-    # build that silently skips the integrity check is worse than no check,
-    # because the manifest then reads as evidence it never provided.
-    if ! declare -F acv_verify_vendor >/dev/null 2>&1; then
-        local _acb_vlib
-        _acb_vlib="$(dirname "${BASH_SOURCE[0]}")/052_lib_vendor.sh"
-        if [[ ! -f "$_acb_vlib" ]]; then
-            error "Missing library: $_acb_vlib"
-            error "It verifies vendor/ against vendor/SHA256SUMS before a build."
-            return 1
-        fi
-        # shellcheck disable=SC1090
-        source "$_acb_vlib"
-    fi
-    if ! acv_verify_vendor --quiet; then
-        error "Refusing to build from an unverified vendored tree."
+    if [[ -z "${ACC_SRC:-}" || ! -s "$ACC_SRC/index.html" ]]; then
+        error "Wallet source missing: ${ACC_SRC:-ACC_SRC unset}/index.html"
         error "Nothing was staged, rendered or swapped — $outdir is untouched."
         return 1
     fi
@@ -815,14 +806,11 @@ _acb_build_run() {
     acb_env_report "$domain" "$https" "$onion"
     echo ""
 
-    # ── 1. stage a writable copy; vendor/ is never touched ───────────────────
-    cp -a -- "$ACC_VENDOR_SRC/public_html/." "$stage/" || {
-        error "Failed to stage the vendored tree."; return 1; }
+    # ── 1. stage a writable copy; src/ is never touched ──────────────────────
+    cp -a -- "$ACC_SRC/." "$stage/" || {
+        error "Failed to stage the wallet source."; return 1; }
 
-    # ── 2. overlay patches/ and keep SRI honest ──────────────────────────────
-    _acb_apply_patches "$stage" "$ACC_PATCHES_SRC/public_html" || return 1
-
-    # ── 3. render or copy, file by file ──────────────────────────────────────
+    # ── 2. render or copy, file by file ──────────────────────────────────────
     local rendered=0 copied=0 skipped=0 rel
     while IFS= read -r -d '' f; do
         rel="${f#"$stage"/}"
@@ -857,10 +845,10 @@ _acb_build_run() {
     find "$new" -type f -exec chmod 644 {} + \
         || warn "Could not normalise file modes under $new"
 
-    # ── 4. post-conditions ───────────────────────────────────────────────────
+    # ── 3. post-conditions ───────────────────────────────────────────────────
     _acb_assert_output "$new" "$((rendered + copied))" || return 1
 
-    # ── 5. manifest, written OUTSIDE the served root ─────────────────────────
+    # ── 4. manifest, written OUTSIDE the served root ─────────────────────────
     # Deterministic ordering so two runs diff cleanly. The previous manifest is
     # kept so S2 step 1 ("run it twice, diff the SHA256SUMS") is one command:
     #   diff <outdir>.SHA256SUMS.prev <outdir>.SHA256SUMS
@@ -875,17 +863,8 @@ _acb_build_run() {
     mv -f "${manifest}.tmp" "$manifest" || {
         error "Could not install the build manifest."; return 1; }
 
-    local pinned="unknown" _pin
-    if [[ -f "$ACC_PINNED_SHA" ]]; then
-        # NOT `grep … | cut … || echo unknown`. The `||` binds to the whole
-        # PIPELINE, whose status is cut's — and cut succeeds on empty input. So
-        # that form only produced "unknown" when pipefail happened to be set;
-        # without it, a PINNED_SHA missing the line wrote a BLANK upstream_sha
-        # into BUILD_INFO, which is the field an auditor reads to answer "which
-        # upstream is this site built from". Capture, then decide.
-        _pin=$(grep -E '^UPSTREAM_SHA=' "$ACC_PINNED_SHA" | cut -d'"' -f2) || _pin=""
-        if [[ -n "$_pin" ]]; then pinned="$_pin"; fi
-    fi
+    local srcsum
+    srcsum="$(_acb_source_sha256 "$stage")" || srcsum="unknown"
     {
         echo "# Accio build info — NOT byte-stable (it carries a timestamp)."
         echo "# Compare ${manifest##*/} between runs, not this file."
@@ -894,14 +873,14 @@ _acb_build_run() {
         echo "domain=$domain"
         echo "https=$https"
         echo "onion=${onion:-}"
-        echo "upstream_sha=$pinned"
+        echo "source_sha256=$srcsum"
         echo "php=$("$ACB_PHP_BIN" -r 'echo PHP_VERSION;' 2>/dev/null || echo unknown)"
         echo "files_rendered=$rendered"
         echo "files_copied=$copied"
         echo "files_excluded=$skipped"
     } > "${outdir}.BUILD_INFO"
 
-    # ── 6. swap last ─────────────────────────────────────────────────────────
+    # ── 5. swap last ─────────────────────────────────────────────────────────
     # ⚠ GUARDED END TO END, because the failure here is invisible otherwise.
     #   `mv "$new" "$outdir"` does NOT fail when $outdir is still present — it
     #   moves $new INSIDE it, producing site/site.new/ while the OLD tree keeps
@@ -966,11 +945,11 @@ _acb_build_run() {
 #     sign and broadcast payments, and that is all.
 #
 #   ─── WHY THIS IS A LOOP AND UPSTREAM'S IS 253 sed COMMANDS ─────────────────
-#   The spec is `vendor/upstream-standalone-build/build.sh` lines 39-311 — 273
+#   The spec is web/052_accio/docs/upstream-standalone-build.sh.reference, lines 39-311 — 273
 #   lines, 253 of them machine-generated `sed -i` calls, one per asset, each
 #   naming a file path and an HTML attribute verbatim. Transcribing that would
 #   have produced a build that silently stops inlining an asset the moment
-#   upstream renames one — and our own overlay renames several (S5 replaced the
+#   upstream renames one — and our own tree renames several (S5 replaced the
 #   whole raster icon set with a single SVG, so a third of build.sh's image list
 #   does not exist in our tree at all). So every phase below DISCOVERS its
 #   asset list from the rendered files, and upstream's list is used only as
@@ -989,8 +968,8 @@ _acb_build_run() {
 #   it is no longer a file anyone can substitute into. F must precede H because
 #   it rewrites the very script (slate.js, output.js, camera.js) that H inlines.
 #
-#   Reproducibility: this shares accio_build's staging, patch overlay and PHP
-#   rendering, so the same vendored bytes and the same overlay produce the same
+#   Reproducibility: this shares accio_build's staging and PHP
+#   rendering, so the same src/ bytes produce the same
 #   artefact. The one difference is the env — see _acb_render_one, fact 1.
 
 # What data: URI type each extension gets. Anything not listed is not inlined,
@@ -1538,25 +1517,8 @@ _acb_standalone_run() {
         error "(It is baked into the artefact's own About page and links.)"
         return 1
     fi
-    if [[ ! -d "$ACC_VENDOR_SRC/public_html" ]]; then
-        error "Vendored tree missing: $ACC_VENDOR_SRC/public_html"
-        return 1
-    fi
-
-    # Same gate as the hosted build, for the same reason and with more at stake:
-    # this artefact is handed to someone to run OFFLINE, where nothing will ever
-    # re-check it and no security update can reach it.
-    if ! declare -F acv_verify_vendor >/dev/null 2>&1; then
-        local _vlib; _vlib="$(dirname "${BASH_SOURCE[0]}")/052_lib_vendor.sh"
-        if [[ ! -f "$_vlib" ]]; then
-            error "Missing library: $_vlib (it verifies vendor/ before a build)."
-            return 1
-        fi
-        # shellcheck disable=SC1090
-        source "$_vlib"
-    fi
-    if ! acv_verify_vendor --quiet; then
-        error "Refusing to build a standalone artefact from an unverified tree."
+    if [[ -z "${ACC_SRC:-}" || ! -s "$ACC_SRC/index.html" ]]; then
+        error "Wallet source missing: ${ACC_SRC:-ACC_SRC unset}/index.html"
         return 1
     fi
 
@@ -1581,10 +1543,9 @@ _acb_standalone_run() {
     echo -e "  ${DIM}  versions and SRI mean nothing once nothing is fetched${RESET}"
     echo ""
 
-    # ── 1. stage + overlay, exactly as the hosted build does ─────────────────
-    cp -a -- "$ACC_VENDOR_SRC/public_html/." "$stage/" || {
-        error "Failed to stage the vendored tree."; return 1; }
-    _acb_apply_patches "$stage" "$ACC_PATCHES_SRC/public_html" || return 1
+    # ── 1. stage, exactly as the hosted build does ───────────────────────────
+    cp -a -- "$ACC_SRC/." "$stage/" || {
+        error "Failed to stage the wallet source."; return 1; }
 
     local version
     # `|| true` — head -n1 can SIGPIPE the sed, which is a non-zero pipeline

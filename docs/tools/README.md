@@ -93,8 +93,8 @@ Four cases, in order. Only the first is a plain repo-root lookup; the rest are w
 2. **Bare relative**, against the product tree the doc is about. `lib/db.js` in a script07 doc
    means `web/07_mining_pool_public/back-end-pool/lib/db.js`. A first pass without this rule
    reported 50 misses and every one was wrong.
-3. **Upstream paths inside a vendored tree.** `scripts/language.js` in a script052 doc is
-   Accio's vendored upstream wallet, plus a patched twin under `web/052_accio/patches/`.
+3. **Paths inside a product's own source tree.** `scripts/language.js` in a script052 doc is
+   `web/052_accio/src/scripts/language.js`, Accio's wallet source.
 4. **Allowlisted** — the path is absent on purpose (below).
 
 The index is built from `git ls-files`, so **an untracked file reads as drift.** That is

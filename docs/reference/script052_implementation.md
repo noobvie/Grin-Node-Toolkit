@@ -1,10 +1,10 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-08-22 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_*.sh`, `web/052_accio/`
+> **Product code last changed:** 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/` (byte-preserving: the build output is unchanged), `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`. Sections below that describe the pin and the overlay are as-built history until the rebuild's docs fold rewrites them; *Invariants* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
-**Product:** Accio, the public self-custodial browser wallet — a vendored, pinned upstream wallet plus our overlay, a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); the overlay's own rules → `web/052_accio/patches/README.md`.
+**Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
 
 This file is the as-built record and the handoff to the acceptance session: if a session ends with knowledge only in a conversation, the work is not finished.
 
@@ -31,16 +31,16 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
-| Overlay | `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (`backend/` and `errors/template.php` are build-time only, never served). Search for that string, not for a diff — and see `patches/README.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
+| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (`backend/` and `errors/template.php` are build-time only, never served). Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/template.php`, and the `$files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` in `backend/resources.php`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
-| Pin enforcement | `accio_build` refuses to stage anything unless `acv_verify_vendor` passes — manifest-vs-`PINNED_SHA`, then `sha256sum -c`, then the file set both ways. **No bypass.** Never "fix" a failure by regenerating `SHA256SUMS` on the VPS |
+| Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | Two files (`backend/language.php`, `scripts/language.js`) carry a phrase map that rebrands the whole app in all six languages. **The two maps must stay identical** — 12 entries each. A new language must be checked against the map before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` — **274 files / 7,517,960 bytes** across both trees |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). `src/` = 267 files; the hosted build publishes 256 (`oracle/php_hosted.SHA256SUMS`) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
-| Libraries | **4** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`, `052_lib_vendor.sh` |
+| Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
 
 **Verified 2026-08-24, on the tree as it now stands:** `bash -n` 5/5 · `node --check` 9/9 ·
@@ -54,7 +54,14 @@ clean.
 
 No change to this product may break these.
 
-- **`vendor/` is untouchable**; deviations live in `patches/` and are marked `ACCIO PATCH`.
+- **`web/052_accio/src/` is ours and edited in place**, but the build output stays
+  byte-identical to `web/052_accio/test/golden/oracle/` until a change deliberately re-records
+  it (and says which value and why). Golden (`test/golden/run.js`) must stay GREEN.
+- **The build does not recompute SRI.** An edited static file under `src/` needs its
+  `Checksum` and a `Version` bump in `src/backend/resources.php`, or the browser refuses it and
+  the wallet never boots (assets are cached `immutable` for two years).
+- **`src/** -text`** (`web/052_accio/.gitattributes`): `scripts/bignumber.js-9.1.1.js` holds CR
+  bytes under an SRI. Never `git add --renormalize` there.
 - **`MWC_WALLET_TYPE` is a chain discriminator, not branding** — never renamed.
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
@@ -68,7 +75,19 @@ No change to this product may break these.
 
 ## Vendor, pin and integrity
 
-**Status:** built 2026-08-09 (vendor and pin) and 2026-08-10 (integrity check), not VPS-tested.
+**Status: RETIRED 2026-12-03.** The operator decided Accio stops tracking upstream. `vendor/`,
+`patches/`, `PINNED_SHA` and `vendor/SHA256SUMS` are gone; their content is
+`web/052_accio/src/` — exactly the tree the build used to stage (vendor + patches + the rewritten
+`resources.php`), minus `.user.ini`. The move changed no published byte: the PHP build of
+`src/` reproduces `oracle/php_hosted.SHA256SUMS` and `php_standalone.SHA256SUMS`, and golden
+is GREEN hosted + standalone, both networks. Kept: `LICENSE-upstream.txt` (the MIT notice),
+`docs/upstream-standalone-build.sh.reference`,
+`docs/upstream-third-party-libraries.txt.reference` (how each bundled library and WASM blob
+was built), `docs/changes-from-upstream.md` (the overlay's file table and the theme/mark
+notes). Menu key 5 now only says upstream is not tracked; `052_lib_vendor.sh` is uncalled.
+What follows is the as-built record of the pin, kept until the docs fold.
+
+**Was:** built 2026-08-09 (vendor and pin) and 2026-08-10 (integrity check), never VPS-tested.
 
 **Outcome: `052` exists, and Accio is permanently independent.** MIT is irrevocable for the
 copy we received, so that is now a licensing fact rather than something later engineering
@@ -85,7 +104,7 @@ earns. Everything after this removes *operational* dependencies only.
 | `web/052_accio/.gitattributes` | `vendor/** -text` — stops this repo renormalising the pinned bytes |
 | `web/052_accio/docs/upstream-nginx.conf.reference` | upstream's `nginx.conf`, kept as the spec the gateway replaces |
 | `web/052_accio/gateway/README.md` | the four jobs our Node service carries |
-| `web/052_accio/patches/README.md` | overlay rules and the marker table |
+| `web/052_accio/docs/changes-from-upstream.md` | what the overlay changed, the marker table, the theme and mark notes |
 | `scripts/052_grin_accio.sh` | menu skeleton, every action a stub — **this is what assigned the number** |
 | `docs/reference/script052_design.md` | PART A moved out of `script05_design.md` |
 | `docs/reference/script052_implementation.md` | this file |
@@ -337,7 +356,7 @@ found the hole in it — see *Build notes*.
 
 ### The standalone builder: a loop, where upstream has 253 `sed` commands
 
-The spec is `vendor/upstream-standalone-build/build.sh` lines 39–311 — 273 lines, **253 of them
+The spec is `web/052_accio/docs/upstream-standalone-build.sh.reference` lines 39–311 — 273 lines, **253 of them
 machine-generated `sed -i`**, each naming one file path and one HTML attribute verbatim.
 Transcribing it would have produced a build that silently stops inlining an asset the moment a
 path changes — and **our own overlay already changes several**: the overlay replaced the whole raster
@@ -777,7 +796,7 @@ thing an operator is looking for.
 
 ## Overlay, branding and the MQS reduction
 
-**Status:** overlay built 2026-08-10, MQS reduction built 2026-08-11, branding reviewed 2026-08-12, not VPS-tested. `ACCIO PATCH` is the review index — see `patches/README.md`.
+**Status:** overlay built 2026-08-10, MQS reduction built 2026-08-11, branding reviewed 2026-08-12, not VPS-tested. `ACCIO PATCH` is the review index — see `web/052_accio/docs/changes-from-upstream.md`.
 
 **The overlay is `web/052_accio/patches/public_html/`** (current file and marker counts → *Current state*). Every deviation
 from upstream carries the marker `ACCIO PATCH` followed by its reasoning; `grep -rn "ACCIO
@@ -813,7 +832,7 @@ Consequences worth knowing before someone "simplifies" this:
 
 - **An upstream bump cannot reintroduce MWC text.** New strings are branded on arrival.
 - **Nothing in the built output says where "Accio" came from.** The map is the single place to
-  look, which is why `patches/README.md` names it first.
+  look, which is why `web/052_accio/docs/changes-from-upstream.md` names it first.
 - It is **phrases only** — `"MWC Wallet"` and `"MimbleWimble Coin"`. Never the bare token
   `MWC`: that is the ticker and a protocol discriminator (design §"Naming policy" layer 3).
 
@@ -961,7 +980,7 @@ update-check setting entirely. Kept anyway — it costs one overlay file and it 
 standalone artefact is ever built — but do not expect to see it do anything on the VPS, and
 note `noobvie/Grin-Node-Toolkit` has no releases, so `/releases/latest` would 404 if it ran.
 
-**Deliverable: one new overlay file, `patches/public_html/scripts/mqs.js`.** Upstream's is 1,361
+**Deliverable: one new overlay file, now `src/scripts/mqs.js`.** Upstream's is 1,361
 lines / 38,479 bytes; ours is 105 / 4,161. Nothing else in the repo changed — the overlay
 machinery handles a new patch file on its own, including the SRI refresh.
 
@@ -1062,7 +1081,7 @@ Anyone using a bare grep count as the deletion progress meter would score this p
 why the design says not to. The number that moved is 34,328 bytes and 1,256 lines of unreachable
 transport and crypto.
 
-**The Duo mark (`0ad5564`) is fully documented — in `patches/README.md`, not here**, and that is
+**The Duo mark (`0ad5564`) is fully documented — in `web/052_accio/docs/changes-from-upstream.md`, not here**, and that is
 the right place by the overlay's own rule: a patch author looks at the patch tree, not at a 3,700-line
 session log. The README gained a section explaining why the mark is a **pair of discs** and why
 that is a security property rather than decoration (Accio and Fidelius have opposite custody
@@ -1090,7 +1109,7 @@ nothing else lit.
 
 ### The mechanism — one file, loaded last
 
-`patches/public_html/styles/accio.css` is **added**, not a replacement. It repeats upstream
+`src/styles/accio.css` was **added** by the overlay, not a replacement. It repeats upstream
 selectors verbatim and wins on **source order**; where upstream's selector is more specific it
 repeats that one too. Upstream's 22 stylesheets stay untouched, so
 `git log <PINNED_SHA>..upstream/master` — the only way we review upstream security fixes on a
@@ -1737,7 +1756,7 @@ which a live test would have shown only as "the send hangs". It does not replace
 **Cause:** `check_for_updates.js` carried six rewritten URLs and no `ACCIO PATCH` marker, so it sat
 outside the only review method (grep the marker) through the build and five reviews; it also compared the
 toolkit's release tags with the upstream wallet's `VERSION_NUMBER`, so it never could have worked.
-**Fix:** the marker, and `patches/README.md` now states the rule with a table of every patch file — the
+**Fix:** the marker, and `web/052_accio/docs/changes-from-upstream.md` now states the rule with a table of every patch file — the
 table is the marker for the five whose format cannot hold a comment (`bdf1afa`). **Lesson:** put a rule
 where the person doing the work looks, not in the three docs they do not open.
 

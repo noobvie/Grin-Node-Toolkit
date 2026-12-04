@@ -2,6 +2,9 @@
 
 > **Covers code as of:** 2026-08-16 · **Last verified:** never re-verified since
 > **Product code last changed:** 2026-08-22 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_*.sh`, `web/052_accio/`
+> **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
+> `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
+> [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
 
 **Scope:** the gateway (`web/052_accio/gateway/`, 9 modules), the four libraries
 (`scripts/lib/052_lib_{build,gateway,nginx,vendor}.sh`), the nginx artefacts they generate, the
@@ -759,7 +762,7 @@ stating in the privacy policy rather than engineering away.
 > **Disclosed by R8 (2026-08-12).** The acceptance was recorded here and then never carried out
 > — the S5 privacy-policy rewrite predates this finding and said nothing about it, so "we will
 > tell users instead of fixing it" had held for exactly as long as it took to write the
-> sentence. `patches/public_html/privacy_policy.txt` now carries a *What Your Receiving Address
+> sentence. `src/privacy_policy.txt` now carries a *What Your Receiving Address
 > Reveals* section saying that an address discloses whether the wallet is open and that it can
 > be polled. The finding stays ACCEPTED; what changed is that the acceptance is now true.
 
@@ -819,8 +822,8 @@ it, and the note in the file says a shared version line would have to come with 
 `ACCIO PATCH` marker at all** despite six rewritten URLs, and the documented review method for
 the overlay is to grep that marker rather than diff 13k lines. The marker was the control, and
 it was absent on the one overlay file that added a network call. See the R8 session entry in
-`script052_implementation.md`, and `patches/README.md`, which now carries the marker rule and a
-table covering the formats that cannot hold an inline one.
+`script052_implementation.md`, and `web/052_accio/docs/changes-from-upstream.md` (the former overlay
+README), which carries the marker rule and a table covering the formats that cannot hold an inline one.
 
 ---
 

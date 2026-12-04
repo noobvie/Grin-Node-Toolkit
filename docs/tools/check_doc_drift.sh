@@ -147,7 +147,7 @@ allow_match() {
 # 3. Which product trees does a doc talk about?
 #    script07_*.md  -> web/07_mining_pool_public, web/07_mining_pool_solo
 #    script052_*.md -> web/052_accio  (which is why "scripts/language.js", an
-#                      UPSTREAM path inside the vendored wallet, resolves)
+#                      path inside the wallet tree web/052_accio/src/, resolves)
 #    script00_*.md  -> the whole repo (it is the cross-script prefix)
 # ---------------------------------------------------------------------------
 WEB_DIRS=()
@@ -210,7 +210,7 @@ for doc in "${DOCS[@]}"; do
 
     # (1) repo-root-relative, resolves directly. The high-signal case.
     if [[ -n "${EXIST[$cand]:-}" ]]; then n_exact=$((n_exact + 1)); continue; fi
-    # globs: scripts/lib/092_lib_*.sh, web/052_accio/patches/*.js
+    # globs: scripts/lib/092_lib_*.sh, web/052_accio/src/scripts/*.js
     if [[ "$cand" == *"*"* ]] && compgen -G "$cand" > /dev/null 2>&1; then
       n_exact=$((n_exact + 1)); continue
     fi

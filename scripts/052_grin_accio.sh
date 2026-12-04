@@ -8,7 +8,7 @@
 #  A product gets its number the day its first file is created.
 #
 #  ⚠ NOTHING IN THIS PRODUCT HAS EVER RUN ON A VPS. Every part
-#    was authored against the vendored tree and verified offline — `bash -n`,
+#    was authored against the wallet tree and verified offline — `bash -n`,
 #    `node --check`, unit assertions and end-to-end assertions against the real
 #    server.js. What has NOT happened is a single build, deploy, send or
 #    receive on a real box. The acceptance runs are all still owed, in the order
@@ -25,16 +25,16 @@
 #  It is NOT a static site. A browser tab cannot open a listening socket, so
 #  sending and receiving both need a small server-side gateway (below).
 #
-#  ─── What is vendored, and what we write ────────────────────────────────────
-#  The browser wallet is vendored, not written: `web/052_accio/vendor/
-#  upstream-wallet/` is NicolasFlamel1/mwcwallet.com at commit adef11da (MIT,
-#  v2.8.2), which already supports Grin as a first-class wallet type — its
-#  stock node list even ships this toolkit's own api.grin.money. There is no
-#  cryptography to port and no WASM to compile. See web/052_accio/PROVENANCE.md.
+#  ─── Where the wallet comes from, and what else we write ─────────────────────
+#  The browser wallet is `web/052_accio/src/`, our own tree. It was derived from
+#  NicolasFlamel1/mwcwallet.com at commit adef11da (MIT, v2.8.2), which already
+#  supported Grin as a first-class wallet type, and upstream is no longer
+#  tracked. We write no wallet cryptography and compile no WASM: both came with
+#  the tree. See web/052_accio/PROVENANCE.md.
 #
-#  We write exactly four things:
+#  Around it we write three things:
 #    1. the BUILD (052_lib_build.sh)   — replaces upstream's unpinned `wget`
-#       build.sh; reads only from vendor/, prerenders the PHP at build time so
+#       build.sh; reads only from src/, prerenders the PHP at build time so
 #       no php-fpm ever reaches the VPS.
 #    2. the GATEWAY (Node, grin-accio-gateway) — one service carrying four
 #       jobs: the /tor/ forwarder (replaces the SOCKS-Proxy nginx module), the
@@ -51,15 +51,12 @@
 #       every header inherited from its parent, which is how a CSP goes missing
 #       from exactly the routes that matter. See PROVENANCE.md.
 #    3. the DEPLOY (052_lib_nginx.sh)  — stock nginx vhost, certbot, onion.
-#    4. the PIN KEEPER (052_lib_vendor.sh) — verifies vendor/ against
-#       vendor/SHA256SUMS before every build, and reports (never takes) what
-#       upstream changed since the pin. A pin nothing checks is a comment.
 #
 #  ─── Build status (plan: docs/reference/script052_design.md §"Build plan") ───
 #  Every menu key is live and hub 05 key `2` dispatches here. All of it was
 #  authored and verified OFFLINE; the acceptance runs on a VPS are still owed,
 #  testnet before mainnet (see the NOTHING … RUN warning above).
-#    • Build (052_lib_build.sh) — reads only vendor/. The acceptance check is to
+#    • Build (052_lib_build.sh) — reads only src/. The acceptance check is to
 #      run "Rebuild site" twice on the VPS and diff site.SHA256SUMS.prev against
 #      site.SHA256SUMS. Needs php-cli + php-mbstring + php-intl (build time only).
 #    • Gateway (web/052_accio/gateway/, Node, ZERO npm deps) + 052_lib_gateway.sh —
@@ -67,14 +64,11 @@
 #      the suffix<->session table at /opt/grin/accio-<net>/gateway-state/. Lose it
 #      and every wallet's RECEIVING ADDRESS changes. The self-test is offline
 #      probes only; a real send/receive still needs a VPS and a browser.
-#    • Overlay + branding (web/052_accio/patches/public_html/) — every deviation is
-#      marked `ACCIO PATCH`; grep for that, do not diff vendor/. The file table
-#      is patches/README.md.
-#    • Vendor integrity (052_lib_vendor.sh) — Verify is OFFLINE and GATES the
-#      build: one changed byte under vendor/, or one file added there that the
-#      manifest never listed, and nothing is staged. Check upstream is the ONLY
-#      network action in 052, is menu-only (never a timer), clones BARE so
-#      upstream code is never checked out, and changes nothing.
+#    • Branding (in web/052_accio/src/) — the places that departed from upstream
+#      before src/ became ours still carry an `ACCIO PATCH` marker; the file
+#      table is web/052_accio/docs/changes-from-upstream.md.
+#    • Integrity — no upstream pin is kept or verified any more. Key 5 only says
+#      so; the build's own site.SHA256SUMS is the record of what was published.
 #    • Deploy (052_lib_nginx.sh) — vhost + certbot + hidden service, and the
 #      standalone artefact in 052_lib_build.sh.
 #    • Deletion passes (one subsystem each): MQS is reduced; the pass that
@@ -84,7 +78,7 @@
 #  Build:   docs/reference/script052_implementation.md
 #
 #  ─── Network submenu ────────────────────────────────────────────────────────
-#   1) Install / deploy          5) Check upstream        (052_lib_vendor.sh)
+#   1) Install / deploy          5) Upstream (no longer tracked)
 #   2) Rebuild site              6) Build standalone HTML (052_lib_build.sh)
 #   3) Gateway service           7) Status
 #   4) Nginx, SSL & onion        8) Uninstall           0) Back
@@ -137,18 +131,13 @@ error()   { echo -e "${RED}[ERROR]${RESET} $*"; log "[ERROR] $*"; }
 pause()   { echo ""; echo -e "${DIM}Press Enter to continue...${RESET}"; read -r || true; }
 
 # ─── Source paths (single copy, both networks) ────────────────────────────────
-# Never edit anything under vendor/ — changes are an overlay in patches/,
-# applied by file replacement at build time. vendor/SHA256SUMS is the pin and
-# `git log <PINNED_SHA>..upstream/master` is the upstream-fix review; editing
-# in place breaks both.
+# src/ is the wallet tree the build renders: our code, edited in place. Its
+# files keep upstream's layout (backend/ languages/ errors/ scripts/ …), and the
+# build's file table in src/backend/resources.php carries each file's version
+# and SRI hash, so an edited file needs its table entry updated too.
 ACC_PRODUCT_SRC="$TOOLKIT_ROOT/web/052_accio"
-ACC_VENDOR_SRC="$ACC_PRODUCT_SRC/vendor/upstream-wallet"
-# Upstream's own build script, pinned separately. It is a SPEC, never executed:
-# it wgets an unpinned master.zip, chmod 777 -R's the tree and rm -rf's itself.
-ACC_STANDALONE_SRC="$ACC_PRODUCT_SRC/vendor/upstream-standalone-build"
-ACC_PATCHES_SRC="$ACC_PRODUCT_SRC/patches"
+ACC_SRC="$ACC_PRODUCT_SRC/src"
 ACC_GATEWAY_SRC="$ACC_PRODUCT_SRC/gateway"
-ACC_PINNED_SHA="$ACC_PRODUCT_SRC/PINNED_SHA"
 
 # ─── Network-specific variables (set by acc_set_network) ──────────────────────
 ACC_NETWORK=""      # testnet | mainnet
@@ -281,7 +270,7 @@ acc_install() {
     echo ""
     echo -e "  ${DIM}Five steps, each also available on its own from the main menu:${RESET}"
     echo ""
-    echo -e "   ${BOLD}1${RESET} Build the site      ${DIM}vendor/ + patches/, offline, no network${RESET}"
+    echo -e "   ${BOLD}1${RESET} Build the site      ${DIM}from src/, offline, no network${RESET}"
     echo -e "   ${BOLD}2${RESET} Web front           ${DIM}stock nginx vhost + Let's Encrypt${RESET}"
     echo -e "   ${BOLD}3${RESET} Gateway service     ${DIM}$ACC_SERVICE on 127.0.0.1:$ACC_PORT${RESET}"
     echo -e "   ${BOLD}4${RESET} Gateway nginx glue  ${DIM}/tor/ out, /listen + /wallet/ in${RESET}"
@@ -366,9 +355,9 @@ acc_rebuild() {
     echo -e "${BOLD}${CYAN} 052) ACCIO — REBUILD SITE [$ACC_NET_LABEL]${RESET}"
     echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
     echo ""
-    echo -e "  ${DIM}Renders the vendored wallet into static files. PHP runs HERE,${RESET}"
+    echo -e "  ${DIM}Renders the wallet (src/) into static files. PHP runs HERE,${RESET}"
     echo -e "  ${DIM}once, at build time — no php-fpm is installed or reachable.${RESET}"
-    echo -e "  ${DIM}Reads only vendor/ + patches/. Makes no network request.${RESET}"
+    echo -e "  ${DIM}Reads only web/052_accio/src/. Makes no network request.${RESET}"
     echo ""
 
     _acc_load_lib "052_lib_build.sh" || { pause; return 0; }
@@ -435,11 +424,20 @@ acc_nginx() {
     return 0
 }
 
-# LIVE since S6. Network-agnostic — vendor/ is one copy shared by both
-# networks, so this screen is identical whichever one you entered through.
+# Upstream is no longer tracked: src/ is our own tree, so there is no pin to
+# verify and no upstream log to review here. The key stays for one release so
+# an operator who reaches for it is told why it went quiet; the quarterly
+# read-only glance at upstream's security fixes is a manual habit, not a tool.
 acc_check_upstream() {
-    _acc_load_lib "052_lib_vendor.sh" || { pause; return 0; }
-    acv_vendor_menu
+    clear
+    echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}${CYAN} 052) ACCIO — UPSTREAM${RESET}"
+    echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo ""
+    echo -e "  Upstream is no longer tracked — see ${BOLD}web/052_accio/PROVENANCE.md${RESET}."
+    echo -e "  ${DIM}The wallet in web/052_accio/src/ is our own code. Nothing is pinned,${RESET}"
+    echo -e "  ${DIM}verified against upstream or fetched from it.${RESET}"
+    pause
     return 0
 }
 
@@ -452,7 +450,7 @@ acc_standalone() {
     echo -e "  ${DIM}One self-contained index.html — every image, font, shader, WASM${RESET}"
     echo -e "  ${DIM}blob, stylesheet, worker and script folded in as data: URIs or${RESET}"
     echo -e "  ${DIM}inline tags. Copy it to a USB stick and it works with no server${RESET}"
-    echo -e "  ${DIM}and no network. Built from the same vendored, verified tree.${RESET}"
+    echo -e "  ${DIM}and no network. Built from the same src/ tree as the site.${RESET}"
     echo ""
     echo -e "  ${YELLOW}⚠ It can SEND but it cannot RECEIVE.${RESET}"
     echo -e "  ${DIM}Receiving needs a listening socket and a browser tab has none;${RESET}"
@@ -492,16 +490,11 @@ acc_status() {
 
     echo ""
     echo -e "  ${BOLD}Source${RESET}"
-    if [[ -f "$ACC_PINNED_SHA" ]]; then
-        local sha; sha=$(grep -E '^UPSTREAM_SHA=' "$ACC_PINNED_SHA" | cut -d'"' -f2 || echo "?")
-        echo -e "    Pin         ${DIM}${sha:0:12} (web/052_accio/PINNED_SHA)${RESET}"
+    if [[ -s "$ACC_SRC/index.html" ]]; then
+        local nsrc; nsrc=$(find "$ACC_SRC" -type f 2>/dev/null | wc -l)
+        echo -e "    Wallet src  ${GREEN}present${RESET} ${DIM}($nsrc files in $ACC_SRC)${RESET}"
     else
-        echo -e "    Pin         ${RED}PINNED_SHA missing${RESET}"
-    fi
-    if [[ -d "$ACC_VENDOR_SRC/public_html" ]]; then
-        echo -e "    Vendored    ${GREEN}present${RESET} ${DIM}(integrity: menu 5)${RESET}"
-    else
-        echo -e "    Vendored    ${RED}MISSING — the repo is incomplete${RESET}"
+        echo -e "    Wallet src  ${RED}MISSING — the repo is incomplete${RESET}"
     fi
 
     echo ""
@@ -511,6 +504,13 @@ acc_status() {
         echo -e "    Files       ${GREEN}$nfiles${RESET} ${DIM}in $ACC_SITE_DIR${RESET}"
         if [[ -f "${ACC_SITE_DIR}.BUILD_INFO" ]]; then
             echo -e "    Built       ${DIM}$(grep -E '^built_utc=' "${ACC_SITE_DIR}.BUILD_INFO" | cut -d= -f2-)${RESET}"
+            local b_src
+            b_src=$(grep -E '^source_sha256=' "${ACC_SITE_DIR}.BUILD_INFO" \
+                    | cut -d= -f2-) || b_src=""
+            if [[ -n "$b_src" ]]; then
+                echo -e "    From src    ${DIM}${b_src:0:16}…${RESET}" \
+                        "${DIM}(sha256 of the src/ file list)${RESET}"
+            fi
             # Both of these are baked in at BUILD time, so a config change that
             # is not followed by a rebuild ships the OLD value to every visitor.
             # The onion is the dangerous one — an un-rebuilt site hands a
@@ -748,12 +748,12 @@ network_menu() {
         echo ""
         echo -e "  ${BOLD}Deploy${RESET}"
         echo -e "  ${GREEN}1${RESET}) Install / deploy      ${DIM}(site + gateway + nginx)${RESET}"
-        echo -e "  ${GREEN}2${RESET}) Rebuild site          ${DIM}(from vendor/ + patches/, offline)${RESET}"
+        echo -e "  ${GREEN}2${RESET}) Rebuild site          ${DIM}(from src/, offline)${RESET}"
         echo -e "  ${GREEN}3${RESET}) Gateway service       ${DIM}(status / start / stop / logs)${RESET}"
         echo -e "  ${GREEN}4${RESET}) Nginx, SSL & onion    ${DIM}(stock nginx + Let's Encrypt)${RESET}"
         echo ""
         echo -e "  ${BOLD}Source${RESET}"
-        echo -e "  ${GREEN}5${RESET}) Check upstream        ${DIM}(pin integrity + fixes to review)${RESET}"
+        echo -e "  ${GREEN}5${RESET}) Upstream              ${DIM}(no longer tracked)${RESET}"
         echo -e "  ${GREEN}6${RESET}) Build standalone HTML ${DIM}(offline artefact, send-only)${RESET}"
         echo ""
         echo -e "  ${GREEN}7${RESET}) Status"

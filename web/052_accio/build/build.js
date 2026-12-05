@@ -73,14 +73,24 @@ function listFiles(dir, base = dir) {
     }).sort(php.byteCompare);
 }
 
-// Everything a template's output can depend on: every src/ file (path and
-// bytes) and the build inputs. A template's version is derived from it (see
-// lib/resources.js).
+// The renderer's own code: build.js and lib/ (test/ cannot change an output).
+function rendererFiles() {
+    return ["build.js", ...listFiles(path.join(__dirname, "lib")).map((f) => "lib/" + f)];
+}
+
+// Everything a template's output can depend on: every src/ file, the
+// renderer's own code (path and bytes of each) and the build inputs. A
+// template's version is derived from it (see lib/resources.js). The renderer
+// is in it because a change there alone can change a template's bytes — the
+// workers embed the FILES table that lib/resources.js shapes — and a template
+// whose bytes change under an unchanged version is served `immutable` to
+// returning visitors as the old file.
 function treeKey(o) {
     const h = crypto.createHash("sha256");
-    for (const rel of listFiles(o.src)) {
-        h.update(rel + "\0").update(crypto.createHash("sha256").update(fs.readFileSync(path.join(o.src, rel))).digest()).update("\0");
-    }
+    const add = (label, file) => h.update(label + "\0")
+        .update(crypto.createHash("sha256").update(fs.readFileSync(file)).digest()).update("\0");
+    for (const rel of listFiles(o.src)) add(rel, path.join(o.src, rel));
+    for (const rel of rendererFiles()) add("build/" + rel, path.join(__dirname, rel));
     h.update(JSON.stringify({ domain: o.domain, https: o.https, onion: o.onion, year: o.year }));
     return h.digest("hex");
 }

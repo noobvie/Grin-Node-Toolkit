@@ -83,6 +83,7 @@ the oracle does not move on 1 January.
 | 2026-12-03 | PHP build of `src/` (the same tree, moved) | nothing moved: both manifests reproduced byte for byte (P4) |
 | 2026-12-03 | Node build (`build/build.js`), table versions | nothing moved: both manifests equal to the PHP build's, hosted (256 files) and standalone (`4b24a840…`) — the PHP build was then deleted (P5) |
 | 2026-12-03 | Node build, content versions | every `?N` cache-buster and every `"Version": N` in the workers' file table became content-derived (first 48 bits of sha256, decimal); 23 rendered files changed and nothing else in them, proven by normalising the numbers on both sides. The standalone page carries no versions and is unchanged (`4b24a840…`). Golden GREEN on both (P5, D23) |
+| 2026-12-04 | Node build, content versions | a template's version now also hashes the renderer's own code (`build/build.js` + `build/lib/`), because a renderer-only change can change a template's bytes (the workers embed the FILES table) and would otherwise ship under the old version to `immutable` caches. 12 rendered files changed, only in the template version numbers (normalised compare); standalone unchanged (`4b24a840…`). Golden GREEN on both (R5-1). From here on **any** edit to `build/build.js` or `build/lib/` (a comment included) moves the template versions and needs a re-record |
 
 The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
 overlay; that tree became `src/` the same day. No fixture has been re-recorded since.

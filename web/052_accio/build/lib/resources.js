@@ -20,8 +20,9 @@
 //   a template     its output differs per deployment and two of them (the slate
 //                  and output workers) embed this very table, so it cannot be
 //                  hashed from its own output. Its version hashes the whole
-//                  src/ tree plus the build inputs instead: any change anywhere
-//                  busts every template, never too few.
+//                  src/ tree, the renderer's own code and the build inputs
+//                  instead (treeKey in build.js): any change anywhere busts
+//                  every template, never too few.
 //
 // A standalone build prints neither versions nor hashes: everything is inlined,
 // so there is no second request to cache-bust and no fetch to verify.

@@ -902,35 +902,27 @@ aside.message > div > div > div > button.dangerous::before {
 }
 
 
-/* ── The four notification bars ──────────────────────────────────────────
- * cookie acceptance, install app, check for updates, maintenance. Identical
- * rulesets upstream, so identical here: white bar, black text -> chrome rail.
+/* ── The two notification bars ───────────────────────────────────────────
+ * cookie acceptance and install app. Identical rulesets upstream, so
+ * identical here: white bar, black text -> chrome rail.
  */
 section.cookieAcceptance,
-section.installApp,
-section.checkForUpdates,
-section.maintenanceNotification {
+section.installApp {
 	background: var(--acc-chrome);
 	box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--acc-line);
 }
 
 section.cookieAcceptance > div > p,
-section.installApp > div > p,
-section.checkForUpdates > div > p,
-section.maintenanceNotification > div > p {
+section.installApp > div > p {
 	color: var(--acc-ink);
 }
 
-section.cookieAcceptance > div > span::after,
-section.checkForUpdates > div > span::after,
-section.maintenanceNotification > div > span::after {
+section.cookieAcceptance > div > span::after {
 	color: var(--acc-dim);
 }
 
 section.cookieAcceptance > div > button,
-section.installApp > div > button,
-section.checkForUpdates > div > button,
-section.maintenanceNotification > div > button {
+section.installApp > div > button {
 	background: var(--acc-surface);
 	color: var(--acc-ink);
 	box-shadow: none;
@@ -939,27 +931,21 @@ section.maintenanceNotification > div > button {
 @media only screen and (any-hover: hover) {
 
 	section.cookieAcceptance > div > button:hover,
-	section.installApp > div > button:hover,
-	section.checkForUpdates > div > button:hover,
-	section.maintenanceNotification > div > button:hover {
+	section.installApp > div > button:hover {
 		background: var(--acc-surface-2);
 		color: var(--acc-accent);
 	}
 }
 
 section.cookieAcceptance > div > button:focus,
-section.installApp > div > button:focus,
-section.checkForUpdates > div > button:focus,
-section.maintenanceNotification > div > button:focus {
+section.installApp > div > button:focus {
 	background: var(--acc-surface-2);
 	color: var(--acc-accent);
 	box-shadow: var(--acc-ring);
 }
 
 section.cookieAcceptance > div > button:active,
-section.installApp > div > button:active,
-section.checkForUpdates > div > button:active,
-section.maintenanceNotification > div > button:active {
+section.installApp > div > button:active {
 	background: var(--acc-line);
 	color: var(--acc-ink);
 }
@@ -968,17 +954,14 @@ section.maintenanceNotification > div > button:active {
  * black alphas that vanish on a dark rail. */
 @media only screen and (max-width: 700px) {
 
-	section.checkForUpdates > div > button.remindMeLater,
 	section.installApp > div > button.remindMeLater {
 		color: var(--acc-faint);
 	}
 
-	section.checkForUpdates > div > button.remindMeLater:focus,
 	section.installApp > div > button.remindMeLater:focus {
 		color: var(--acc-dim);
 	}
 
-	section.checkForUpdates > div > button.remindMeLater:active,
 	section.installApp > div > button.remindMeLater:active {
 		color: var(--acc-ink);
 	}
@@ -986,7 +969,6 @@ section.maintenanceNotification > div > button:active {
 
 @media only screen and (max-width: 700px) and (any-hover: hover) {
 
-	section.checkForUpdates > div > button.remindMeLater:hover,
 	section.installApp > div > button.remindMeLater:hover {
 		color: var(--acc-dim);
 	}

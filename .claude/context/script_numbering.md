@@ -56,6 +56,8 @@ scripts/
        templates use `{{source.escape "arg"}}` and are LISTED in src/site.json (a
        "{{" in an unlisted .html/.js/.css fails the build). SRI hashes and ?N
        versions are computed from the bytes — edit a file, touch nothing else.
+       DELETE a file → drop its site.json entry in the same change and add it to
+       REMOVED in build/test/references.test.js (fails on any dangling reference).
        Translations live in src/i18n/<id>.json, stored ALREADY BRANDED. ⚠ The theme ("Orbital Dawn", S10) is
        ONE added stylesheet loaded LAST — styles/accio.css — plus three hooks;
        upstream's 21 stylesheets were not edited for it. It must

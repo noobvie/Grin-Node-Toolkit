@@ -102,3 +102,14 @@ resources.php        | deleted    | short form of Accio's backend/resources.php,
 languages/*.php      | deleted    | Accio's PHP translation tables, replaced by web/052_accio/src/i18n/*.json (2026-12-03); script052 as-built history
 errors/template.php  | deleted    | Accio's PHP error-page template, replaced by web/052_accio/src/errors/_layout.html (2026-12-03); script052 as-built history
 errors/*.html        | not-a-path | Accio's published error pages: build OUTPUT rendered from src/errors/_layout.html per src/errors/pages.json, never a repo file
+logo.js              | deleted    | Accio's 3D-logo script, deleted from web/052_accio/src/ (2026-12-04, rebuild P6); script052 docs record that it went
+scripts/logo.js      | deleted    | same file, with its folder
+tetris.js            | deleted    | Accio's Tetris easter egg, deleted with the 3D logo (2026-12-04, rebuild P6)
+tetris.css           | deleted    | its stylesheet, deleted with it
+styles/tetris.css    | deleted    | same file, with its folder
+styles/logo.css      | deleted    | the 3D logo's stylesheet, deleted with it (2026-12-04, rebuild P6)
+glMatrix-3.4.1.js    | deleted    | WebGL maths library used only by the 3D logo, deleted with it (2026-12-04, rebuild P6)
+check_for_updates.js | deleted    | Accio's update check, deleted (2026-12-04, rebuild P6); script052 docs and the audit record it
+scripts/check_for_updates.js | deleted | same file, with its folder
+styles/check_for_updates.css | deleted | its stylesheet, deleted with it
+scripts/maintenance_notification.js | deleted | Accio's never-shown maintenance notice, deleted (2026-12-04, rebuild P6)

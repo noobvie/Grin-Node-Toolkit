@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-04 — the leaf deletions: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links left `src/` (19 files; see *Deletion passes*). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -25,21 +25,21 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 | | |
 |---|---|
-| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. **Not built:** the optional deletion passes 2 and 3, and the A-11 / A-12 mechanisms |
+| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2 and the MWC/Epic half of pass 3 done 2026-12-04 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
 | Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
 | Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) are verifiable in `052_lib_vendor.sh`; their only write-up is memory `project_web_wallet_051_vs_055` |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
-| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03). Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
+| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03); **26 left in `src/`** after the 2026-12-04 deletions took five with them. Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | Server-side text is stored **already branded** in `src/i18n/<id>.json` (the build applies no phrase map). `scripts/language.js` still carries the 12-entry phrase map for strings that live in JS sources; it goes once those strings are edited directly. A new language must be branded before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
-| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **25 tests, 25 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-04). See *Site build (Node)* |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **27 tests, 27 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-04). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 256 files (`oracle/node_hosted.SHA256SUMS`): 27 rendered, 229 copied, 10 build-only excluded |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 237 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 212 copied, 10 build-only excluded (256 before the 2026-12-04 deletions) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
@@ -74,7 +74,9 @@ No change to this product may break these.
   ships a clearnet host to the user who picked "Onion Service".
 - **`gateway-state/` is durable state, not a cache** — losing it changes the receiving
   address of every wallet that ever connected.
-- **A deletion pass is a reduction, not an `rm`, and must never change how a slate is READ.**
+- **A deletion must never change how a slate is READ** — only what the wallet does about one.
+  A deleted file takes its `site.json` entry and every reference with it
+  (`build/test/references.test.js`).
 - Menu loops under `set -e`: every `case` dispatch `||`-guarded; no function ending in
   `[[ … ]] && cmd`.
 
@@ -99,6 +101,8 @@ The Node build reproduced the PHP output **byte for byte** (hosted 256 files and
 recorded as the P4 oracle) before versions changed; the one deliberate re-record that followed
 changed only `?N` / `"Version"` numbers in 23 rendered files — the standalone artefact is
 unchanged. Golden GREEN hosted + standalone, mainnet + testnet, after that re-record.
+
+**Deleting a file** from `src/` means deleting its `site.json` → `files` entry (and its `templates` entry, if any) in the same change — the build fails on an entry with no file — and every tag or string that names it. `build/test/references.test.js` builds the site and fails if any relative reference in a published `.html`/`.js`/`.css`/`.xml`/`.webmanifest` (quoted `./`/`../` paths, `url()`, the JSON FILES table) resolves to no published file, if a `site.json` entry or an attribution's licence path is unpublished, or if a published file names one of the files the rebuild deleted (its `REMOVED` list — add to it when deleting).
 
 The onion check in `build.js` is shape-only (`[a-z2-7]+.onion`); the 56-character v3 rule is
 enforced where the address is minted and served (`052_lib_nginx.sh`, `052_lib_gateway.sh`).
@@ -922,7 +926,7 @@ set.
   57/76/114/120/144/152/167/180 px (`rsvg-convert -w N -h N`), drop the PNGs into
   `patches/public_html/images/touch_icons/`, and restore the `TOUCH_ICONS` array.
 
-**2. The 3D logo is suppressed, not deleted.** `scripts/logo.js` renders a WebGL model from
+**2. The 3D logo is suppressed, not deleted.** *(Deleted 2026-12-04 — see *Deletion passes*; kept here as the record of why the suppression took two lines.)* `scripts/logo.js` renders a WebGL model from
 `./models/mwc.json` — upstream's MWC mark, spinning, on the wallet screen. There is no Grin
 model to swap in, so the design schedules it for deletion in the second deletion pass — but **that pass lands
 after launch**, which would mean launching Accio with a rotating MWC logo. Suppressed
@@ -966,7 +970,7 @@ Measured over the files that ship byte-for-byte (excluding `*.php`, `backend/`, 
 | 195 | Layer-3 identifiers — `Consensus.MWC_WALLET_TYPE`, MWC node URLs, `explorer.mwc.mw`, `web+mwc`, `"mwcmain"`, the `.mwc` CSS class | **Later deletion passes.** Unreachable: `getWalletType()` can no longer return MWC |
 | 25 | Our own `ACCIO PATCH` comments and the brand map itself | intended |
 | 16 | Source literals inside `getDefaultTranslation('… MWC Wallet …')` | rewritten at runtime; a user sees "Accio" |
-| 8 | Firefox / Chrome / Edge / Opera add-on store URLs in `application.js` | dormant — reachable only from inside a browser extension, which we do not ship. Revisit if one is ever built |
+| 8 | Firefox / Chrome / Edge / Opera add-on store URLs in `application.js` | dormant — reachable only from inside a browser extension, which we do not ship. **Deleted 2026-12-04** with the mobile-app release link |
 | 1 | The byte sequence `mwc` inside `font_awesome-5.15.4.woff2` | coincidence |
 | 1 | `privacy_policy.txt`'s credit sentence | **intended** |
 
@@ -981,7 +985,7 @@ the 195.
 - **This pin has no minified files.** All 252 `$files` entries are `"Minified" => FALSE`, so
   `getResource()` never rewrites a patched path to a `.min` variant our overlay did not
   produce. Worth re-checking after any upstream bump — it would silently bypass every patch.
-- **The MWC glyph font is no longer fetched.** `fonts/mwc/` holds the MimbleWimble Coin
+- **The MWC glyph font is no longer fetched.** *(The files were deleted 2026-12-04; the `.mwc`/`.epic` CSS rules stay until the MWC/Epic code that emits those classes goes.)* `fonts/mwc/` holds the MimbleWimble Coin
   currency symbol, and only `language.js`'s `case Consensus.MWC_WALLET_TYPE` renders it, so the
   `<link rel="preload">` and its stylesheet were two round trips on every visit for a glyph
   nothing can produce. Deleting the font *files* and the `.mwc` rule in `styles/common.css` is
@@ -1005,7 +1009,7 @@ the 195.
   existing `#7A00D9` theme — so the marks drop in with **zero CSS changes**. `BACKGROUND_COLOR`
   and `THEME_COLOR` are deliberately left as upstream set them.
 
-**`check_for_updates.js` is dead code in a hosted build.** Its three repointed URL pairs sit in
+**`check_for_updates.js` is dead code in a hosted build.** *(Deleted 2026-12-04, with its stylesheet, notice bar and hidden setting.)* Its three repointed URL pairs sit in
 the extension / mobile-app / `file://` branches; the hosted `else` sets no URL and *hides* the
 update-check setting entirely. Kept anyway — it costs one overlay file and it is correct if a
 standalone artefact is ever built — but do not expect to see it do anything on the VPS, and
@@ -1942,32 +1946,50 @@ the tree and still listed in `$files` (`FAVICONS` is empty, so nothing links to 
 with an explicit `<link rel="icon">` never falls back to `/favicon.ico` — but a direct fetch of
 that path still serves the bowtie). And `fonts/mwc/` is no longer linked from `index.html` yet
 remains in `$files`, so the service worker still precaches it. Both are file-deletion work,
-which is deletion-pass work; neither is user-visible.
+which is deletion-pass work; neither is user-visible. *(`fonts/mwc/` deleted 2026-12-04; `favicon.ico` is still there.)*
 
 Two knowingly accepted: `--acc-faint` on a panel is 3.6:1, used only for placeholders and
 disabled controls (WCAG exempts disabled, placeholders are advisory); and the toggle switch
 inherits the dark ink, which is inert because it carries no text — verified, it has no
 `content` and its knob is a `> span`.
 
-## Deletion passes (optional)
+## Deletion passes
 
-**S9's deletion passes are the one exception, and they are optional.** They are authorable
-offline like everything else, and pass 1 was, but the design gates them on *"the acceptance runs are green"* — i.e.
-on the acceptance session having happened. Pass 1 crossed that gate knowingly and paid for it in
-argument and static verification; **pass 2 should wait for a box**, because it is the pass that
-starts deleting files rather than reducing one.
+The S9 passes were gated on acceptance runs while upstream was pinned. Since the tree became
+ours (2026-12-03) they run as rebuild parts instead, each gated by golden staying GREEN and by
+`build/test/references.test.js` (the file-deletion check pass 2 was waiting for — see *Site
+build (Node)*).
 
-**Pass 2 — the 3D logo / Tetris.** `models/mwc.json`, `shaders/logo.frag`, `shaders/logo.vert`,
-`glMatrix`, `tetris.js`, `styles/tetris.css`, and the WebGL half of `logo.js` (already inert). These are leaf assets with no money-path reference, so this pass genuinely can delete
-files — and it is where the **file-deletion machinery** has to be built: removing a file from the
-stage, dropping its `$files` entry from `backend/resources.php`, and asserting that no staged
-file still calls `getResource()` on a path that no longer exists. That machinery was deliberately
-*not* built here, because this pass deletes no file and unused build machinery is worse than
-none.
+**Pass 2 — the 3D logo / Tetris: done 2026-12-04.** `scripts/logo.js`, `tetris.js`,
+`glMatrix-3.4.1.js` + licence (and its `ATTRIBUTIONS` entry), `models/mwc.json`,
+`shaders/logo.{vert,frag}`, `styles/logo.css`, `tetris.css`; the canvas container and the
+Tetris `<section>` in `index.html`; `Application`'s six `logo` calls. The SVG wordmark
+(`images/logo_big.svg` / `logo_small.svg`) is a separate thing and stays.
 
-**Pass 3 — non-Grin fonts.** `fonts/btc`, `fonts/eth`, `fonts/epic`, `fonts/mwc` and the `.mwc`
-rule in `styles/common.css`. The overlay already stopped *fetching* the MWC glyph font; this removes the
-files.
+**Pass 3 — non-Grin fonts: MWC + Epic done 2026-12-04.** `fonts/mwc/`, `fonts/epic/` (6 files,
+2 templates). **`fonts/btc` and `fonts/eth` stay:** they are the BTC/ETH price glyphs
+(`case Prices.BITCOIN_CURRENCY_NAME` / `ETHEREUM_CURRENCY_NAME` in `scripts/language.js`), live
+for as long as prices are. The `.mwc` / `.epic` rules in `styles/common.css` stay until the
+MWC/Epic code that emits those classes is deleted.
+
+**Also deleted 2026-12-04:** the update check (`scripts/check_for_updates.js`,
+`styles/check_for_updates.css`, its notice bar and its always-hidden setting row), the
+maintenance notice (`scripts/maintenance_notification.js`, its stylesheet and `<section>`, the
+`MAINTENANCE_START_TIME` constant, two translation keys — it could never show, the constant was
+pinned to 1970; the nginx 503 page, `errors/_maintenance.html`, is a different thing and
+stays), and the add-on store / mobile-app release links in `Application.setVerifySource()`.
+
+**Not a leaf, kept: `scripts/extension.js`.** Its name says browser extension, but
+`Extension.initialize()` is also what processes `?Request=Start Transaction&Recipient
+Address=…` — the URL the kept `web+grin` protocol handler opens (`ProtocolHandler.HANDLER_URL`).
+The dead extension-only branches elsewhere (`Common.isExtension()` wording variants in
+`about_section.js`, `application.js`, `cookie_acceptance.js`) are still in the tree.
+
+**Not done yet: the hardware wallet.** Live code (WebUSB / Web Bluetooth), not a leaf: 567
+references outside its own five files, most on the money path (`api.js` 231, `wallet.js` 81,
+`wallets.js` 39, `slate.js` 38, `slatepack.js` 25), including the `secretKeyOrHardwareWallet`
+parameters and `HardwareWallet.NO_TEXT` default arguments of `Slate` / `Slatepack` methods.
+Its own part, after these leaves.
 
 ## Acceptance runs owed (S2)
 

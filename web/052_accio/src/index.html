@@ -632,31 +632,8 @@
 	<link rel="preload" as="image" href="{{res.html "./images/logo_small.svg"}}" onerror="processLoadingError(this, true);" type="image/svg+xml" fetchpriority="high">
 	<link rel="preload" as="font" href="{{res.html "./fonts/open_sans/open_sans-1.10.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
 	<link rel="preload" as="font" href="{{res.html "./fonts/open_sans/open_sans_semibold-1.10.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
-	{{!-- ACCIO PATCH — the MWC glyph font is not preloaded.
-
-	     fonts/mwc/ holds the MimbleWimble Coin currency symbol, and the only
-	     thing that renders it is the `case Consensus.MWC_WALLET_TYPE` arm of
-	     the currency-symbol switch in scripts/language.js. getWalletType()
-	     can no longer return that value, so the font is unreachable and this
-	     preload was two round trips on every visit for a glyph nothing can
-	     produce. The Grin symbol comes from fonts/grin/, still preloaded below.
-
-	     Deleting the font FILES (and the .mwc rule in styles/common.css) is
-	     S9's third deletion pass; this only stops fetching them. --}}	<link rel="preload" as="font" href="{{res.html "./fonts/grin/grin.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
-	{{!-- ACCIO PATCH — nor is the Epic glyph font, for the same reason.
-
-	     Added by the R8 review, which found the argument above had been
-	     applied to one of two identical cases. `class="epic"` is emitted at
-	     exactly one place in scripts/language.js, inside
-	     `case Consensus.EPIC_WALLET_TYPE` — the third arm of the same switch
-	     whose MWC arm the note above retires, and just as unreachable now
-	     getWalletType() answers Grin unconditionally.
-
-	     The BTC and ETH fonts below STAY, and the difference is the switch
-	     they hang off: those two are `case Prices.BITCOIN_CURRENCY_NAME` /
-	     `ETHEREUM_CURRENCY_NAME`, the arms just below it, which is the fiat
-	     price display and has nothing to do with the wallet type. Both are
-	     live. --}}	<link rel="preload" as="font" href="{{res.html "./fonts/btc/btc.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
+	<link rel="preload" as="font" href="{{res.html "./fonts/grin/grin.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
+	<link rel="preload" as="font" href="{{res.html "./fonts/btc/btc.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
 	<link rel="preload" as="font" href="{{res.html "./fonts/eth/eth.woff2"}}" onerror="processLoadingError(this, true);" type="font/woff2" fetchpriority="high" crossorigin="anonymous">
 	<link rel="preload" as="style" href="{{res.html "./styles/normalize.css-8.0.1.css"}}" onerror="processLoadingError(this, true);" type="text/css" fetchpriority="high">
 	<link rel="preload" as="style" href="{{res.html "./fonts/open_sans/open_sans.css"}}" onerror="processLoadingError(this, true);" type="text/css" fetchpriority="high">
@@ -1452,7 +1429,7 @@
 					display: none;
 				}
 				
-				div.maintenanceNotification, div.cookieAcceptance, div.installApp, div.checkForUpdates {
+				div.cookieAcceptance, div.installApp {
 					display: none;
 				}
 				
@@ -1514,14 +1491,6 @@
 <body class="loading" spellcheck="false"><!--
 	--><div><!--
 		--><div><!--
-			--><section class="maintenanceNotification hide noFocus"><!--
-				--><div class="maintenanceNotification"><!--
-					--><span></span><!--
-					--><button><!--
-						--><span class="translatable" data-text="{{dt.html "OK"}}">{{t.html "OK"}}</span><!--
-					--></button><!--
-				--></div><!--
-			--></section><!--
 			--><main><!--
 				--><div class="language normalTransitionSpeed hide"><!--
 					--><div><!--
@@ -1543,9 +1512,6 @@
 					--></div><!--
 				--></div><!--
 				--><div class="locked"><!--
-					--><div class="logo hide notLoaded"><!--
-						--><canvas></canvas><!--
-					--></div><!--
 					--><div class="loading"><!--
 						--><div class="logo"></div><!--
 						--><div class="spinner"><!--
@@ -2190,17 +2156,6 @@
 													--><span></span><!--
 												--></div><!--
 											--></div><!--
-											--><div class="setting translatable" data-setting="Enable Checking For Updates" data-text="{{dt.html "Enables automatically checking for updates and displaying when a new version is available"}}" title="{{t.html "Enables automatically checking for updates and displaying when a new version is available"}}"><!--
-												--><p><!--
-													--><span class="translatable" data-text="{{dt.html "Automatically check for updates"}}">{{t.html "Automatically check for updates"}}</span><!--
-												--></p><!--
-												--><span class="dots"></span><!--
-												--><div class="value" data-type="boolean"><!--
-													--><button data-private><!--
-														--><span></span><!--
-													--></button><!--
-												--></div><!--
-											--></div><!--
 											--><h3 class="translatable" data-text="{{dt.html "Node Settings"}}">{{t.html "Node Settings"}}</h3><!--
 											--><div class="setting translatable" data-setting="Use Custom Node" data-text="{{dt.html "Uses a custom node instead of the default nodes"}}" title="{{t.html "Uses a custom node instead of the default nodes"}}"><!--
 												--><p><!--
@@ -2485,10 +2440,6 @@
 					--></div><!--
 				--></div><!--
 			--></aside><!--
-			--><section class="tetris hide"><!--
-				--><canvas><!--
-				--></canvas><!--
-			--></section><!--
 			--><section class="cookieAcceptance hide noFocus"><!--
 				--><div class="cookieAcceptance"><!--
 					--><span></span><!--
@@ -2504,17 +2455,6 @@
 					--><p class="translatable" data-text="{{dt.html "Install the Accio app?"}}">{{t.html "Install the Accio app?"}}</p><!--
 					--><button class="installNow"><!--
 						--><span class="translatable" data-text="{{dt.html "Install Now"}}">{{t.html "Install Now"}}</span><!--
-					--></button><!--
-					--><button class="remindMeLater translatable" data-text="{{dt.html "Remind me later"}}" title="{{t.html "Remind me later"}}"><!--
-						--><span class="translatable" data-text="{{dt.html "Remind me later"}}">{{t.html "Remind me later"}}</span><!--
-					--></button><!--
-				--></div><!--
-			--></section><!--
-			--><section class="checkForUpdates hide noFocus"><!--
-				--><div class="checkForUpdates"><!--
-					--><span></span><!--
-					--><button class="downloadNow"><!--
-						--><span class="translatable" data-text="{{dt.html "Download Now"}}">{{t.html "Download Now"}}</span><!--
 					--></button><!--
 					--><button class="remindMeLater translatable" data-text="{{dt.html "Remind me later"}}" title="{{t.html "Remind me later"}}"><!--
 						--><span class="translatable" data-text="{{dt.html "Remind me later"}}">{{t.html "Remind me later"}}</span><!--
@@ -2538,8 +2478,6 @@
 	          the note beside the removed preload in <head>. --}}<!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./fonts/btc/btc.css"}}" integrity="{{sri.html "./fonts/btc/btc.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./fonts/eth/eth.css"}}" integrity="{{sri.html "./fonts/eth/eth.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
-	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/tetris.css"}}" integrity="{{sri.html "./styles/tetris.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
-	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/logo.css"}}" integrity="{{sri.html "./styles/logo.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/application.css"}}" integrity="{{sri.html "./styles/application.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/unlocked.css"}}" integrity="{{sri.html "./styles/unlocked.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/sections.css"}}" integrity="{{sri.html "./styles/sections.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
@@ -2552,10 +2490,8 @@
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/send_payment_section.css"}}" integrity="{{sri.html "./styles/send_payment_section.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/log_section.css"}}" integrity="{{sri.html "./styles/log_section.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/message.css"}}" integrity="{{sri.html "./styles/message.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
-	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/check_for_updates.css"}}" integrity="{{sri.html "./styles/check_for_updates.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/install_app.css"}}" integrity="{{sri.html "./styles/install_app.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/cookie_acceptance.css"}}" integrity="{{sri.html "./styles/cookie_acceptance.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
-	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/maintenance_notification.css"}}" integrity="{{sri.html "./styles/maintenance_notification.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/language.css"}}" integrity="{{sri.html "./styles/language.css"}}" onerror="processLoadingError(this, true);" onload="processLoadingError(this);"><!--
 	-->{{!-- ACCIO PATCH — "Orbital Dawn", the Accio theme, added as the LAST
 	          stylesheet on the page. Order is the whole mechanism: it repeats
@@ -2591,9 +2527,6 @@
 		
 		// Background color
 		var BACKGROUND_COLOR = "{{const.js "BACKGROUND_COLOR"}}";
-		
-		// Maintenance start time
-		var MAINTENANCE_START_TIME = "{{const.js "MAINTENANCE_START_TIME"}}";
 		
 		// Version number
 		var VERSION_NUMBER = "{{const.js "VERSION_NUMBER"}}";
@@ -2708,7 +2641,6 @@
 	--><script src="{{res.html "./scripts/language.js"}}" integrity="{{sri.html "./scripts/language.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);"></script><!--
 	--><script src="{{res.html "./scripts/extension.js"}}" integrity="{{sri.html "./scripts/extension.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);"></script><!--
 	--><script src="{{res.html "./scripts/JSONBigNumber-1.1.1.js"}}" integrity="{{sri.html "./scripts/JSONBigNumber-1.1.1.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
-	--><script src="{{res.html "./scripts/glMatrix-3.4.1.js"}}" integrity="{{sri.html "./scripts/glMatrix-3.4.1.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/BLAKE2b-0.0.2.js"}}" integrity="{{sri.html "./scripts/BLAKE2b-0.0.2.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/Ed25519-0.0.22.js"}}" integrity="{{sri.html "./scripts/Ed25519-0.0.22.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/X25519-0.0.23.js"}}" integrity="{{sri.html "./scripts/X25519-0.0.23.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
@@ -2771,7 +2703,6 @@
 	--><script src="{{res.html "./scripts/wallets.js"}}" integrity="{{sri.html "./scripts/wallets.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/listener.js"}}" integrity="{{sri.html "./scripts/listener.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/interaction.js"}}" integrity="{{sri.html "./scripts/interaction.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
-	--><script src="{{res.html "./scripts/check_for_updates.js"}}" integrity="{{sri.html "./scripts/check_for_updates.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/install_app.js"}}" integrity="{{sri.html "./scripts/install_app.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/focus.js"}}" integrity="{{sri.html "./scripts/focus.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/caps_lock.js"}}" integrity="{{sri.html "./scripts/caps_lock.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
@@ -2791,9 +2722,6 @@
 	--><script src="{{res.html "./scripts/unlocked.js"}}" integrity="{{sri.html "./scripts/unlocked.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/version.js"}}" integrity="{{sri.html "./scripts/version.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/cookie_acceptance.js"}}" integrity="{{sri.html "./scripts/cookie_acceptance.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
-	--><script src="{{res.html "./scripts/maintenance_notification.js"}}" integrity="{{sri.html "./scripts/maintenance_notification.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
-	--><script src="{{res.html "./scripts/tetris.js"}}" integrity="{{sri.html "./scripts/tetris.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
-	--><script src="{{res.html "./scripts/logo.js"}}" integrity="{{sri.html "./scripts/logo.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/qrcode-generator-1.4.4.js"}}" integrity="{{sri.html "./scripts/qrcode-generator-1.4.4.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/automatic_lock.js"}}" integrity="{{sri.html "./scripts/automatic_lock.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--
 	--><script src="{{res.html "./scripts/wake_lock.js"}}" integrity="{{sri.html "./scripts/wake_lock.js"}}" type="application/javascript" charset="UTF-8" onerror="processLoadingError(this, true);" defer="true"></script><!--

@@ -74,10 +74,6 @@ class Application {
 			
 			// Create version
 			this.version = new Version(this, this.message);
-			
-			// Create maintenance notification
-			this.maintenanceNotification = new MaintenanceNotification();
-			
 			// Create cookie acceptance
 			this.cookieAcceptance = new CookieAcceptance();
 			
@@ -92,10 +88,7 @@ class Application {
 			
 			// Create wake lock
 			this.wakeLock = new WakeLock();
-			
-			// Create logo
-			this.logo = new Logo(this, this.message, this.wakeLock);
-			
+
 			// Create sections
 			this.sections = new Sections(this.settings, this.message, this.version);
 			
@@ -104,10 +97,6 @@ class Application {
 			
 			// Create unlocked
 			this.unlocked = new Unlocked(this, this.bodyDisplay, this.unlockedDisplay, this.settings, this.message, this.focus, this.wallets, this.node, this.listener, this.automaticLock, this.transactions, this.sections, this.scroll, this.wakeLock, this.clipboard, this.prices);
-			
-			// Create check for updates
-			this.checkForUpdates = new CheckForUpdates(this.unlocked, this.settings, this.cookieAcceptance);
-			
 			// Set node incompatible message shown
 			this.nodeIncompatibleMessageShown = false;
 			
@@ -2177,10 +2166,7 @@ class Application {
 											
 										// Hide create display children
 										self.createDisplay.children().addClass("hide");
-										
-										// Hide logo
-										self.logo.hide();
-										
+
 										// Hide info display
 										self.infoDisplay.addClass("hide");
 										
@@ -2457,10 +2443,7 @@ class Application {
 						
 								// Hide unlock display children
 								self.unlockDisplay.children().addClass("hide");
-								
-								// Hide logo
-								self.logo.hide();
-								
+
 								// Hide info display
 								self.infoDisplay.addClass("hide");
 
@@ -6890,162 +6873,8 @@ class Application {
 		// Set verify source
 		setVerifySource() {
 		
-			// Check if is an extension
-			if(Common.isExtension() === true) {
-			
-				// Check if using the Firefox extension
-				if(typeof browser !== "undefined" && browser["runtime"]["id"] === "{d783f67c-4dea-4d64-bfc2-1d4a6057babe}") {
-				
-					// Set message
-					var message = Language.getDefaultTranslation('Make sure that you installed this extension for free from MWC Wallet\'s official browser extension listing on the Firefox Add-ons site at %1$m');
-					
-					// Set message arguments
-					var messageArguments = [
-					
-						[
-							// Text
-							"https://addons.mozilla.org/en-US/firefox/addon/mwc-wallet",
-							
-							// URL
-							"https://addons.mozilla.org/en-US/firefox/addon/mwc-wallet",
-							
-							// Is external
-							true,
-							
-							// Is blob
-							false
-						]
-					];
-				}
-				
-				// Otherwise check if using the Chrome extension
-				else if(typeof chrome !== "undefined" && chrome["runtime"]["id"] === "ahhdnimkkpkmclgcnbchlgijhmieongp") {
-				
-					// Set message
-					var message = Language.getDefaultTranslation('Make sure that you installed this extension for free from MWC Wallet\'s official browser extension listing on the Chrome Web Store at %1$m');
-					
-					// Set message arguments
-					var messageArguments = [
-					
-						[
-							// Text
-							"https://chromewebstore.google.com/detail/mwc-wallet/ahhdnimkkpkmclgcnbchlgijhmieongp",
-							
-							// URL
-							"https://chromewebstore.google.com/detail/mwc-wallet/ahhdnimkkpkmclgcnbchlgijhmieongp",
-							
-							// Is external
-							true,
-							
-							// Is blob
-							false
-						]
-					];
-				}
-				
-				// Otherwise check if using the Edge extension
-				else if(typeof chrome !== "undefined" && chrome["runtime"]["id"] === "nhfjkjhonhcjengnbaplabipoajnlmjm") {
-				
-					// Set message
-					var message = Language.getDefaultTranslation('Make sure that you installed this extension for free from MWC Wallet\'s official browser extension listing on the Edge Add-ons site at %1$m');
-					
-					// Set message arguments
-					var messageArguments = [
-					
-						[
-							// Text
-							"https://microsoftedge.microsoft.com/addons/detail/mwc-wallet/nhfjkjhonhcjengnbaplabipoajnlmjm",
-							
-							// URL
-							"https://microsoftedge.microsoft.com/addons/detail/mwc-wallet/nhfjkjhonhcjengnbaplabipoajnlmjm",
-							
-							// Is external
-							true,
-							
-							// Is blob
-							false
-						]
-					];
-				}
-				
-				// Otherwise check if using the Opera extension
-				else if(typeof chrome !== "undefined" && chrome["runtime"]["id"] === "iaagomomhleebihpbgbnlbbfaeomeoof") {
-				
-					// Set message
-					var message = Language.getDefaultTranslation('Make sure that you installed this extension for free from MWC Wallet\'s official browser extension listing on the Opera addons store at %1$m');
-					
-					// Set message arguments
-					var messageArguments = [
-					
-						[
-							// Text
-							"https://addons.opera.com/extensions/details/mwc-wallet",
-							
-							// URL
-							"https://addons.opera.com/extensions/details/mwc-wallet",
-							
-							// Is external
-							true,
-							
-							// Is blob
-							false
-						]
-					];
-				}
-				
-				// Otherwise
-				else {
-				
-					// Set message
-					var message = Language.getDefaultTranslation('Make sure that you downloaded this extension for free from MWC Wallet\'s official browser extension releases at %1$m');
-					
-					// Set message arguments
-					var messageArguments = [
-					
-						[
-							// Text
-							"https://github.com/NicolasFlamel1/MWC-Wallet-Browser-Extension/releases",
-							
-							// URL
-							"https://github.com/NicolasFlamel1/MWC-Wallet-Browser-Extension/releases",
-							
-							// Is external
-							true,
-							
-							// Is blob
-							false
-						]
-					];
-				}
-			}
-			
-			// Otherwise check if is a mobile app
-			else if(Common.isMobileApp() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('Make sure that you downloaded this app for free from MWC Wallet\'s official mobile app releases at %1$m');
-				
-				// Set message arguments
-				var messageArguments = [
-				
-					[
-						// Text
-						"https://github.com/NicolasFlamel1/MWC-Wallet-Mobile-App/releases",
-						
-						// URL
-						"https://github.com/NicolasFlamel1/MWC-Wallet-Mobile-App/releases",
-						
-						// Is external
-						true,
-						
-						// Is blob
-						false
-					]
-				];
-			}
-			
-			// Otherwise check if is an app
-			else if(Common.isApp() === true) {
+			// Check if is an app
+			if(Common.isApp() === true) {
 			
 				// Set message
 				var message = Language.getDefaultTranslation('Make sure that you installed this app for free from MWC Wallet\'s official site at %1$m');
@@ -7146,17 +6975,7 @@ class Application {
 			
 			// Hide loading display spinner
 			this.loadingDisplay.children("div.spinner").addClass("hide");
-			
-			// Allow showing logo
-			this.logo.allowShowing();
-			
-			// Check if splash screen isn't showing
-			if(this.bodyDisplay.hasClass("splashScreen") === false) {
-			
-				// Show logo
-				this.logo.show();
-			}
-			
+
 			// Set self
 			var self = this;
 			
@@ -7205,13 +7024,7 @@ class Application {
 							// Clear focus on input
 							focusOnInput = false;
 						}
-						
-						// Show maintenance notification
-						self.maintenanceNotification.show();
-						
-						// Show check for updates
-						self.checkForUpdates.show();
-						
+
 						// Display to show form transition end or timeout event
 						displayToShow.children("form").transitionEndOrTimeout(function() {
 						
@@ -7261,9 +7074,6 @@ class Application {
 								
 								// Allow transitions
 								self.bodyDisplay.removeClass("splashScreen");
-								
-								// Show logo
-								self.logo.show();
 							}
 							
 						}, "opacity");
@@ -7437,10 +7247,7 @@ class Application {
 				
 					// Show display to show children
 					displayToShow.children().removeClass("hide");
-					
-					// Show logo
-					self.logo.show();
-					
+
 					// Show info display
 					self.infoDisplay.removeClass("hide");
 					

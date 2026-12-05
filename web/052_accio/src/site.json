@@ -6,7 +6,6 @@
             "Updated default Grin nodes.",
             "Fixes loading site with Brave browser."
         ],
-        "MAINTENANCE_START_TIME": "01 Jan 1970 00:00:00 UTC",
         "COPYRIGHT_YEAR": 2022,
         "THEME_COLOR": "#0F1226",
         "BACKGROUND_COLOR": "#080A16",
@@ -30,11 +29,9 @@
         "styles/section.css",
         "styles/unlocked.css",
         "fonts/btc/btc.css",
-        "fonts/epic/epic.css",
         "fonts/eth/eth.css",
         "fonts/font_awesome/font_awesome.css",
         "fonts/grin/grin.css",
-        "fonts/mwc/mwc.css",
         "fonts/open_sans/open_sans.css"
     ],
     "build_only": [
@@ -110,21 +107,6 @@
             "cache": true,
             "sri": true
         },
-        "./fonts/mwc/mwc.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": false
-        },
-        "./fonts/mwc/mwc.woff": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./fonts/mwc/mwc.woff2": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./fonts/grin/grin.css": {
             "versioned": true,
             "cache": true,
@@ -136,21 +118,6 @@
             "sri": true
         },
         "./fonts/grin/grin.woff2": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./fonts/epic/epic.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": false
-        },
-        "./fonts/epic/epic.woff": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./fonts/epic/epic.woff2": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -281,16 +248,6 @@
             "sri": true
         },
         "./scripts/instance.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/tetris.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/logo.js": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -466,11 +423,6 @@
             "sri": true
         },
         "./scripts/interaction.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/glMatrix-3.4.1.js": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -705,17 +657,7 @@
             "cache": true,
             "sri": true
         },
-        "./scripts/maintenance_notification.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./scripts/install_app.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/check_for_updates.js": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -1125,17 +1067,7 @@
             "cache": true,
             "sri": true
         },
-        "./styles/maintenance_notification.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./styles/install_app.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./styles/check_for_updates.css": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -1150,32 +1082,7 @@
             "cache": true,
             "sri": true
         },
-        "./styles/tetris.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./styles/logo.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./styles/accio.css": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./shaders/logo.frag": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./shaders/logo.vert": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./models/mwc.json": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -1211,11 +1118,6 @@
             "sri": true
         },
         "./fonts/font_awesome/Font Awesome license.txt": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/glMatrix license.txt": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -1356,11 +1258,6 @@
             "URL": "https://fontawesome.com",
             "License Path": "./fonts/font_awesome/Font Awesome license.txt",
             "License Type": "Font Awesome Free License"
-        },
-        "glMatrix": {
-            "URL": "https://github.com/toji/gl-matrix",
-            "License Path": "./scripts/glMatrix license.txt",
-            "License Type": "MIT License"
         },
         "hi-base32": {
             "URL": "https://github.com/emn178/hi-base32",

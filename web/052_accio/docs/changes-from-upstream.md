@@ -21,13 +21,13 @@ no marker; the table records them instead.
 | `backend/language.php` | ✅ | brand phrase map + branding of the translation table |
 | `backend/resources.php` | ✅ | SVG-only icon lists, the licence file entry, the upstream credit, the `$files` entry for the theme, and `THEME_COLOR` / `BACKGROUND_COLOR` |
 | `errors/template.php` | ✅ | one added line — the theme, so the eight error pages nginx serves are the same wallet |
-| `index.html` | ✅ | dead MWC/Epic fonts, Grin-only wallet-type select, Donate removed, the theme linked last |
+| `index.html` | ✅ | Grin-only wallet-type select, Donate removed, the theme linked last (the dead MWC/Epic font notes went with the fonts, 2026-12-04) |
 | `styles/accio.css` | ✅ | **added, not replaced.** "Orbital Dawn" — the Accio theme. Loaded last so it beats upstream's colours on source order; nothing in `styles/` is edited, so the upstream diff stays readable |
 | `scripts/about_section.js` | ✅ | our source-code and contact links |
-| `scripts/check_for_updates.js` | ✅ | our repository; the standalone no longer checks |
+| ~~`scripts/check_for_updates.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with its stylesheet, notice bar and setting. It was: our repository; the standalone no longer checks |
 | `scripts/consensus.js` | ✅ | Grin forced as the wallet type, before any override |
 | `scripts/language.js` | ✅ | client twin of the brand map |
-| `scripts/logo.js` | ✅ | the 3D MWC mark never initialises |
+| ~~`scripts/logo.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with `tetris.js`, glMatrix, `models/`, `shaders/` and their stylesheets. It was: the 3D MWC mark never initialises |
 | `scripts/mqs.js` | ✅ | S9 pass 1 — the MQS transport reduced to its external surface |
 | `scripts/node.js` | ✅ | our node first in both failover lists |
 | `site.webmanifest` | ✅ | SVG icon, Grin-only protocol handlers |

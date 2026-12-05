@@ -598,9 +598,7 @@ class Language {
 					// must NOT be remapped — it is the target of the MWC Wallet
 					// credit in ATTRIBUTIONS, and rewriting it would point our
 					// one attribution link at ourselves.
-					"https://github.com/NicolasFlamel1/MWC-Wallet-Standalone/releases": Language.SOURCE_CODE_URL + "/releases",
-					"https://github.com/NicolasFlamel1/MWC-Wallet-Browser-Extension/releases": Language.SOURCE_CODE_URL + "/releases",
-					"https://github.com/NicolasFlamel1/MWC-Wallet-Mobile-App/releases": Language.SOURCE_CODE_URL + "/releases"
+					"https://github.com/NicolasFlamel1/MWC-Wallet-Standalone/releases": Language.SOURCE_CODE_URL + "/releases"
 				};
 			}
 

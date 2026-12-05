@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -2004,14 +2004,17 @@ wallets — removed, and how to port them back" (last commit holding it: `1f138b
 - **Call sites:** every one folded under what a software wallet always has —
   `getHardwareType()` is null, `isHardwareConnected()` is false, no hardware error is ever
   produced, a provided secret key is always a `Uint8Array`. The arm a software wallet takes is
-  kept verbatim, **at its old indentation** (the re-indent is R6b). The hardware-only members of
+  kept verbatim. A separate whitespace-only change then moved each kept arm to its new depth
+  (leading tabs only; the acorn token stream of every file identical before and after, golden
+  unchanged), so every statement again sits one tab inside its block, as upstream wrote it. The hardware-only members of
   `Wallet`, `Wallets`, `Application`, `Message` and `Unlocked` are deleted, including
   `Wallet.CONNECT_EVENT` / `DISCONNECT_EVENT` and `Wallet.getCoinbaseProof()` (nothing else
   produced or called them) and the hardware-only trailing parameters of
   `Slate.applyOffset` / `addParticipant` / `finalize` / `createPartialSignature` and
   `Slatepack.decodeSlatepack` / `encodeSlatepack` (no caller passed them).
-- **Money path, proven deletion-only:** `git diff --diff-algorithm=minimal` against `1f138b0`,
-  with the three renames below applied to the old side: `api.js` −9,176 / +8, `slate.js`
+- **Money path, proven deletion-only:** `git diff --diff-algorithm=minimal` of the deletion
+  commit (`5990830`, before the re-indent) against `1f138b0`, with the three renames below
+  applied to the old side: `api.js` −9,176 / +8, `slate.js`
   −226 / +6, `slatepack.js` −231 / +3, `wallet.js` −1,183 / +14, `wallets.js` −733 / +15. Every
   added line is a reshape: an `else if` that became `if` or `else` once the hardware arm before
   it went, the comment above such a line, a signature or a call without the hardware parameter,

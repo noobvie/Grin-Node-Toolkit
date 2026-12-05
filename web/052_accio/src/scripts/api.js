@@ -342,105 +342,105 @@ class Api {
 																		
 																				// Get using provided identifier
 																				var usingProvidedIdentifier = identifier !== Identifier.NO_IDENTIFIER && wallet.getLastIdentifier() !== Wallet.NO_LAST_IDENTIFIER && wallet.getLastIdentifier().includesValue(identifier) === true;
+																			
+																				// Return wallet building coinbase
+																				return wallet.buildCoinbase(fees, height, identifier, Wallet.NO_PROOF).then(function(coinbase) {
 																				
-																					// Return wallet building coinbase
-																					return wallet.buildCoinbase(fees, height, identifier, Wallet.NO_PROOF).then(function(coinbase) {
-																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																							// Check if using provided identifier
-																							if(usingProvidedIdentifier === true) {
-																							
-																								// Resolve coinbase
-																								resolve(coinbase);
-																							}
-																							
-																							// Otherwise
-																							else {
+																					// Check if cancel didn't occur
+																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																				
+																						// Check if using provided identifier
+																						if(usingProvidedIdentifier === true) {
 																						
-																								// Return getting a transaction with the coinbase's commit
-																								return self.transactions.getTransaction(wallet.getWalletType(), wallet.getNetworkType(), coinbase[Wallet.COINBASE_COMMIT_INDEX]).then(function(transaction) {
-																								
-																									// Check if cancel didn't occur
-																									if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																								
-																										// Check if a transaction with the same commit doesn't exist
-																										if(transaction === Transactions.NO_TRANSACTION_FOUND) {
-																								
-																											// Resolve coinbase
-																											resolve(coinbase);
-																										}
-																										
-																										// Otherwise
-																										else {
-																										
-																											// Return building coinbase
-																											return buildCoinbase().then(function(coinbase) {
-																											
-																												// Check if cancel didn't occur
-																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																											
-																													// Resolve coinbase
-																													resolve(coinbase);
-																												}
-																				
-																												// Otherwise
-																												else {
-																												
-																													// Reject JSON-RPC internal error error response
-																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																												}
-																											
-																											// Catch errors
-																											}).catch(function(error) {
-																											
-																												// Check if cancel didn't occur
-																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																											
-																													// Reject error
-																													reject(error);
-																												}
-																				
-																												// Otherwise
-																												else {
-																												
-																													// Reject JSON-RPC internal error error response
-																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																												}
-																											});
-																										}
+																							// Resolve coinbase
+																							resolve(coinbase);
+																						}
+																						
+																						// Otherwise
+																						else {
+																					
+																							// Return getting a transaction with the coinbase's commit
+																							return self.transactions.getTransaction(wallet.getWalletType(), wallet.getNetworkType(), coinbase[Wallet.COINBASE_COMMIT_INDEX]).then(function(transaction) {
+																							
+																								// Check if cancel didn't occur
+																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																							
+																									// Check if a transaction with the same commit doesn't exist
+																									if(transaction === Transactions.NO_TRANSACTION_FOUND) {
+																							
+																										// Resolve coinbase
+																										resolve(coinbase);
 																									}
-																				
+																									
 																									// Otherwise
 																									else {
 																									
-																										// Reject JSON-RPC internal error error response
-																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																										// Return building coinbase
+																										return buildCoinbase().then(function(coinbase) {
+																										
+																											// Check if cancel didn't occur
+																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																										
+																												// Resolve coinbase
+																												resolve(coinbase);
+																											}
+																			
+																											// Otherwise
+																											else {
+																											
+																												// Reject JSON-RPC internal error error response
+																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																											}
+																										
+																										// Catch errors
+																										}).catch(function(error) {
+																										
+																											// Check if cancel didn't occur
+																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																										
+																												// Reject error
+																												reject(error);
+																											}
+																			
+																											// Otherwise
+																											else {
+																											
+																												// Reject JSON-RPC internal error error response
+																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																											}
+																										});
 																									}
-																									
-																								// Catch errors
-																								}).catch(function(error) {
+																								}
+																			
+																								// Otherwise
+																								else {
 																								
 																									// Reject JSON-RPC internal error error response
 																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																								});
-																							}
+																								}
+																								
+																							// Catch errors
+																							}).catch(function(error) {
+																							
+																								// Reject JSON-RPC internal error error response
+																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																							});
 																						}
-																				
-																						// Otherwise
-																						else {
-																						
-																							// Reject JSON-RPC internal error error response
-																							reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																						}
-																					
-																					// Catch errors
-																					}).catch(function(error) {
+																					}
+																			
+																					// Otherwise
+																					else {
 																					
 																						// Reject JSON-RPC internal error error response
 																						reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																					});
+																					}
+																				
+																				// Catch errors
+																				}).catch(function(error) {
+																				
+																					// Reject JSON-RPC internal error error response
+																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																				});
 																			}
 																			
 																			// Otherwise
@@ -451,41 +451,41 @@ class Api {
 																			}
 																		});
 																	};
-																
-																		// Return building a coinbase
-																		return buildCoinbase().then(function(coinbase) {
+															
+																	// Return building a coinbase
+																	return buildCoinbase().then(function(coinbase) {
+																	
+																		// Check if cancel didn't occur
+																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																	
+																			// Resolve coinbase
+																			resolve(coinbase);
+																		}
 																		
-																			// Check if cancel didn't occur
-																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																		// Otherwise
+																		else {
 																		
-																				// Resolve coinbase
-																				resolve(coinbase);
-																			}
-																			
-																			// Otherwise
-																			else {
-																			
-																				// Reject JSON-RPC internal error error response
-																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																			}
+																			// Reject JSON-RPC internal error error response
+																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																		}
+																	
+																	// Catch errors
+																	}).catch(function(error) {
+																	
+																		// Check if cancel didn't occur
+																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																	
+																			// Reject error
+																			reject(error);
+																		}
 																		
-																		// Catch errors
-																		}).catch(function(error) {
+																		// Otherwise
+																		else {
 																		
-																			// Check if cancel didn't occur
-																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																		
-																				// Reject error
-																				reject(error);
-																			}
-																			
-																			// Otherwise
-																			else {
-																			
-																				// Reject JSON-RPC internal error error response
-																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																			}
-																		});
+																			// Reject JSON-RPC internal error error response
+																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																		}
+																	});
 																}
 																			
 																// Otherwise
@@ -640,71 +640,71 @@ class Api {
 																			
 																			// Check if Slatepack is encrypted
 																			if(Slatepack.isEncryptedSlatepack(slatepack) === true) {
-																		
-																					// Return getting wallet's Tor secret key
-																					return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+																	
+																				// Return getting wallet's Tor secret key
+																				return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+																				
+																					// Check if cancel didn't occur
+																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																						
-																							// Return decoding the Slatepack
-																							return Slatepack.decodeSlatepack(slatepack, secretKey).then(function(slate) {
-																							
-																								// Securely clear secret key
-																								secretKey.fill(0);
-																								
-																								// Check if cancel didn't occur
-																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																								
-																									// Resolve the slate
-																									resolve(slate);
-																								}
-																								
-																								// Otherwise
-																								else {
-																								
-																									// Reject JSON-RPC internal error error response
-																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																								}
-																							
-																							// Catch errors
-																							}).catch(function(error) {
-																							
-																								// Securely clear secret key
-																								secretKey.fill(0);
-																								
-																								// Check if cancel didn't occur
-																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																								
-																									// Reject JSON-RPC invalid parameters error response
-																									reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Decoding failed')));
-																								}
-																								
-																								// Otherwise
-																								else {
-																								
-																									// Reject JSON-RPC internal error error response
-																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																								}
-																							});
-																						}
-																						
-																						// Otherwise
-																						else {
+																						// Return decoding the Slatepack
+																						return Slatepack.decodeSlatepack(slatepack, secretKey).then(function(slate) {
 																						
 																							// Securely clear secret key
 																							secretKey.fill(0);
+																							
+																							// Check if cancel didn't occur
+																							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																							
+																								// Resolve the slate
+																								resolve(slate);
+																							}
+																							
+																							// Otherwise
+																							else {
+																							
+																								// Reject JSON-RPC internal error error response
+																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																							}
 																						
-																							// Reject JSON-RPC internal error error response
-																							reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																						}
+																						// Catch errors
+																						}).catch(function(error) {
+																						
+																							// Securely clear secret key
+																							secretKey.fill(0);
+																							
+																							// Check if cancel didn't occur
+																							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																							
+																								// Reject JSON-RPC invalid parameters error response
+																								reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Decoding failed')));
+																							}
+																							
+																							// Otherwise
+																							else {
+																							
+																								// Reject JSON-RPC internal error error response
+																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																							}
+																						});
+																					}
 																					
-																					// Catch errors
-																					}).catch(function(error) {
+																					// Otherwise
+																					else {
+																					
+																						// Securely clear secret key
+																						secretKey.fill(0);
 																					
 																						// Reject JSON-RPC internal error error response
 																						reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																					});
+																					}
+																				
+																				// Catch errors
+																				}).catch(function(error) {
+																				
+																					// Reject JSON-RPC internal error error response
+																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																				});
 																			}
 																			
 																			// Otherwise
@@ -1129,248 +1129,248 @@ class Api {
 																											
 																												// Check if slate has payment proof
 																												if(slate.hasPaymentProof() === true) {
+																										
+																													// Check if the slate's sender and receiver address are the same
+																													if(slate.getReceiverAddress() === slate.getSenderAddress()) {
+																													
+																														// Check wallet type
+																														switch(Consensus.getWalletType()) {
+																														
+																															// MWC or EPIC wallet
+																															case Consensus.MWC_WALLET_TYPE:
+																															case Consensus.EPIC_WALLET_TYPE:
+																													
+																																// Return getting Tor proof address
+																																return wallet.getTorProofAddress().then(function(proofAddress) {
+																																
+																																	// Check if cancel didn't occur
+																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																
+																																		// Set slate's receiver address to the proof address
+																																		slate.setReceiverAddress(proofAddress);
+																																	
+																																		// Resolve proof address
+																																		resolve(proofAddress);
+																																	}
+																																	
+																																	// Otherwise
+																																	else {
+																																	
+																																		// Reject JSON-RPC internal error error response
+																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																	}
+																																
+																																// Catch errors
+																																}).catch(function(error) {
+																																
+																																	// Reject JSON-RPC internal error error response
+																																	reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																});
+																															
+																															// GRIN wallet
+																															case Consensus.GRIN_WALLET_TYPE:
+																															
+																																// Return getting Slatepack proof address
+																																return wallet.getSlatepackProofAddress().then(function(proofAddress) {
+																																
+																																	// Check if cancel didn't occur
+																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																
+																																		// Set slate's receiver address to the proof address
+																																		slate.setReceiverAddress(proofAddress);
+																																	
+																																		// Resolve proof address
+																																		resolve(proofAddress);
+																																	}
+																																	
+																																	// Otherwise
+																																	else {
+																																	
+																																		// Reject JSON-RPC internal error error response
+																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																	}
+																																
+																																// Catch errors
+																																}).catch(function(error) {
+																																
+																																	// Reject JSON-RPC internal error error response
+																																	reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																});
+																														}
+																													}
+																													
+																													// Otherwise
+																													else {
+																													
+																														// Check wallet type
+																														switch(Consensus.getWalletType()) {
+																														
+																															// MWC wallet
+																															case Consensus.MWC_WALLET_TYPE:
 																											
-																														// Check if the slate's sender and receiver address are the same
-																														if(slate.getReceiverAddress() === slate.getSenderAddress()) {
-																														
-																															// Check wallet type
-																															switch(Consensus.getWalletType()) {
-																															
-																																// MWC or EPIC wallet
-																																case Consensus.MWC_WALLET_TYPE:
-																																case Consensus.EPIC_WALLET_TYPE:
-																														
-																																	// Return getting Tor proof address
-																																	return wallet.getTorProofAddress().then(function(proofAddress) {
+																																// Check receiver address length
+																																switch(slate.getReceiverAddress()["length"]) {
+																																
+																																	// Tor address length
+																																	case Tor.ADDRESS_LENGTH:
 																																	
-																																		// Check if cancel didn't occur
-																																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																	
-																																			// Set slate's receiver address to the proof address
-																																			slate.setReceiverAddress(proofAddress);
+																																		// Return getting Tor proof address
+																																		return wallet.getTorProofAddress().then(function(proofAddress) {
 																																		
-																																			// Resolve proof address
-																																			resolve(proofAddress);
-																																		}
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																		
-																																		// Otherwise
-																																		else {
+																																				// Resolve proof address
+																																				resolve(proofAddress);
+																																			}
+																																			
+																																			// Otherwise
+																																			else {
+																																			
+																																				// Reject JSON-RPC internal error error response
+																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																			}
+																																		
+																																		// Catch errors
+																																		}).catch(function(error) {
 																																		
 																																			// Reject JSON-RPC internal error error response
 																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																		}
+																																		});
 																																	
-																																	// Catch errors
-																																	}).catch(function(error) {
+																																	// MQS address length
+																																	case Mqs.ADDRESS_LENGTH:
 																																	
-																																		// Reject JSON-RPC internal error error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																	});
-																																
-																																// GRIN wallet
-																																case Consensus.GRIN_WALLET_TYPE:
-																																
-																																	// Return getting Slatepack proof address
-																																	return wallet.getSlatepackProofAddress().then(function(proofAddress) {
-																																	
-																																		// Check if cancel didn't occur
-																																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																	
-																																			// Set slate's receiver address to the proof address
-																																			slate.setReceiverAddress(proofAddress);
+																																		// Return getting MQS proof address
+																																		return wallet.getMqsProofAddress().then(function(proofAddress) {
 																																		
-																																			// Resolve proof address
-																																			resolve(proofAddress);
-																																		}
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																		
-																																		// Otherwise
-																																		else {
+																																				// Resolve proof address
+																																				resolve(proofAddress);
+																																			}
+																																			
+																																			// Otherwise
+																																			else {
+																																			
+																																				// Reject JSON-RPC internal error error response
+																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																			}
+																																		
+																																		// Catch errors
+																																		}).catch(function(error) {
 																																		
 																																			// Reject JSON-RPC internal error error response
 																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																		}
+																																		});
 																																	
-																																	// Catch errors
-																																	}).catch(function(error) {
+																																	// Default
+																																	default:
 																																	
-																																		// Reject JSON-RPC internal error error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																	});
-																															}
-																														}
-																														
-																														// Otherwise
-																														else {
-																														
-																															// Check wallet type
-																															switch(Consensus.getWalletType()) {
+																																		// Reject JSON-RPC invalid parameters error response
+																																		reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
+																																		
+																																		// Break
+																																		break;
+																																}
+																																
+																																// Break
+																																break;
 																															
-																																// MWC wallet
-																																case Consensus.MWC_WALLET_TYPE:
-																												
-																																	// Check receiver address length
-																																	switch(slate.getReceiverAddress()["length"]) {
-																																	
-																																		// Tor address length
-																																		case Tor.ADDRESS_LENGTH:
-																																		
-																																			// Return getting Tor proof address
-																																			return wallet.getTorProofAddress().then(function(proofAddress) {
-																																			
-																																				// Check if cancel didn't occur
-																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																			
-																																					// Resolve proof address
-																																					resolve(proofAddress);
-																																				}
-																																				
-																																				// Otherwise
-																																				else {
-																																				
-																																					// Reject JSON-RPC internal error error response
-																																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																				}
-																																			
-																																			// Catch errors
-																																			}).catch(function(error) {
-																																			
-																																				// Reject JSON-RPC internal error error response
-																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			});
-																																		
-																																		// MQS address length
-																																		case Mqs.ADDRESS_LENGTH:
-																																		
-																																			// Return getting MQS proof address
-																																			return wallet.getMqsProofAddress().then(function(proofAddress) {
-																																			
-																																				// Check if cancel didn't occur
-																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																			
-																																					// Resolve proof address
-																																					resolve(proofAddress);
-																																				}
-																																				
-																																				// Otherwise
-																																				else {
-																																				
-																																					// Reject JSON-RPC internal error error response
-																																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																				}
-																																			
-																																			// Catch errors
-																																			}).catch(function(error) {
-																																			
-																																				// Reject JSON-RPC internal error error response
-																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			});
-																																		
-																																		// Default
-																																		default:
-																																		
-																																			// Reject JSON-RPC invalid parameters error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																			
-																																			// Break
-																																			break;
-																																	}
-																																	
-																																	// Break
-																																	break;
+																															// GRIN wallet
+																															case Consensus.GRIN_WALLET_TYPE:
+																															
+																																// Check receiver address length
+																																switch(slate.getReceiverAddress()["length"]) {
 																																
-																																// GRIN wallet
-																																case Consensus.GRIN_WALLET_TYPE:
-																																
-																																	// Check receiver address length
-																																	switch(slate.getReceiverAddress()["length"]) {
+																																	// Slatepack address length
+																																	case Slatepack.ADDRESS_LENGTH:
 																																	
-																																		// Slatepack address length
-																																		case Slatepack.ADDRESS_LENGTH:
+																																		// Return getting Slatepack proof address
+																																		return wallet.getSlatepackProofAddress().then(function(proofAddress) {
 																																		
-																																			// Return getting Slatepack proof address
-																																			return wallet.getSlatepackProofAddress().then(function(proofAddress) {
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																		
+																																				// Resolve proof address
+																																				resolve(proofAddress);
+																																			}
 																																			
-																																				// Check if cancel didn't occur
-																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																			
-																																					// Resolve proof address
-																																					resolve(proofAddress);
-																																				}
-																																				
-																																				// Otherwise
-																																				else {
-																																				
-																																					// Reject JSON-RPC internal error error response
-																																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																				}
-																																			
-																																			// Catch errors
-																																			}).catch(function(error) {
+																																			// Otherwise
+																																			else {
 																																			
 																																				// Reject JSON-RPC internal error error response
 																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			});
+																																			}
 																																		
-																																		// Default
-																																		default:
+																																		// Catch errors
+																																		}).catch(function(error) {
 																																		
-																																			// Reject JSON-RPC invalid parameters error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																			
-																																			// Break
-																																			break;
-																																	}
+																																			// Reject JSON-RPC internal error error response
+																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																		});
 																																	
-																																	// Break
-																																	break;
+																																	// Default
+																																	default:
+																																	
+																																		// Reject JSON-RPC invalid parameters error response
+																																		reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
+																																		
+																																		// Break
+																																		break;
+																																}
 																																
-																																// EPIC wallet
-																																case Consensus.EPIC_WALLET_TYPE:
-																												
-																																	// Check receiver address length
-																																	switch(slate.getReceiverAddress()["length"]) {
+																																// Break
+																																break;
+																															
+																															// EPIC wallet
+																															case Consensus.EPIC_WALLET_TYPE:
+																											
+																																// Check receiver address length
+																																switch(slate.getReceiverAddress()["length"]) {
+																																
+																																	// Tor address length
+																																	case Tor.ADDRESS_LENGTH:
 																																	
-																																		// Tor address length
-																																		case Tor.ADDRESS_LENGTH:
+																																		// Return getting Tor proof address
+																																		return wallet.getTorProofAddress().then(function(proofAddress) {
 																																		
-																																			// Return getting Tor proof address
-																																			return wallet.getTorProofAddress().then(function(proofAddress) {
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																		
+																																				// Resolve proof address
+																																				resolve(proofAddress);
+																																			}
 																																			
-																																				// Check if cancel didn't occur
-																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																			
-																																					// Resolve proof address
-																																					resolve(proofAddress);
-																																				}
-																																				
-																																				// Otherwise
-																																				else {
-																																				
-																																					// Reject JSON-RPC internal error error response
-																																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																				}
-																																			
-																																			// Catch errors
-																																			}).catch(function(error) {
+																																			// Otherwise
+																																			else {
 																																			
 																																				// Reject JSON-RPC internal error error response
 																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			});
+																																			}
 																																		
-																																		// Default
-																																		default:
+																																		// Catch errors
+																																		}).catch(function(error) {
 																																		
-																																			// Reject JSON-RPC invalid parameters error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																			
-																																			// Break
-																																			break;
-																																	}
+																																			// Reject JSON-RPC internal error error response
+																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																		});
 																																	
-																																	// Break
-																																	break;
-																															}
+																																	// Default
+																																	default:
+																																	
+																																		// Reject JSON-RPC invalid parameters error response
+																																		reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
+																																		
+																																		// Break
+																																		break;
+																																}
+																																
+																																// Break
+																																break;
 																														}
+																													}
 																												}
 																												
 																												// Otherwise
@@ -1536,41 +1536,41 @@ class Api {
 																																	}
 																																});
 																															};
+																														
+																															// Return building output
+																															return buildOutput().then(function(output) {
 																															
-																																// Return building output
-																																return buildOutput().then(function(output) {
+																																// Check if cancel didn't occur
+																																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																															
+																																	// Resolve output
+																																	resolve(output);
+																																}
 																																
-																																	// Check if cancel didn't occur
-																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																// Otherwise
+																																else {
 																																
-																																		// Resolve output
-																																		resolve(output);
-																																	}
-																																	
-																																	// Otherwise
-																																	else {
-																																	
-																																		// Reject JSON-RPC internal error error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																	}
+																																	// Reject JSON-RPC internal error error response
+																																	reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																}
+																															
+																															// Catch errors
+																															}).catch(function(error) {
+																															
+																																// Check if cancel didn't occur
+																																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																
-																																// Catch errors
-																																}).catch(function(error) {
+																																	// Reject error
+																																	reject(error);
+																																}
 																																
-																																	// Check if cancel didn't occur
-																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																	
-																																		// Reject error
-																																		reject(error);
-																																	}
-																																	
-																																	// Otherwise
-																																	else {
-																																	
-																																		// Reject JSON-RPC internal error error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																	}
-																																});
+																																// Otherwise
+																																else {
+																																
+																																	// Reject JSON-RPC internal error error response
+																																	reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																}
+																															});
 																														}
 																														
 																														// Otherwise
@@ -1619,9 +1619,84 @@ class Api {
 																																	
 																																		// Check if cancel didn't occur
 																																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																	
-																																				// Get approval
-																																				var getApproval = function() {
+																																
+																																			// Get approval
+																																			var getApproval = function() {
+																																			
+																																				// Return promise
+																																				return new Promise(function(resolve, reject) {
+																																				
+																																					// Check if cancel didn't occur
+																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																					
+																																						// Check if slate was sent from self
+																																						if(self.currentSlateSendId !== Api.NO_CURRENT_SLATE_SEND_ID && Common.arraysAreEqualTimingSafe(slate.getId().getData(), self.currentSlateSendId.getData()) === true) {
+																																						
+																																							// Resolve
+																																							resolve();
+																																						}
+																																						
+																																						// Otherwise check if automatically approving receiving payments
+																																						else if(self.automaticallyApproveReceivingPayments === true) {
+																																						
+																																							// Resolve
+																																							resolve();
+																																						}
+																																						
+																																						// Otherwise
+																																						else {
+																																						
+																																							// Show application approve receiving payment message
+																																							return self.application.showApproveReceivingPaymentMessage(wallet, slate, allowUnlock, preventMessages, cancelOccurred).then(function() {
+																																							
+																																								// Check if cancel didn't occur
+																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																								
+																																									// Resolve
+																																									resolve();
+																																								}
+																																								
+																																								// Otherwise
+																																								else {
+																																								
+																																									// Reject JSON-RPC internal error error response
+																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																								}
+																																							
+																																							// Catch errors
+																																							}).catch(function(error) {
+																																							
+																																								// Check if cancel didn't occur
+																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																								
+																																									// Reject error
+																																									reject(error);
+																																								}
+																																								
+																																								// Otherwise
+																																								else {
+																																								
+																																									// Reject JSON-RPC internal error error response
+																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																								}
+																																							});
+																																						}
+																																					}
+																																						
+																																					// Otherwise
+																																					else {
+																																					
+																																						// Reject JSON-RPC internal error error response
+																																						reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																					}
+																																				});
+																																			};
+																																			
+																																			// Return getting approval
+																																			return getApproval().then(function() {
+																																			
+																																				// Get secret key
+																																				var getSecretKey = function() {
 																																				
 																																					// Return promise
 																																					return new Promise(function(resolve, reject) {
@@ -1629,60 +1704,84 @@ class Api {
 																																						// Check if cancel didn't occur
 																																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																						
-																																							// Check if slate was sent from self
-																																							if(self.currentSlateSendId !== Api.NO_CURRENT_SLATE_SEND_ID && Common.arraysAreEqualTimingSafe(slate.getId().getData(), self.currentSlateSendId.getData()) === true) {
+																																							// Return getting sum from wallet's sum
+																																							return wallet.getSum(
 																																							
-																																								// Resolve
-																																								resolve();
-																																							}
-																																							
-																																							// Otherwise check if automatically approving receiving payments
-																																							else if(self.automaticallyApproveReceivingPayments === true) {
-																																							
-																																								// Resolve
-																																								resolve();
-																																							}
-																																							
-																																							// Otherwise
-																																							else {
-																																							
-																																								// Show application approve receiving payment message
-																																								return self.application.showApproveReceivingPaymentMessage(wallet, slate, allowUnlock, preventMessages, cancelOccurred).then(function() {
+																																								// Outputs
+																																								[output],
 																																								
-																																									// Check if cancel didn't occur
-																																									if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																								// Inputs
+																																								[]
+																																							
+																																							).then(function(sum) {
+																																							
+																																								// Check if cancel didn't occur
+																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																								
+																																									// Check if slate is compact
+																																									if(slate.isCompact() === true) {
 																																									
-																																										// Resolve
-																																										resolve();
+																																										// Return applying offset to slate
+																																										return slate.applyOffset(sum).then(function(offset) {
+																																										
+																																											// Check if cancel didn't occur
+																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																											
+																																												// Securely clear sum
+																																												sum.fill(0);
+																																												
+																																												// Resolve offset
+																																												resolve(offset);
+																																											}
+																																											
+																																											// Otherwise
+																																											else {
+																																											
+																																												// Securely clear sum and offset
+																																												sum.fill(0);
+																																												offset.fill(0);
+																																											
+																																												// Reject JSON-RPC internal error error response
+																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																											}
+																																											
+																																										// Catch errors
+																																										}).catch(function(error) {
+																																										
+																																											// Securely clear sum
+																																											sum.fill(0);
+																																										
+																																											// Reject JSON-RPC internal error error response
+																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																										});
 																																									}
 																																									
 																																									// Otherwise
 																																									else {
-																																									
-																																										// Reject JSON-RPC internal error error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																									}
 																																								
-																																								// Catch errors
-																																								}).catch(function(error) {
+																																										// Resolve sum
+																																										resolve(sum);
+																																									}
+																																								}
+																																					
+																																								// Otherwise
+																																								else {
 																																								
-																																									// Check if cancel didn't occur
-																																									if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																									
-																																										// Reject error
-																																										reject(error);
-																																									}
-																																									
-																																									// Otherwise
-																																									else {
-																																									
-																																										// Reject JSON-RPC internal error error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																									}
-																																								});
-																																							}
+																																									// Securely clear sum
+																																									sum.fill(0);
+																																								
+																																									// Reject JSON-RPC internal error error response
+																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																								}
+																																							
+																																							// Catch errors
+																																							}).catch(function(error) {
+																																							
+																																								// Reject JSON-RPC internal error error response
+																																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																							});
 																																						}
-																																							
+																																						
 																																						// Otherwise
 																																						else {
 																																						
@@ -1691,162 +1790,23 @@ class Api {
 																																						}
 																																					});
 																																				};
+																																
+																																				// Return getting secret key
+																																				return getSecretKey().then(function(secretKey) {
 																																				
-																																				// Return getting approval
-																																				return getApproval().then(function() {
-																																				
-																																					// Get secret key
-																																					var getSecretKey = function() {
+																																					// Check if cancel didn't occur
+																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																					
-																																						// Return promise
-																																						return new Promise(function(resolve, reject) {
+																																						// Check if creating a secret nonce was successful
+																																						var secretNonce = Secp256k1Zkp.createSecretNonce();
 																																						
-																																							// Check if cancel didn't occur
-																																							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																							
-																																								// Return getting sum from wallet's sum
-																																								return wallet.getSum(
-																																								
-																																									// Outputs
-																																									[output],
-																																									
-																																									// Inputs
-																																									[]
-																																								
-																																								).then(function(sum) {
-																																								
-																																									// Check if cancel didn't occur
-																																									if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																									
-																																										// Check if slate is compact
-																																										if(slate.isCompact() === true) {
-																																										
-																																											// Return applying offset to slate
-																																											return slate.applyOffset(sum).then(function(offset) {
-																																											
-																																												// Check if cancel didn't occur
-																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																												
-																																													// Securely clear sum
-																																													sum.fill(0);
-																																													
-																																													// Resolve offset
-																																													resolve(offset);
-																																												}
-																																												
-																																												// Otherwise
-																																												else {
-																																												
-																																													// Securely clear sum and offset
-																																													sum.fill(0);
-																																													offset.fill(0);
-																																												
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												}
-																																												
-																																											// Catch errors
-																																											}).catch(function(error) {
-																																											
-																																												// Securely clear sum
-																																												sum.fill(0);
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											});
-																																										}
-																																										
-																																										// Otherwise
-																																										else {
-																																									
-																																											// Resolve sum
-																																											resolve(sum);
-																																										}
-																																									}
+																																						if(secretNonce !== Secp256k1Zkp.OPERATION_FAILED) {
 																																						
-																																									// Otherwise
-																																									else {
-																																									
-																																										// Securely clear sum
-																																										sum.fill(0);
-																																									
-																																										// Reject JSON-RPC internal error error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																									}
-																																								
-																																								// Catch errors
-																																								}).catch(function(error) {
-																																								
-																																									// Reject JSON-RPC internal error error response
-																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																								});
-																																							}
+																																							// Check if slate is compact
+																																							if(slate.isCompact() === true) {
 																																							
-																																							// Otherwise
-																																							else {
-																																							
-																																								// Reject JSON-RPC internal error error response
-																																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																							}
-																																						});
-																																					};
-																																	
-																																					// Return getting secret key
-																																					return getSecretKey().then(function(secretKey) {
-																																					
-																																						// Check if cancel didn't occur
-																																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																						
-																																							// Check if creating a secret nonce was successful
-																																							var secretNonce = Secp256k1Zkp.createSecretNonce();
-																																							
-																																							if(secretNonce !== Secp256k1Zkp.OPERATION_FAILED) {
-																																							
-																																								// Check if slate is compact
-																																								if(slate.isCompact() === true) {
-																																								
-																																									// Check if combining the slate's offset with the offset failed
-																																									if(slate.combineOffsets(offset) === false) {
-																																									
-																																										// Securely clear the secret nonce and secret key
-																																										secretNonce.fill(0);
-																																										secretKey.fill(0);
-																																									
-																																										// Reject JSON-RPC internal error error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																										
-																																										// Return
-																																										return;
-																																									}
-																																								}
-																																						
-																																								// Return adding participant to slate
-																																								return slate.addParticipant(secretKey, secretNonce, SlateParticipant.NO_MESSAGE, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function() {
-																																								
-																																									// Check if cancel didn't occur
-																																									if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																									
-																																										// Securely clear the secret nonce and secret key
-																																										secretNonce.fill(0);
-																																										secretKey.fill(0);
-																																								
-																																										// Resolve
-																																										resolve();
-																																									}
-																																							
-																																									// Otherwise
-																																									else {
-																																									
-																																										// Securely clear the secret nonce and secret key
-																																										secretNonce.fill(0);
-																																										secretKey.fill(0);
-																																									
-																																										// Reject JSON-RPC internal error error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																									}
-																																								
-																																								// Catch errors
-																																								}).catch(function(error) {
+																																								// Check if combining the slate's offset with the offset failed
+																																								if(slate.combineOffsets(offset) === false) {
 																																								
 																																									// Securely clear the secret nonce and secret key
 																																									secretNonce.fill(0);
@@ -1854,20 +1814,49 @@ class Api {
 																																								
 																																									// Reject JSON-RPC internal error error response
 																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																								});
+																																									
+																																									// Return
+																																									return;
+																																								}
 																																							}
-																																						
-																																							// Otherwise
-																																							else {
+																																					
+																																							// Return adding participant to slate
+																																							return slate.addParticipant(secretKey, secretNonce, SlateParticipant.NO_MESSAGE, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function() {
 																																							
-																																								// Securely clear the secret key
+																																								// Check if cancel didn't occur
+																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																								
+																																									// Securely clear the secret nonce and secret key
+																																									secretNonce.fill(0);
+																																									secretKey.fill(0);
+																																							
+																																									// Resolve
+																																									resolve();
+																																								}
+																																						
+																																								// Otherwise
+																																								else {
+																																								
+																																									// Securely clear the secret nonce and secret key
+																																									secretNonce.fill(0);
+																																									secretKey.fill(0);
+																																								
+																																									// Reject JSON-RPC internal error error response
+																																									reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																								}
+																																							
+																																							// Catch errors
+																																							}).catch(function(error) {
+																																							
+																																								// Securely clear the secret nonce and secret key
+																																								secretNonce.fill(0);
 																																								secretKey.fill(0);
 																																							
 																																								// Reject JSON-RPC internal error error response
 																																								reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																							}
+																																							});
 																																						}
-																																						
+																																					
 																																						// Otherwise
 																																						else {
 																																						
@@ -1877,24 +1866,17 @@ class Api {
 																																							// Reject JSON-RPC internal error error response
 																																							reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
 																																						}
+																																					}
 																																					
-																																					// Catch errors
-																																					}).catch(function(error) {
+																																					// Otherwise
+																																					else {
 																																					
-																																						// Check if cancel didn't occur
-																																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																						
-																																							// Reject error
-																																							reject(error);
-																																						}
-																														
-																																						// Otherwise
-																																						else {
-																																						
-																																							// Reject JSON-RPC internal error error response
-																																							reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																						}
-																																					});
+																																						// Securely clear the secret key
+																																						secretKey.fill(0);
+																																					
+																																						// Reject JSON-RPC internal error error response
+																																						reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																					}
 																																				
 																																				// Catch errors
 																																				}).catch(function(error) {
@@ -1913,6 +1895,24 @@ class Api {
 																																						reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
 																																					}
 																																				});
+																																			
+																																			// Catch errors
+																																			}).catch(function(error) {
+																																			
+																																				// Check if cancel didn't occur
+																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																				
+																																					// Reject error
+																																					reject(error);
+																																				}
+																												
+																																				// Otherwise
+																																				else {
+																																				
+																																					// Reject JSON-RPC internal error error response
+																																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																				}
+																																			});
 																																		}
 																																		
 																																		// Otherwise
@@ -1951,60 +1951,60 @@ class Api {
 																																							
 																																								// Check if a Slatepack is provided and it's encrypted
 																																								if(typeof data["params"][Api.RECEIVE_TRANSACTION_SLATE_PARAMETER_INDEX] === "string" && Slatepack.isEncryptedSlatepack(data["params"][Api.RECEIVE_TRANSACTION_SLATE_PARAMETER_INDEX]) === true) {
-																																							
-																																										// Return getting wallet's Tor secret key
-																																										return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+																																						
+																																									// Return getting wallet's Tor secret key
+																																									return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+																																									
+																																										// Check if cancel didn't occur
+																																										if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																										
-																																											// Check if cancel didn't occur
-																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																											
-																																												// Return encoding the serialized slate
-																																												return Slatepack.encodeSlatepack(serializedSlate, secretKey, Slatepack.getSlatepackSenderPublicKey(data["params"][Api.RECEIVE_TRANSACTION_SLATE_PARAMETER_INDEX])).then(function(slatepack) {
-																																												
-																																													// Securely clear secret key
-																																													secretKey.fill(0);
-																																													
-																																													// Check if cancel didn't occur
-																																													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																													
-																																														// Resolve the Slatepack
-																																														resolve(slatepack);
-																																													}
-																																													
-																																													// Otherwise
-																																													else {
-																																													
-																																														// Reject JSON-RPC internal error error response
-																																														reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																													}
-																																												
-																																												// Catch errors
-																																												}).catch(function(error) {
-																																												
-																																													// Securely clear secret key
-																																													secretKey.fill(0);
-																																													
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												});
-																																											}
-																																											
-																																											// Otherwise
-																																											else {
+																																											// Return encoding the serialized slate
+																																											return Slatepack.encodeSlatepack(serializedSlate, secretKey, Slatepack.getSlatepackSenderPublicKey(data["params"][Api.RECEIVE_TRANSACTION_SLATE_PARAMETER_INDEX])).then(function(slatepack) {
 																																											
 																																												// Securely clear secret key
 																																												secretKey.fill(0);
+																																												
+																																												// Check if cancel didn't occur
+																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																												
+																																													// Resolve the Slatepack
+																																													resolve(slatepack);
+																																												}
+																																												
+																																												// Otherwise
+																																												else {
+																																												
+																																													// Reject JSON-RPC internal error error response
+																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																												}
 																																											
+																																											// Catch errors
+																																											}).catch(function(error) {
+																																											
+																																												// Securely clear secret key
+																																												secretKey.fill(0);
+																																												
 																																												// Reject JSON-RPC internal error error response
 																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											}
+																																											});
+																																										}
 																																										
-																																										// Catch errors
-																																										}).catch(function(error) {
+																																										// Otherwise
+																																										else {
+																																										
+																																											// Securely clear secret key
+																																											secretKey.fill(0);
 																																										
 																																											// Reject JSON-RPC internal error error response
 																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																										});
+																																										}
+																																									
+																																									// Catch errors
+																																									}).catch(function(error) {
+																																									
+																																										// Reject JSON-RPC internal error error response
+																																										reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																									});
 																																								}
 																																								
 																																								// Otherwise
@@ -2108,175 +2108,175 @@ class Api {
 																																				
 																																					// Check if cancel didn't occur
 																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																				
-																																							// Check wallet type
-																																							switch(Consensus.getWalletType()) {
+																																			
+																																						// Check wallet type
+																																						switch(Consensus.getWalletType()) {
+																																						
+																																							// MWC wallet
+																																							case Consensus.MWC_WALLET_TYPE:
+																																			
+																																								// Check receiver address length
+																																								switch(slate.getReceiverAddress()["length"]) {
+																																								
+																																									// Tor address length
+																																									case Tor.ADDRESS_LENGTH:
+																																									
+																																										// Return wallet building Tor payment proof
+																																										return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
+																																										
+																																											// Check if cancel didn't occur
+																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																										
+																																												// Resolve payment proof
+																																												resolve(paymentProof);
+																																											}
+																																											
+																																											// Otherwise
+																																											else {
+																																											
+																																												// Reject JSON-RPC internal error error response
+																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																											}
+																																										
+																																										// Catch errors
+																																										}).catch(function(error) {
+																																										
+																																											// Reject JSON-RPC internal error error response
+																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																										});
+																																									
+																																									// MQS address length
+																																									case Mqs.ADDRESS_LENGTH:
+																																									
+																																										// Return wallet building MQS payment proof
+																																										return wallet.buildMqsPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
+																																										
+																																											// Check if cancel didn't occur
+																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																										
+																																												// Resolve payment proof
+																																												resolve(paymentProof);
+																																											}
+																																											
+																																											// Otherwise
+																																											else {
+																																											
+																																												// Reject JSON-RPC internal error error response
+																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																											}
+																																										
+																																										// Catch errors
+																																										}).catch(function(error) {
+																																										
+																																											// Reject JSON-RPC internal error error response
+																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																										});
+																																									
+																																									// Default
+																																									default:
+																																									
+																																										// Reject JSON-RPC invalid parameters error response
+																																										reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
+																																										
+																																										// Break
+																																										break;
+																																								}
+																																								
+																																								// Break
+																																								break;
 																																							
-																																								// MWC wallet
-																																								case Consensus.MWC_WALLET_TYPE:
-																																				
-																																									// Check receiver address length
-																																									switch(slate.getReceiverAddress()["length"]) {
+																																							// GRIN wallet
+																																							case Consensus.GRIN_WALLET_TYPE:
+																																							
+																																								// Check receiver address length
+																																								switch(slate.getReceiverAddress()["length"]) {
+																																								
+																																									// Slatepack address length
+																																									case Slatepack.ADDRESS_LENGTH:
 																																									
-																																										// Tor address length
-																																										case Tor.ADDRESS_LENGTH:
+																																										// Return wallet building Slatepack payment proof
+																																										return wallet.buildSlatepackPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
 																																										
-																																											// Return wallet building Tor payment proof
-																																											return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
+																																											// Check if cancel didn't occur
+																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																										
+																																												// Resolve payment proof
+																																												resolve(paymentProof);
+																																											}
 																																											
-																																												// Check if cancel didn't occur
-																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																											
-																																													// Resolve payment proof
-																																													resolve(paymentProof);
-																																												}
-																																												
-																																												// Otherwise
-																																												else {
-																																												
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												}
-																																											
-																																											// Catch errors
-																																											}).catch(function(error) {
+																																											// Otherwise
+																																											else {
 																																											
 																																												// Reject JSON-RPC internal error error response
 																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											});
+																																											}
 																																										
-																																										// MQS address length
-																																										case Mqs.ADDRESS_LENGTH:
+																																										// Catch errors
+																																										}).catch(function(error) {
 																																										
-																																											// Return wallet building MQS payment proof
-																																											return wallet.buildMqsPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
+																																											// Reject JSON-RPC internal error error response
+																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																										});
+																																									
+																																									// Default
+																																									default:
+																																									
+																																										// Reject JSON-RPC invalid parameters error response
+																																										reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
+																																										
+																																										// Break
+																																										break;
+																																								}
+																																							
+																																								// Break
+																																								break;
+																																							
+																																							// EPIC wallet
+																																							case Consensus.EPIC_WALLET_TYPE:
+																																			
+																																								// Check receiver address length
+																																								switch(slate.getReceiverAddress()["length"]) {
+																																								
+																																									// Tor address length
+																																									case Tor.ADDRESS_LENGTH:
+																																									
+																																										// Return wallet building Tor payment proof
+																																										return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
+																																										
+																																											// Check if cancel didn't occur
+																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																										
+																																												// Resolve payment proof
+																																												resolve(paymentProof);
+																																											}
 																																											
-																																												// Check if cancel didn't occur
-																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																											
-																																													// Resolve payment proof
-																																													resolve(paymentProof);
-																																												}
-																																												
-																																												// Otherwise
-																																												else {
-																																												
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												}
-																																											
-																																											// Catch errors
-																																											}).catch(function(error) {
+																																											// Otherwise
+																																											else {
 																																											
 																																												// Reject JSON-RPC internal error error response
 																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											});
+																																											}
 																																										
-																																										// Default
-																																										default:
+																																										// Catch errors
+																																										}).catch(function(error) {
 																																										
-																																											// Reject JSON-RPC invalid parameters error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																											
-																																											// Break
-																																											break;
-																																									}
+																																											// Reject JSON-RPC internal error error response
+																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																																										});
 																																									
-																																									// Break
-																																									break;
-																																								
-																																								// GRIN wallet
-																																								case Consensus.GRIN_WALLET_TYPE:
-																																								
-																																									// Check receiver address length
-																																									switch(slate.getReceiverAddress()["length"]) {
+																																									// Default
+																																									default:
 																																									
-																																										// Slatepack address length
-																																										case Slatepack.ADDRESS_LENGTH:
+																																										// Reject JSON-RPC invalid parameters error response
+																																										reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
 																																										
-																																											// Return wallet building Slatepack payment proof
-																																											return wallet.buildSlatepackPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
-																																											
-																																												// Check if cancel didn't occur
-																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																											
-																																													// Resolve payment proof
-																																													resolve(paymentProof);
-																																												}
-																																												
-																																												// Otherwise
-																																												else {
-																																												
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												}
-																																											
-																																											// Catch errors
-																																											}).catch(function(error) {
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											});
-																																										
-																																										// Default
-																																										default:
-																																										
-																																											// Reject JSON-RPC invalid parameters error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																											
-																																											// Break
-																																											break;
-																																									}
+																																										// Break
+																																										break;
+																																								}
 																																								
-																																									// Break
-																																									break;
-																																								
-																																								// EPIC wallet
-																																								case Consensus.EPIC_WALLET_TYPE:
-																																				
-																																									// Check receiver address length
-																																									switch(slate.getReceiverAddress()["length"]) {
-																																									
-																																										// Tor address length
-																																										case Tor.ADDRESS_LENGTH:
-																																										
-																																											// Return wallet building Tor payment proof
-																																											return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
-																																											
-																																												// Check if cancel didn't occur
-																																												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																											
-																																													// Resolve payment proof
-																																													resolve(paymentProof);
-																																												}
-																																												
-																																												// Otherwise
-																																												else {
-																																												
-																																													// Reject JSON-RPC internal error error response
-																																													reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																												}
-																																											
-																																											// Catch errors
-																																											}).catch(function(error) {
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											});
-																																										
-																																										// Default
-																																										default:
-																																										
-																																											// Reject JSON-RPC invalid parameters error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																											
-																																											// Break
-																																											break;
-																																									}
-																																									
-																																									// Break
-																																									break;
-																																							}
+																																								// Break
+																																								break;
+																																						}
 																																					}
 																																					
 																																					// Otherwise
@@ -2723,65 +2723,65 @@ class Api {
 														
 															// Check if cancel didn't occur
 															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-														
-																	// Check wallet type
-																	switch(Consensus.getWalletType()) {
-																	
-																		// MWC or EPIC wallet
-																		case Consensus.MWC_WALLET_TYPE:
-																		case Consensus.EPIC_WALLET_TYPE:
+													
+																// Check wallet type
+																switch(Consensus.getWalletType()) {
 																
-																			// Return wallet getting Tor proof address
-																			return wallet.getTorProofAddress().then(function(proofAddress) {
-																			
-																				// Check if cancel didn't occur
-																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																			
-																					// Resolve proof address
-																					resolve(proofAddress);
-																				}
-						
-																				// Otherwise
-																				else {
-																				
-																					// Reject JSON-RPC internal error error response
-																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																				}
-																					
-																			// Catch errors
-																			}).catch(function(error) {
+																	// MWC or EPIC wallet
+																	case Consensus.MWC_WALLET_TYPE:
+																	case Consensus.EPIC_WALLET_TYPE:
+															
+																		// Return wallet getting Tor proof address
+																		return wallet.getTorProofAddress().then(function(proofAddress) {
+																		
+																			// Check if cancel didn't occur
+																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																		
+																				// Resolve proof address
+																				resolve(proofAddress);
+																			}
+					
+																			// Otherwise
+																			else {
 																			
 																				// Reject JSON-RPC internal error error response
 																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																			});
-																		
-																		// GRIN wallet
-																		case Consensus.GRIN_WALLET_TYPE:
-																		
-																			// Return wallet getting Slatepack proof address
-																			return wallet.getSlatepackProofAddress().then(function(proofAddress) {
-																			
-																				// Check if cancel didn't occur
-																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																			
-																					// Resolve proof address
-																					resolve(proofAddress);
-																				}
-						
-																				// Otherwise
-																				else {
+																			}
 																				
-																					// Reject JSON-RPC internal error error response
-																					reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																				}
-																					
-																			// Catch errors
-																			}).catch(function(error) {
+																		// Catch errors
+																		}).catch(function(error) {
+																		
+																			// Reject JSON-RPC internal error error response
+																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																		});
+																	
+																	// GRIN wallet
+																	case Consensus.GRIN_WALLET_TYPE:
+																	
+																		// Return wallet getting Slatepack proof address
+																		return wallet.getSlatepackProofAddress().then(function(proofAddress) {
+																		
+																			// Check if cancel didn't occur
+																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																		
+																				// Resolve proof address
+																				resolve(proofAddress);
+																			}
+					
+																			// Otherwise
+																			else {
 																			
 																				// Reject JSON-RPC internal error error response
 																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																			});
-																	}
+																			}
+																				
+																		// Catch errors
+																		}).catch(function(error) {
+																		
+																			// Reject JSON-RPC internal error error response
+																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
+																		});
+																}
 															}
 				
 															// Otherwise
@@ -3967,135 +3967,16 @@ class Api {
 															
 																// Check if proof address is supported by the receiver
 																if(receiverAddress !== Api.NO_PROOF_ADDRESS) {
-														
-																		// Check wallet type
-																		switch(Consensus.getWalletType()) {
+													
+																	// Check wallet type
+																	switch(Consensus.getWalletType()) {
+																	
+																		// MWC wallet
+																		case Consensus.MWC_WALLET_TYPE:
+																
+																			// Check if use Tor proof address
+																			if(useTorProofAddress === true) {
 																		
-																			// MWC wallet
-																			case Consensus.MWC_WALLET_TYPE:
-																	
-																				// Check if use Tor proof address
-																				if(useTorProofAddress === true) {
-																			
-																					// Return wallet getting Tor proof address
-																					return wallet.getTorProofAddress().then(function(senderAddress) {
-																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																							// resolve sender address
-																							resolve(senderAddress);
-																						}
-																						
-																						// Otherwise
-																						else {
-																						
-																							// Reject canceled error
-																							reject(Common.CANCELED_ERROR);
-																						}
-																					
-																					// Catch errors
-																					}).catch(function(error) {
-																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																						
-																							// Reject error
-																							reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																						}
-																						
-																						// Otherwise
-																						else {
-																						
-																							// Reject canceled error
-																							reject(Common.CANCELED_ERROR);
-																						}
-																					});
-																				}
-																				
-																				// Otherwise
-																				else {
-																				
-																					// Return wallet getting MQS proof address
-																					return wallet.getMqsProofAddress().then(function(senderAddress) {
-																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																							// resolve sender address
-																							resolve(senderAddress);
-																						}
-																						
-																						// Otherwise
-																						else {
-																						
-																							// Reject canceled error
-																							reject(Common.CANCELED_ERROR);
-																						}
-																					
-																					// Catch errors
-																					}).catch(function(error) {
-																					
-																						// Check if cancel didn't occur
-																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																						
-																							// Reject error
-																							reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																						}
-																						
-																						// Otherwise
-																						else {
-																						
-																							// Reject canceled error
-																							reject(Common.CANCELED_ERROR);
-																						}
-																					});
-																				}
-																				
-																				// Break
-																				break;
-																			
-																			// GRIN wallet
-																			case Consensus.GRIN_WALLET_TYPE:
-																			
-																				// Return wallet getting Slatepack proof address
-																				return wallet.getSlatepackProofAddress().then(function(senderAddress) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																				
-																						// resolve sender address
-																						resolve(senderAddress);
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				
-																				// Catch errors
-																				}).catch(function(error) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																						// Reject error
-																						reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				});
-																			
-																			// EPIC wallet
-																			case Consensus.EPIC_WALLET_TYPE:
-																	
 																				// Return wallet getting Tor proof address
 																				return wallet.getTorProofAddress().then(function(senderAddress) {
 																				
@@ -4130,7 +4011,126 @@ class Api {
 																						reject(Common.CANCELED_ERROR);
 																					}
 																				});
-																		}
+																			}
+																			
+																			// Otherwise
+																			else {
+																			
+																				// Return wallet getting MQS proof address
+																				return wallet.getMqsProofAddress().then(function(senderAddress) {
+																				
+																					// Check if cancel didn't occur
+																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																				
+																						// resolve sender address
+																						resolve(senderAddress);
+																					}
+																					
+																					// Otherwise
+																					else {
+																					
+																						// Reject canceled error
+																						reject(Common.CANCELED_ERROR);
+																					}
+																				
+																				// Catch errors
+																				}).catch(function(error) {
+																				
+																					// Check if cancel didn't occur
+																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																					
+																						// Reject error
+																						reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																					}
+																					
+																					// Otherwise
+																					else {
+																					
+																						// Reject canceled error
+																						reject(Common.CANCELED_ERROR);
+																					}
+																				});
+																			}
+																			
+																			// Break
+																			break;
+																		
+																		// GRIN wallet
+																		case Consensus.GRIN_WALLET_TYPE:
+																		
+																			// Return wallet getting Slatepack proof address
+																			return wallet.getSlatepackProofAddress().then(function(senderAddress) {
+																			
+																				// Check if cancel didn't occur
+																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																			
+																					// resolve sender address
+																					resolve(senderAddress);
+																				}
+																				
+																				// Otherwise
+																				else {
+																				
+																					// Reject canceled error
+																					reject(Common.CANCELED_ERROR);
+																				}
+																			
+																			// Catch errors
+																			}).catch(function(error) {
+																			
+																				// Check if cancel didn't occur
+																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																				
+																					// Reject error
+																					reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																				}
+																				
+																				// Otherwise
+																				else {
+																				
+																					// Reject canceled error
+																					reject(Common.CANCELED_ERROR);
+																				}
+																			});
+																		
+																		// EPIC wallet
+																		case Consensus.EPIC_WALLET_TYPE:
+																
+																			// Return wallet getting Tor proof address
+																			return wallet.getTorProofAddress().then(function(senderAddress) {
+																			
+																				// Check if cancel didn't occur
+																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																			
+																					// resolve sender address
+																					resolve(senderAddress);
+																				}
+																				
+																				// Otherwise
+																				else {
+																				
+																					// Reject canceled error
+																					reject(Common.CANCELED_ERROR);
+																				}
+																			
+																			// Catch errors
+																			}).catch(function(error) {
+																			
+																				// Check if cancel didn't occur
+																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																				
+																					// Reject error
+																					reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																				}
+																				
+																				// Otherwise
+																				else {
+																				
+																					// Reject canceled error
+																					reject(Common.CANCELED_ERROR);
+																				}
+																			});
+																	}
 																}
 																
 																// Otherwise
@@ -4540,41 +4540,41 @@ class Api {
 																											}
 																										});
 																									};
+																								
+																									// Return building output
+																									return buildOutput().then(function(output) {
 																									
-																										// Return building output
-																										return buildOutput().then(function(output) {
+																										// Check if cancel didn't occur
+																										if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																									
+																											// Resolve output
+																											resolve(output);
+																										}
 																										
-																											// Check if cancel didn't occur
-																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																										// Otherwise
+																										else {
 																										
-																												// Resolve output
-																												resolve(output);
-																											}
-																											
-																											// Otherwise
-																											else {
-																											
-																												// Reject canceled error
-																												reject(Common.CANCELED_ERROR);
-																											}
+																											// Reject canceled error
+																											reject(Common.CANCELED_ERROR);
+																										}
+																									
+																									// Catch errors
+																									}).catch(function(error) {
+																									
+																										// Check if cancel didn't occur
+																										if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																										
-																										// Catch errors
-																										}).catch(function(error) {
+																											// Reject error
+																											reject(error);
+																										}
 																										
-																											// Check if cancel didn't occur
-																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																											
-																												// Reject error
-																												reject(error);
-																											}
-																											
-																											// Otherwise
-																											else {
-																											
-																												// Reject canceled error
-																												reject(Common.CANCELED_ERROR);
-																											}
-																										});
+																										// Otherwise
+																										else {
+																										
+																											// Reject canceled error
+																											reject(Common.CANCELED_ERROR);
+																										}
+																									});
 																								}
 																							}
 																							
@@ -4810,155 +4810,155 @@ class Api {
 																												
 																													// Check if cancel didn't occur
 																													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																												
-																															// Return getting wallet's sum of outputs and inputs
-																															return wallet.getSum(
+																											
+																														// Return getting wallet's sum of outputs and inputs
+																														return wallet.getSum(
+																														
+																															// Outputs
+																															(returnedAmount.isZero() === false) ? [output] : [],
 																															
-																																// Outputs
-																																(returnedAmount.isZero() === false) ? [output] : [],
+																															// Inputs
+																															inputs
+																														
+																														).then(function(sum) {
+																														
+																															// Check if cancel didn't occur
+																															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																															
+																																// Return applying offset to slate
+																																return slate.applyOffset(sum).then(function(offset) {
 																																
-																																// Inputs
-																																inputs
-																															
-																															).then(function(sum) {
-																															
-																																// Check if cancel didn't occur
-																																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																	// Check if cancel didn't occur
+																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																
-																																	// Return applying offset to slate
-																																	return slate.applyOffset(sum).then(function(offset) {
+																																		// Securely clear the sum
+																																		sum.fill(0);
 																																	
-																																		// Check if cancel didn't occur
-																																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																		// Set secret key to the offset
+																																		secretKey = offset;
+																																		
+																																		// Check if creating a secret nonce was successful
+																																		secretNonce = Secp256k1Zkp.createSecretNonce();
+																																		
+																																		if(secretNonce !== Secp256k1Zkp.OPERATION_FAILED) {
 																																	
-																																			// Securely clear the sum
-																																			sum.fill(0);
-																																		
-																																			// Set secret key to the offset
-																																			secretKey = offset;
+																																			// Return adding participant to slate
+																																			return slate.addParticipant(secretKey, secretNonce, message, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function() {
 																																			
-																																			// Check if creating a secret nonce was successful
-																																			secretNonce = Secp256k1Zkp.createSecretNonce();
+																																				// Check if cancel didn't occur
+																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																			
-																																			if(secretNonce !== Secp256k1Zkp.OPERATION_FAILED) {
-																																		
-																																				// Return adding participant to slate
-																																				return slate.addParticipant(secretKey, secretNonce, message, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function() {
+																																					// Resolve
+																																					resolve();
+																																				}
 																																				
-																																					// Check if cancel didn't occur
-																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																				
-																																						// Resolve
-																																						resolve();
-																																					}
-																																					
-																																					// Otherwise
-																																					else {
-																																					
-																																						// Securely clear the secret nonce and secret key
-																																						secretNonce.fill(0);
-																																						secretKey.fill(0);
-																																						
-																																						// Reject canceled error
-																																						reject(Common.CANCELED_ERROR);
-																																					}
-																																				
-																																				// Catch errors
-																																				}).catch(function(error) {
+																																				// Otherwise
+																																				else {
 																																				
 																																					// Securely clear the secret nonce and secret key
 																																					secretNonce.fill(0);
 																																					secretKey.fill(0);
-																																				
-																																					// Check if cancel didn't occur
-																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																				
-																																						// Reject error
-																																						reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																																					}
 																																					
-																																					// Otherwise
-																																					else {
-																																					
-																																						// Reject canceled error
-																																						reject(Common.CANCELED_ERROR);
-																																					}
-																																				});
-																																			}
+																																					// Reject canceled error
+																																					reject(Common.CANCELED_ERROR);
+																																				}
 																																			
-																																			// Otherwise
-																																			else {
+																																			// Catch errors
+																																			}).catch(function(error) {
 																																			
-																																				// Securely clear the secret key
+																																				// Securely clear the secret nonce and secret key
+																																				secretNonce.fill(0);
 																																				secretKey.fill(0);
+																																			
+																																				// Check if cancel didn't occur
+																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																			
+																																					// Reject error
+																																					reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																																				}
 																																				
-																																				// Reject error
-																																				reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																																			}
+																																				// Otherwise
+																																				else {
+																																				
+																																					// Reject canceled error
+																																					reject(Common.CANCELED_ERROR);
+																																				}
+																																			});
 																																		}
 																																		
 																																		// Otherwise
 																																		else {
 																																		
-																																			// Securely clear the sum
-																																			sum.fill(0);
+																																			// Securely clear the secret key
+																																			secretKey.fill(0);
 																																			
-																																			// Securely clear the offset
-																																			offset.fill(0);
-																																		
-																																			// Reject canceled error
-																																			reject(Common.CANCELED_ERROR);
+																																			// Reject error
+																																			reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
 																																		}
+																																	}
 																																	
-																																	// Catch errors
-																																	}).catch(function(error) {
+																																	// Otherwise
+																																	else {
 																																	
 																																		// Securely clear the sum
 																																		sum.fill(0);
 																																		
-																																		// Check if cancel didn't occur
-																																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																		// Securely clear the offset
+																																		offset.fill(0);
 																																	
-																																			// Reject error
-																																			reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																																		}
-																																		
-																																		// Otherwise
-																																		else {
-																																		
-																																			// Reject canceled error
-																																			reject(Common.CANCELED_ERROR);
-																																		}
-																																	});
-																																}
+																																		// Reject canceled error
+																																		reject(Common.CANCELED_ERROR);
+																																	}
 																																
-																																// Otherwise
-																																else {
+																																// Catch errors
+																																}).catch(function(error) {
 																																
 																																	// Securely clear the sum
 																																	sum.fill(0);
+																																	
+																																	// Check if cancel didn't occur
+																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																
-																																	// Reject canceled error
-																																	reject(Common.CANCELED_ERROR);
-																																}
+																																		// Reject error
+																																		reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																																	}
+																																	
+																																	// Otherwise
+																																	else {
+																																	
+																																		// Reject canceled error
+																																		reject(Common.CANCELED_ERROR);
+																																	}
+																																});
+																															}
 																															
-																															// Catch errors
-																															}).catch(function(error) {
+																															// Otherwise
+																															else {
 																															
-																																// Check if cancel didn't occur
-																																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																// Securely clear the sum
+																																sum.fill(0);
 																															
-																																	// Reject error
-																																	reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																																}
-																																
-																																// Otherwise
-																																else {
-																																
-																																	// Reject canceled error
-																																	reject(Common.CANCELED_ERROR);
-																																}
-																															});
+																																// Reject canceled error
+																																reject(Common.CANCELED_ERROR);
+																															}
+																														
+																														// Catch errors
+																														}).catch(function(error) {
+																														
+																															// Check if cancel didn't occur
+																															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																														
+																																// Reject error
+																																reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
+																															}
+																															
+																															// Otherwise
+																															else {
+																															
+																																// Reject canceled error
+																																reject(Common.CANCELED_ERROR);
+																															}
+																														});
 																													}
 																													
 																													// Otherwise
@@ -5010,71 +5010,12 @@ class Api {
 																																
 																																	// Check if cancel didn't occur
 																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																	
+																																		// Update message
+																																		var updateMessage = function() {
 																																		
-																																			// Update message
-																																			var updateMessage = function() {
-																																			
-																																				// Return promise
-																																				return new Promise(function(resolve, reject) {
-																																				
-																																					// Check if cancel didn't occur
-																																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																					
-																																						// Check if can be canceled
-																																						if(cancelOccurred !== Common.NO_CANCEL_OCCURRED) {
-																																					
-																																							// Disable message
-																																							self.message.disable();
-																																						
-																																							// Return replace message
-																																							return self.message.replace(Api.FINALIZE_TRANSACTION_MESSAGE, [slateResponse.getReceiverAddress(), slateResponse.getDisplayKernelFeatures()]).then(function(replaceResult) {
-																																							
-																																								// Check if cancel didn't occur
-																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																								
-																																									// Check if a replacement message was displayed
-																																									if(replaceResult !== Message.REPLACE_NOT_DISPLAYED_RESULT) {
-																																							
-																																										// Resolve
-																																										resolve();
-																																									}
-																																									
-																																									// Otherwise
-																																									else {
-																																									
-																																										// Reject canceled error
-																																										reject(Common.CANCELED_ERROR);
-																																									}
-																																								}
-																																				
-																																								// Otherwise
-																																								else {
-																																								
-																																									// Reject canceled error
-																																									reject(Common.CANCELED_ERROR);
-																																								}
-																																							});
-																																						}
-																																						
-																																						// Otherwise
-																																						else {
-																																						
-																																							// Resolve
-																																							resolve();
-																																						}
-																																					}
-																																					
-																																					// Otherwise
-																																					else {
-																																					
-																																						// Reject canceled error
-																																						reject(Common.CANCELED_ERROR);
-																																					}
-																																				});
-																																			};
-																																			
-																																			// Return updating message
-																																			return updateMessage().then(function() {
+																																			// Return promise
+																																			return new Promise(function(resolve, reject) {
 																																			
 																																				// Check if cancel didn't occur
 																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -5082,33 +5023,18 @@ class Api {
 																																					// Check if can be canceled
 																																					if(cancelOccurred !== Common.NO_CANCEL_OCCURRED) {
 																																				
-																																						// Message first button click API event
-																																						$(self.message).one(Message.FIRST_BUTTON_CLICK_EVENT + ".api", function() {
+																																						// Disable message
+																																						self.message.disable();
+																																					
+																																						// Return replace message
+																																						return self.message.replace(Api.FINALIZE_TRANSACTION_MESSAGE, [slateResponse.getReceiverAddress(), slateResponse.getDisplayKernelFeatures()]).then(function(replaceResult) {
 																																						
-																																							// Turn off message second button click API event
-																																							$(self.message).off(Message.SECOND_BUTTON_CLICK_EVENT + ".api");
+																																							// Check if cancel didn't occur
+																																							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 																																							
-																																							// Turn off message hide API event
-																																							$(self.message).off(Message.HIDE_EVENT + ".api");
-																																							
-																																							// Reject canceled error
-																																							reject(Common.CANCELED_ERROR);
+																																								// Check if a replacement message was displayed
+																																								if(replaceResult !== Message.REPLACE_NOT_DISPLAYED_RESULT) {
 																																						
-																																						// Message second button click API event
-																																						}).one(Message.SECOND_BUTTON_CLICK_EVENT + ".api", function() {
-																																						
-																																							// Turn off message first button click API event
-																																							$(self.message).off(Message.FIRST_BUTTON_CLICK_EVENT + ".api");
-																																							
-																																							// Turn off message hide API event
-																																							$(self.message).off(Message.HIDE_EVENT + ".api");
-																																							
-																																							// Finalizing the slate response
-																																							slateResponse.finalize(secretKey, secretNonce, baseFee, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, true).then(function() {
-																																							
-																																								// Check if cancel didn't occur
-																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																								
 																																									// Resolve
 																																									resolve();
 																																								}
@@ -5119,44 +5045,66 @@ class Api {
 																																									// Reject canceled error
 																																									reject(Common.CANCELED_ERROR);
 																																								}
+																																							}
+																																			
+																																							// Otherwise
+																																							else {
 																																							
-																																							// Catch errors
-																																							}).catch(function(error) {
-																																							
-																																								// Check if cancel didn't occur
-																																								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																						
-																																									// Reject error
-																																									reject(Message.createText(Language.getDefaultTranslation('Finalizing the slate failed.')));
-																																								}
-																																								
-																																								// Otherwise
-																																								else {
-																																								
-																																									// Reject canceled error
-																																									reject(Common.CANCELED_ERROR);
-																																								}
-																																							});
-																																						
-																																						// Message hide API event
-																																						}).one(Message.HIDE_EVENT + ".api", function() {
-																																						
-																																							// Turn off message first button click API event
-																																							$(self.message).off(Message.FIRST_BUTTON_CLICK_EVENT + ".api");
-																																							
-																																							// Turn off message second button click API event
-																																							$(self.message).off(Message.SECOND_BUTTON_CLICK_EVENT + ".api");
-																																							
-																																							// Reject canceled error
-																																							reject(Common.CANCELED_ERROR);
+																																								// Reject canceled error
+																																								reject(Common.CANCELED_ERROR);
+																																							}
 																																						});
 																																					}
 																																					
 																																					// Otherwise
 																																					else {
 																																					
-																																						// Return finalizing the slate response
-																																						return slateResponse.finalize(secretKey, secretNonce, baseFee, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, true).then(function() {
+																																						// Resolve
+																																						resolve();
+																																					}
+																																				}
+																																				
+																																				// Otherwise
+																																				else {
+																																				
+																																					// Reject canceled error
+																																					reject(Common.CANCELED_ERROR);
+																																				}
+																																			});
+																																		};
+																																		
+																																		// Return updating message
+																																		return updateMessage().then(function() {
+																																		
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																			
+																																				// Check if can be canceled
+																																				if(cancelOccurred !== Common.NO_CANCEL_OCCURRED) {
+																																			
+																																					// Message first button click API event
+																																					$(self.message).one(Message.FIRST_BUTTON_CLICK_EVENT + ".api", function() {
+																																					
+																																						// Turn off message second button click API event
+																																						$(self.message).off(Message.SECOND_BUTTON_CLICK_EVENT + ".api");
+																																						
+																																						// Turn off message hide API event
+																																						$(self.message).off(Message.HIDE_EVENT + ".api");
+																																						
+																																						// Reject canceled error
+																																						reject(Common.CANCELED_ERROR);
+																																					
+																																					// Message second button click API event
+																																					}).one(Message.SECOND_BUTTON_CLICK_EVENT + ".api", function() {
+																																					
+																																						// Turn off message first button click API event
+																																						$(self.message).off(Message.FIRST_BUTTON_CLICK_EVENT + ".api");
+																																						
+																																						// Turn off message hide API event
+																																						$(self.message).off(Message.HIDE_EVENT + ".api");
+																																						
+																																						// Finalizing the slate response
+																																						slateResponse.finalize(secretKey, secretNonce, baseFee, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, true).then(function() {
 																																						
 																																							// Check if cancel didn't occur
 																																							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -5189,33 +5137,85 @@ class Api {
 																																								reject(Common.CANCELED_ERROR);
 																																							}
 																																						});
-																																					}
-																																				}
-																																				
-																																				// Otherwise
-																																				else {
-																																				
-																																					// Reject canceled error
-																																					reject(Common.CANCELED_ERROR);
-																																				}
-																																			
-																																			// Catch errors
-																																			}).catch(function(error) {
-																																			
-																																				// Check if cancel didn't occur
-																																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																			
-																																					// Reject error
-																																					reject(error);
-																																				}
 																																					
+																																					// Message hide API event
+																																					}).one(Message.HIDE_EVENT + ".api", function() {
+																																					
+																																						// Turn off message first button click API event
+																																						$(self.message).off(Message.FIRST_BUTTON_CLICK_EVENT + ".api");
+																																						
+																																						// Turn off message second button click API event
+																																						$(self.message).off(Message.SECOND_BUTTON_CLICK_EVENT + ".api");
+																																						
+																																						// Reject canceled error
+																																						reject(Common.CANCELED_ERROR);
+																																					});
+																																				}
+																																				
 																																				// Otherwise
 																																				else {
 																																				
-																																					// Reject canceled error
-																																					reject(Common.CANCELED_ERROR);
+																																					// Return finalizing the slate response
+																																					return slateResponse.finalize(secretKey, secretNonce, baseFee, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, true).then(function() {
+																																					
+																																						// Check if cancel didn't occur
+																																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																						
+																																							// Resolve
+																																							resolve();
+																																						}
+																																						
+																																						// Otherwise
+																																						else {
+																																						
+																																							// Reject canceled error
+																																							reject(Common.CANCELED_ERROR);
+																																						}
+																																					
+																																					// Catch errors
+																																					}).catch(function(error) {
+																																					
+																																						// Check if cancel didn't occur
+																																						if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																				
+																																							// Reject error
+																																							reject(Message.createText(Language.getDefaultTranslation('Finalizing the slate failed.')));
+																																						}
+																																						
+																																						// Otherwise
+																																						else {
+																																						
+																																							// Reject canceled error
+																																							reject(Common.CANCELED_ERROR);
+																																						}
+																																					});
 																																				}
-																																			});
+																																			}
+																																			
+																																			// Otherwise
+																																			else {
+																																			
+																																				// Reject canceled error
+																																				reject(Common.CANCELED_ERROR);
+																																			}
+																																		
+																																		// Catch errors
+																																		}).catch(function(error) {
+																																		
+																																			// Check if cancel didn't occur
+																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																																		
+																																				// Reject error
+																																				reject(error);
+																																			}
+																																				
+																																			// Otherwise
+																																			else {
+																																			
+																																				// Reject canceled error
+																																				reject(Common.CANCELED_ERROR);
+																																			}
+																																		});
 																																	}
 																																	
 																																	// Otherwise
@@ -5239,12 +5239,12 @@ class Api {
 																																		// Disable message
 																																		self.message.disable();
 																																	}
+																																
+																																	// Securely clear the secret nonce
+																																	secretNonce.fill(0);
 																																	
-																																		// Securely clear the secret nonce
-																																		secretNonce.fill(0);
-																																		
-																																		// Securely clear the secret key
-																																		secretKey.fill(0);
+																																	// Securely clear the secret key
+																																	secretKey.fill(0);
 																																	
 																																	// Set will broadcast to if the slate's lock height doesn't exist or it can be in the next block
 																																	var willBroadcast = slateResponse.getLockHeight().isEqualTo(Slate.NO_LOCK_HEIGHT) === true || slateResponse.getLockHeight().isLessThanOrEqualTo(currentHeight.plus(1)) === true;
@@ -5383,12 +5383,12 @@ class Api {
 																																
 																																// Otherwise
 																																else {
-																																
-																																		// Securely clear the secret nonce
-																																		secretNonce.fill(0);
-																																		
-																																		// Securely clear the secret key
-																																		secretKey.fill(0);
+																															
+																																	// Securely clear the secret nonce
+																																	secretNonce.fill(0);
+																																	
+																																	// Securely clear the secret key
+																																	secretKey.fill(0);
 																																
 																																	// Reject canceled error
 																																	reject(Common.CANCELED_ERROR);
@@ -5396,12 +5396,12 @@ class Api {
 																															
 																															// Catch errors
 																															}).catch(function(error) {
-																															
-																																	// Securely clear the secret nonce
-																																	secretNonce.fill(0);
-																																	
-																																	// Securely clear the secret key
-																																	secretKey.fill(0);
+																														
+																																// Securely clear the secret nonce
+																																secretNonce.fill(0);
+																																
+																																// Securely clear the secret key
+																																secretKey.fill(0);
 																																
 																																// Check if cancel didn't occur
 																																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -5421,12 +5421,12 @@ class Api {
 																														
 																														// Otherwise
 																														else {
-																														
-																																// Securely clear the secret nonce
-																																secretNonce.fill(0);
-																																
-																																// Securely clear the secret key
-																																secretKey.fill(0);
+																													
+																															// Securely clear the secret nonce
+																															secretNonce.fill(0);
+																															
+																															// Securely clear the secret key
+																															secretKey.fill(0);
 																															
 																															// Reject canceled error
 																															reject(Common.CANCELED_ERROR);
@@ -5434,12 +5434,12 @@ class Api {
 																													
 																													// Catch errors
 																													}).catch(function(error) {
-																													
-																															// Securely clear the secret nonce
-																															secretNonce.fill(0);
-																															
-																															// Securely clear the secret key
-																															secretKey.fill(0);
+																												
+																														// Securely clear the secret nonce
+																														secretNonce.fill(0);
+																														
+																														// Securely clear the secret key
+																														secretKey.fill(0);
 																													
 																														// Check if cancel didn't occur
 																														if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -5459,12 +5459,12 @@ class Api {
 																												
 																												// Otherwise
 																												else {
-																												
-																														// Securely clear the secret nonce
-																														secretNonce.fill(0);
-																														
-																														// Securely clear the secret key
-																														secretKey.fill(0);
+																											
+																													// Securely clear the secret nonce
+																													secretNonce.fill(0);
+																													
+																													// Securely clear the secret key
+																													secretKey.fill(0);
 																													
 																													// Reject canceled error
 																													reject(Common.CANCELED_ERROR);
@@ -6565,82 +6565,82 @@ class Api {
 								
 									// Check if a slate has a Tor receiver address
 									if(slate.getReceiverAddress() !== Slate.NO_RECEIVER_ADDRESS && slate.getReceiverAddress()["length"] === Tor.ADDRESS_LENGTH) {
-								
-											// Return getting wallet's Tor secret key
-											return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+							
+										// Return getting wallet's Tor secret key
+										return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+										
+											// Check if cancel didn't occur
+											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 											
-												// Check if cancel didn't occur
-												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-												
-													// Return encoding the serialized slate
-													return Slatepack.encodeSlatepack(serializedSlate, secretKey, Tor.torAddressToPublicKey(slate.getReceiverAddress())).then(function(slatepack) {
-													
-														// Securely clear secret key
-														secretKey.fill(0);
-														
-														// Check if cancel didn't occur
-														if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-														
-															// Resolve the Slatepack
-															resolve(slatepack);
-														}
-														
-														// Otherwise
-														else {
-														
-															// Reject canceled error
-															reject(Common.CANCELED_ERROR);
-														}
-													
-													// Catch errors
-													}).catch(function(error) {
-													
-														// Securely clear secret key
-														secretKey.fill(0);
-														
-														// Check if cancel didn't occur
-														if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-														
-															// Reject error
-															reject(error);
-														}
-														
-														// Otherwise
-														else {
-														
-															// Reject canceled error
-															reject(Common.CANCELED_ERROR);
-														}
-													});
-												}
-												
-												// Otherwise
-												else {
+												// Return encoding the serialized slate
+												return Slatepack.encodeSlatepack(serializedSlate, secretKey, Tor.torAddressToPublicKey(slate.getReceiverAddress())).then(function(slatepack) {
 												
 													// Securely clear secret key
 													secretKey.fill(0);
+													
+													// Check if cancel didn't occur
+													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+													
+														// Resolve the Slatepack
+														resolve(slatepack);
+													}
+													
+													// Otherwise
+													else {
+													
+														// Reject canceled error
+														reject(Common.CANCELED_ERROR);
+													}
 												
-													// Reject canceled error
-													reject(Common.CANCELED_ERROR);
-												}
+												// Catch errors
+												}).catch(function(error) {
+												
+													// Securely clear secret key
+													secretKey.fill(0);
+													
+													// Check if cancel didn't occur
+													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+													
+														// Reject error
+														reject(error);
+													}
+													
+													// Otherwise
+													else {
+													
+														// Reject canceled error
+														reject(Common.CANCELED_ERROR);
+													}
+												});
+											}
 											
-											// Catch errors
-											}).catch(function(error) {
+											// Otherwise
+											else {
 											
-												// Check if cancel didn't occur
-												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-												
-													// Reject error
-													reject(error);
-												}
-												
-												// Otherwise
-												else {
-												
-													// Reject canceled error
-													reject(Common.CANCELED_ERROR);
-												}
-											});
+												// Securely clear secret key
+												secretKey.fill(0);
+											
+												// Reject canceled error
+												reject(Common.CANCELED_ERROR);
+											}
+										
+										// Catch errors
+										}).catch(function(error) {
+										
+											// Check if cancel didn't occur
+											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+											
+												// Reject error
+												reject(error);
+											}
+											
+											// Otherwise
+											else {
+											
+												// Reject canceled error
+												reject(Common.CANCELED_ERROR);
+											}
+										});
 									}
 									
 									// Otherwise
@@ -7552,82 +7552,82 @@ class Api {
 												
 												// Check if Slatepack should be encrypted, it is encrypted, and it's sender public key matches the slate's receiver address
 												if(slate.getReceiverAddress() !== Slate.NO_RECEIVER_ADDRESS && slate.getReceiverAddress()["length"] === Tor.ADDRESS_LENGTH && Slatepack.isEncryptedSlatepack(slatepack) === true && Slatepack.getSlatepackSenderPublicKey(slatepack) !== Slatepack.NO_PUBLIC_KEY && Tor.publicKeyToTorAddress(Slatepack.getSlatepackSenderPublicKey(slatepack)) === slate.getReceiverAddress()) {
-											
-														// Return getting wallet's Tor secret key
-														return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+										
+													// Return getting wallet's Tor secret key
+													return wallet.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(secretKey) {
+													
+														// Check if cancel didn't occur
+														if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 														
-															// Check if cancel didn't occur
-															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-															
-																// Return decoding the Slatepack
-																return Slatepack.decodeSlatepack(slatepack, secretKey).then(function(decodedSlate) {
-																
-																	// Securely clear secret key
-																	secretKey.fill(0);
-																	
-																	// Check if cancel didn't occur
-																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																	
-																		// Resolve the decoded slate
-																		resolve(decodedSlate);
-																	}
-																	
-																	// Otherwise
-																	else {
-																	
-																		// Reject canceled error
-																		reject(Common.CANCELED_ERROR);
-																	}
-																
-																// Catch errors
-																}).catch(function(error) {
-																
-																	// Securely clear secret key
-																	secretKey.fill(0);
-																	
-																	// Check if cancel didn't occur
-																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																	
-																		// Reject error
-																		reject(error);
-																	}
-																	
-																	// Otherwise
-																	else {
-																	
-																		// Reject canceled error
-																		reject(Common.CANCELED_ERROR);
-																	}
-																});
-															}
-															
-															// Otherwise
-															else {
+															// Return decoding the Slatepack
+															return Slatepack.decodeSlatepack(slatepack, secretKey).then(function(decodedSlate) {
 															
 																// Securely clear secret key
 																secretKey.fill(0);
+																
+																// Check if cancel didn't occur
+																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																
+																	// Resolve the decoded slate
+																	resolve(decodedSlate);
+																}
+																
+																// Otherwise
+																else {
+																
+																	// Reject canceled error
+																	reject(Common.CANCELED_ERROR);
+																}
 															
-																// Reject canceled error
-																reject(Common.CANCELED_ERROR);
-															}
+															// Catch errors
+															}).catch(function(error) {
+															
+																// Securely clear secret key
+																secretKey.fill(0);
+																
+																// Check if cancel didn't occur
+																if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+																
+																	// Reject error
+																	reject(error);
+																}
+																
+																// Otherwise
+																else {
+																
+																	// Reject canceled error
+																	reject(Common.CANCELED_ERROR);
+																}
+															});
+														}
 														
-														// Catch errors
-														}).catch(function(error) {
+														// Otherwise
+														else {
 														
-															// Check if cancel didn't occur
-															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-															
-																// Reject error
-																reject(error);
-															}
-															
-															// Otherwise
-															else {
-															
-																// Reject canceled error
-																reject(Common.CANCELED_ERROR);
-															}
-														});
+															// Securely clear secret key
+															secretKey.fill(0);
+														
+															// Reject canceled error
+															reject(Common.CANCELED_ERROR);
+														}
+													
+													// Catch errors
+													}).catch(function(error) {
+													
+														// Check if cancel didn't occur
+														if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+														
+															// Reject error
+															reject(error);
+														}
+														
+														// Otherwise
+														else {
+														
+															// Reject canceled error
+															reject(Common.CANCELED_ERROR);
+														}
+													});
 												}
 												
 												// Otherwise check if response should have been encrypted but it wasn't encrypted or has the wrong sender public key

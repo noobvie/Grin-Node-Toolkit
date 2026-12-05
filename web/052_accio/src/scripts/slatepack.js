@@ -622,24 +622,24 @@ class Slatepack {
 							
 								// Return promise
 								return new Promise(function(resolve, reject) {
-						
-										// Get secret key
-										var secretKey = providedSecretKey;
-								
-										// Check if getting expected receiver public key from secret key failed
-										var expectedReceiverPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
+					
+									// Get secret key
+									var secretKey = providedSecretKey;
+							
+									// Check if getting expected receiver public key from secret key failed
+									var expectedReceiverPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
+									
+									if(expectedReceiverPublicKey === Ed25519.OPERATION_FAILED) {
+									
+										// Reject error
+										reject("Getting expected receiver public key from secret key failed.");
 										
-										if(expectedReceiverPublicKey === Ed25519.OPERATION_FAILED) {
-										
-											// Reject error
-											reject("Getting expected receiver public key from secret key failed.");
-											
-											// Return
-											return;
-										}
-										
-										// Resolve expected receiver public key
-										resolve(expectedReceiverPublicKey);
+										// Return
+										return;
+									}
+									
+									// Resolve expected receiver public key
+									resolve(expectedReceiverPublicKey);
 								});
 							};
 							
@@ -674,64 +674,64 @@ class Slatepack {
 									
 									// Get encrypted slate from data
 									var encryptedSlate = data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"]);
+								
+									// Get secret key
+									var secretKey = providedSecretKey;
+								
+									// Return decrypting the encrypted slate
+									return Slatepack.decrypt(secretKey, senderPublicKey, encryptedSlate, nonce).then(function(slate) {
 									
-										// Get secret key
-										var secretKey = providedSecretKey;
-									
-										// Return decrypting the encrypted slate
-										return Slatepack.decrypt(secretKey, senderPublicKey, encryptedSlate, nonce).then(function(slate) {
-										
-											// Check if slate's length isn't supported
-											if(slate["length"] <= Uint32Array["BYTES_PER_ELEMENT"]) {
-											
-												// Reject error
-												reject("Unsupported Slatepack.");
-												
-												// Return
-												return;
-											}
-											
-											// Get expected checksum from slate
-											var expectedChecksum = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(slate.subarray(slate["length"] - Uint32Array["BYTES_PER_ELEMENT"])))).toNumber();
-											
-											// Remove expected checksum from slate
-											slate = slate.subarray(0, slate["length"] - Uint32Array["BYTES_PER_ELEMENT"]);
-											
-											// Calculate checksum
-											var checksum = CRC32.buf(Common.mergeArrays([
-											
-												// Version
-												new Uint8Array([version]),
-												
-												// Sender public key
-												senderPublicKey,
-												
-												// Receiver public key
-												receiverPublicKey,
-												
-												// Slate
-												slate
-											]));
-											
-											// Check if checksum doesn't match the expected checksum
-											if((new Uint32Array([checksum]))[0] !== expectedChecksum) {
-											
-												// Reject error
-												reject("Unsupported Slatepack.");
-												
-												// Return
-												return;
-											}
-											
-											// Resolve slate
-											resolve(slate);
-										
-										// Catch errors
-										}).catch(function(error) {
+										// Check if slate's length isn't supported
+										if(slate["length"] <= Uint32Array["BYTES_PER_ELEMENT"]) {
 										
 											// Reject error
-											reject(error);
-										});
+											reject("Unsupported Slatepack.");
+											
+											// Return
+											return;
+										}
+										
+										// Get expected checksum from slate
+										var expectedChecksum = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(slate.subarray(slate["length"] - Uint32Array["BYTES_PER_ELEMENT"])))).toNumber();
+										
+										// Remove expected checksum from slate
+										slate = slate.subarray(0, slate["length"] - Uint32Array["BYTES_PER_ELEMENT"]);
+										
+										// Calculate checksum
+										var checksum = CRC32.buf(Common.mergeArrays([
+										
+											// Version
+											new Uint8Array([version]),
+											
+											// Sender public key
+											senderPublicKey,
+											
+											// Receiver public key
+											receiverPublicKey,
+											
+											// Slate
+											slate
+										]));
+										
+										// Check if checksum doesn't match the expected checksum
+										if((new Uint32Array([checksum]))[0] !== expectedChecksum) {
+										
+											// Reject error
+											reject("Unsupported Slatepack.");
+											
+											// Return
+											return;
+										}
+										
+										// Resolve slate
+										resolve(slate);
+									
+									// Catch errors
+									}).catch(function(error) {
+									
+										// Reject error
+										reject(error);
+									});
 								}
 								
 							// Catch errors
@@ -887,24 +887,24 @@ class Slatepack {
 					
 						// Return promise
 						return new Promise(function(resolve, reject) {
-				
-								// Get secret key
-								var secretKey = providedSecretKey;
-						
-								// Check if getting sender public key from secret key failed
-								var senderPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
+			
+							// Get secret key
+							var secretKey = providedSecretKey;
+					
+							// Check if getting sender public key from secret key failed
+							var senderPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
+							
+							if(senderPublicKey === Ed25519.OPERATION_FAILED) {
+							
+								// Reject error
+								reject("Getting sender public key from secret key failed.");
 								
-								if(senderPublicKey === Ed25519.OPERATION_FAILED) {
-								
-									// Reject error
-									reject("Getting sender public key from secret key failed.");
-									
-									// Return
-									return;
-								}
-								
-								// Resolve sender public key
-								resolve(senderPublicKey);
+								// Return
+								return;
+							}
+							
+							// Resolve sender public key
+							resolve(senderPublicKey);
 						});
 					};
 					
@@ -926,78 +926,78 @@ class Slatepack {
 							// Slate
 							slate
 						]));
-						
-							// Get secret key
-							var secretKey = providedSecretKey;
 					
-							// Return encrypting the slate and checksum
-							return Slatepack.encrypt(secretKey, publicKey, Common.mergeArrays([
+						// Get secret key
+						var secretKey = providedSecretKey;
+				
+						// Return encrypting the slate and checksum
+						return Slatepack.encrypt(secretKey, publicKey, Common.mergeArrays([
+						
+							// Slate
+							slate,
 							
-								// Slate
-								slate,
-								
-								// Checksum
-								(new BigNumber((new Uint32Array([checksum]))[0])).toBytes(BigNumber.BIG_ENDIAN, Uint32Array["BYTES_PER_ELEMENT"])
-							
-							])).then(function(encryptedSlate) {
-							
-								// Check if encrypted slate is too long
-								if(encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]["length"] > Common.UINT16_MAX_VALUE) {
-								
-									// Reject error
-									reject("Encrypted slate is too long.");
-									
-									// Return
-									return;
-								}
-							
-								// Create payload
-								var payload = Common.mergeArrays([
-								
-									// Version
-									new Uint8Array([Slatepack.VERSION]),
-									
-									// Sender public key
-									senderPublicKey,
-									
-									// Receiver public key
-									publicKey,
-									
-									// Nonce
-									encryptedSlate[Slatepack.ENCRYPTED_DATA_NONCE_INDEX],
-									
-									// Encrypted slate length
-									(new BigNumber(encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]["length"])).toBytes(BigNumber.BIG_ENDIAN, Uint16Array["BYTES_PER_ELEMENT"]),
-									
-									// Encrypted slate
-									encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]
-								]);
-							
-								// Encode the payload
-								var encodedPayload = Base58.encode(Common.mergeArrays([
-								
-									// Checksum
-									Base58.getChecksum(payload),
-									
-									// Payload
-									payload
-								]));
-								
-								// Format the encoded payload
-								encodedPayload = Slatepack.format(encodedPayload);
-								
-								// Add encrypted header and footer to the encoded payload
-								encodedPayload = Slatepack.ENCRYPTED_HEADER + encodedPayload + Slatepack.ENCRYPTED_FOOTER;
-								
-								// Resolve encoded payload
-								resolve(encodedPayload);
-							
-							// Catch errors
-							}).catch(function(error) {
+							// Checksum
+							(new BigNumber((new Uint32Array([checksum]))[0])).toBytes(BigNumber.BIG_ENDIAN, Uint32Array["BYTES_PER_ELEMENT"])
+						
+						])).then(function(encryptedSlate) {
+						
+							// Check if encrypted slate is too long
+							if(encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]["length"] > Common.UINT16_MAX_VALUE) {
 							
 								// Reject error
-								reject(error);
-							});
+								reject("Encrypted slate is too long.");
+								
+								// Return
+								return;
+							}
+						
+							// Create payload
+							var payload = Common.mergeArrays([
+							
+								// Version
+								new Uint8Array([Slatepack.VERSION]),
+								
+								// Sender public key
+								senderPublicKey,
+								
+								// Receiver public key
+								publicKey,
+								
+								// Nonce
+								encryptedSlate[Slatepack.ENCRYPTED_DATA_NONCE_INDEX],
+								
+								// Encrypted slate length
+								(new BigNumber(encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]["length"])).toBytes(BigNumber.BIG_ENDIAN, Uint16Array["BYTES_PER_ELEMENT"]),
+								
+								// Encrypted slate
+								encryptedSlate[Slatepack.ENCRYPTED_DATA_DATA_INDEX]
+							]);
+						
+							// Encode the payload
+							var encodedPayload = Base58.encode(Common.mergeArrays([
+							
+								// Checksum
+								Base58.getChecksum(payload),
+								
+								// Payload
+								payload
+							]));
+							
+							// Format the encoded payload
+							encodedPayload = Slatepack.format(encodedPayload);
+							
+							// Add encrypted header and footer to the encoded payload
+							encodedPayload = Slatepack.ENCRYPTED_HEADER + encodedPayload + Slatepack.ENCRYPTED_FOOTER;
+							
+							// Resolve encoded payload
+							resolve(encodedPayload);
+						
+						// Catch errors
+						}).catch(function(error) {
+						
+							// Reject error
+							reject(error);
+						});
 						
 					// Catch errors
 					}).catch(function(error) {

@@ -1305,55 +1305,55 @@ class Slate {
 			
 			// Return promise
 			return new Promise(function(resolve, reject) {
-		
-					// Get secret key
-					var secretKey = providedSecretKey;
+	
+				// Get secret key
+				var secretKey = providedSecretKey;
+			
+				// Check if secret key isn't a valid secret key
+				if(Secp256k1Zkp.isValidSecretKey(secretKey) !== true) {
 				
-					// Check if secret key isn't a valid secret key
-					if(Secp256k1Zkp.isValidSecretKey(secretKey) !== true) {
+					// Reject error
+					reject("Secret key isn't a valid secret key.");
+				}
+				
+				// Otherwise
+				else {
+				
+					// Check if getting blind offset from secret key and offset failed
+					var blindOffset = Secp256k1Zkp.blindSum([
+					
+						// Secret key
+						secretKey
+						
+					], [
+					
+						// Offset
+						self.getOffset()
+					]);
+					
+					if(blindOffset === Secp256k1Zkp.OPERATION_FAILED) {
 					
 						// Reject error
-						reject("Secret key isn't a valid secret key.");
+						reject("Getting blind offset from secret key and offset failed.");
+					}
+					
+					// Otherwise check if blind offset isn't a valid secret key
+					else if(Secp256k1Zkp.isValidSecretKey(blindOffset) !== true) {
+					
+						// Securely clear blind offset
+						blindOffset.fill(0);
+					
+						// Reject error
+						reject("Blind offset isn't a valid secret key.");
 					}
 					
 					// Otherwise
 					else {
 					
-						// Check if getting blind offset from secret key and offset failed
-						var blindOffset = Secp256k1Zkp.blindSum([
-						
-							// Secret key
-							secretKey
-							
-						], [
-						
-							// Offset
-							self.getOffset()
-						]);
-						
-						if(blindOffset === Secp256k1Zkp.OPERATION_FAILED) {
-						
-							// Reject error
-							reject("Getting blind offset from secret key and offset failed.");
-						}
-						
-						// Otherwise check if blind offset isn't a valid secret key
-						else if(Secp256k1Zkp.isValidSecretKey(blindOffset) !== true) {
-						
-							// Securely clear blind offset
-							blindOffset.fill(0);
-						
-							// Reject error
-							reject("Blind offset isn't a valid secret key.");
-						}
-						
-						// Otherwise
-						else {
-						
-							// Resolve blind offset
-							resolve(blindOffset);
-						}
+						// Resolve blind offset
+						resolve(blindOffset);
 					}
+				}
 			});
 		}
 		
@@ -1415,25 +1415,25 @@ class Slate {
 				
 					// Return promise
 					return new Promise(function(resolve, reject) {
-				
-							// Get secret key
-							var secretKey = providedSecretKey;
+			
+						// Get secret key
+						var secretKey = providedSecretKey;
+					
+						// Check if getting public blind excess from secret key failed
+						var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
 						
-							// Check if getting public blind excess from secret key failed
-							var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
-							
-							if(publicBlindExcess === Secp256k1Zkp.OPERATION_FAILED) {
-							
-								// Reject error
-								reject("Getting public blind excess failed.");
-							}
-							
-							// Otherwise
-							else {
-							
-								// Resolve public blind excess
-								resolve(publicBlindExcess);
-							}
+						if(publicBlindExcess === Secp256k1Zkp.OPERATION_FAILED) {
+						
+							// Reject error
+							reject("Getting public blind excess failed.");
+						}
+						
+						// Otherwise
+						else {
+						
+							// Resolve public blind excess
+							resolve(publicBlindExcess);
+						}
 					});
 				};
 				
@@ -1448,37 +1448,37 @@ class Slate {
 				
 							// Check if a message exists
 							if(message !== SlateParticipant.NO_MESSAGE) {
-							
-									// Get secret key
-									var secretKey = providedSecretKey;
-									
-									// Get message's hash
-									var messageHash = Blake2b.compute(Crypto.SINGLE_SIGNER_MESSAGE_LENGTH, (new TextEncoder()).encode(message), new Uint8Array());
-									
-									// Check if getting message's hash failed
-									if(messageHash === Blake2b.OPERATION_FAILED) {
-									
-										// Reject error
-										reject("Getting message's hash failed.");
-										
-										// Return
-										return;
-									}
+						
+								// Get secret key
+								var secretKey = providedSecretKey;
 								
-									// Check if creating message signature from the message hash, secret key, and public blind excess failed
-									var messageSignature = Secp256k1Zkp.createSingleSignerSignature(messageHash, secretKey, Secp256k1Zkp.NO_SECRET_NONCE, publicBlindExcess, Secp256k1Zkp.NO_PUBLIC_NONCE, Secp256k1Zkp.NO_PUBLIC_NONCE_TOTAL);
+								// Get message's hash
+								var messageHash = Blake2b.compute(Crypto.SINGLE_SIGNER_MESSAGE_LENGTH, (new TextEncoder()).encode(message), new Uint8Array());
+								
+								// Check if getting message's hash failed
+								if(messageHash === Blake2b.OPERATION_FAILED) {
+								
+									// Reject error
+									reject("Getting message's hash failed.");
 									
-									if(messageSignature === Secp256k1Zkp.OPERATION_FAILED) {
+									// Return
+									return;
+								}
+							
+								// Check if creating message signature from the message hash, secret key, and public blind excess failed
+								var messageSignature = Secp256k1Zkp.createSingleSignerSignature(messageHash, secretKey, Secp256k1Zkp.NO_SECRET_NONCE, publicBlindExcess, Secp256k1Zkp.NO_PUBLIC_NONCE, Secp256k1Zkp.NO_PUBLIC_NONCE_TOTAL);
+								
+								if(messageSignature === Secp256k1Zkp.OPERATION_FAILED) {
+								
+									// Reject error
+									reject("Creating message signature.");
 									
-										// Reject error
-										reject("Creating message signature.");
-										
-										// Return
-										return;
-									}
-									
-									// Resolve message signature
-									resolve(messageSignature);
+									// Return
+									return;
+								}
+								
+								// Resolve message signature
+								resolve(messageSignature);
 							}
 							
 							// Otherwise
@@ -1498,22 +1498,22 @@ class Slate {
 						
 							// Return promise
 							return new Promise(function(resolve, reject) {
-							
-									// Check if getting a public nonce from secret nonce failed
-									var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
-									
-									if(publicNonce === Secp256k1Zkp.OPERATION_FAILED) {
-									
-										// Reject error
-										reject("Getting a public nonce failed.");
-									}
-									
-									// Otherwise
-									else {
-									
-										// Resolve public nonce
-										resolve(publicNonce);
-									}
+						
+								// Check if getting a public nonce from secret nonce failed
+								var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
+								
+								if(publicNonce === Secp256k1Zkp.OPERATION_FAILED) {
+								
+									// Reject error
+									reject("Getting a public nonce failed.");
+								}
+								
+								// Otherwise
+								else {
+								
+									// Resolve public nonce
+									resolve(publicNonce);
+								}
 							});
 						};
 						
@@ -5681,25 +5681,25 @@ class Slate {
 				
 					// Return promise
 					return new Promise(function(resolve, reject) {
-				
-							// Get secret key
-							var secretKey = providedSecretKey;
+			
+						// Get secret key
+						var secretKey = providedSecretKey;
+					
+						// Check if getting public blind excess from secret key failed
+						var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
 						
-							// Check if getting public blind excess from secret key failed
-							var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
-							
-							if(publicBlindExcess === Secp256k1Zkp.OPERATION_FAILED) {
-							
-								// Reject error
-								reject("Getting public blind excess failed.");
-							}
-							
-							// Otherwise
-							else {
-							
-								// Resolve public blind excess
-								resolve(publicBlindExcess);
-							}
+						if(publicBlindExcess === Secp256k1Zkp.OPERATION_FAILED) {
+						
+							// Reject error
+							reject("Getting public blind excess failed.");
+						}
+						
+						// Otherwise
+						else {
+						
+							// Resolve public blind excess
+							resolve(publicBlindExcess);
+						}
 					});
 				};
 				
@@ -5711,22 +5711,22 @@ class Slate {
 					
 						// Return promise
 						return new Promise(function(resolve, reject) {
-						
-								// Check if getting a public nonce from secret nonce failed
-								var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
-								
-								if(publicNonce === Secp256k1Zkp.OPERATION_FAILED) {
-								
-									// Reject error
-									reject("Getting a public nonce failed.");
-								}
-								
-								// Otherwise
-								else {
-								
-									// Resolve public nonce
-									resolve(publicNonce);
-								}
+					
+							// Check if getting a public nonce from secret nonce failed
+							var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
+							
+							if(publicNonce === Secp256k1Zkp.OPERATION_FAILED) {
+							
+								// Reject error
+								reject("Getting a public nonce failed.");
+							}
+							
+							// Otherwise
+							else {
+							
+								// Resolve public nonce
+								resolve(publicNonce);
+							}
 						});
 					};
 					
@@ -5809,25 +5809,25 @@ class Slate {
 								
 									// Return promise
 									return new Promise(function(resolve, reject) {
-									
-											// Get secret key
-											var secretKey = providedSecretKey;
-											
-											// Check if creating partial signature from the message to sign, secret key, secret nonce, public blind excess sum, and public nonce sum failed
-											var partialSignature = Secp256k1Zkp.createSingleSignerSignature(messageToSign, secretKey, secretNonce, publicBlindExcessSum, publicNonceSum, publicNonceSum);
-											
-											if(partialSignature === Secp256k1Zkp.OPERATION_FAILED) {
-											
-												// Reject error
-												reject("Creating partial signature failed.");
-											}
-											
-											// Otherwise
-											else {
-											
-												// Resolve partial signature
-												resolve(partialSignature);
-											}
+								
+										// Get secret key
+										var secretKey = providedSecretKey;
+										
+										// Check if creating partial signature from the message to sign, secret key, secret nonce, public blind excess sum, and public nonce sum failed
+										var partialSignature = Secp256k1Zkp.createSingleSignerSignature(messageToSign, secretKey, secretNonce, publicBlindExcessSum, publicNonceSum, publicNonceSum);
+										
+										if(partialSignature === Secp256k1Zkp.OPERATION_FAILED) {
+										
+											// Reject error
+											reject("Creating partial signature failed.");
+										}
+										
+										// Otherwise
+										else {
+										
+											// Resolve partial signature
+											resolve(partialSignature);
+										}
 									});
 								};
 								

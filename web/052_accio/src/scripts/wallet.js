@@ -240,155 +240,145 @@ class Wallet {
 			
 			// Return promise
 			return new Promise(function(resolve, reject) {
-			
-					// Set seed to a new seed
-					self.seed = new Seed();
-			
-					// Return initializing seed
-					return self.seed.initialize((passphrase !== Wallet.NO_PASSPHRASE) ? passphrase : Seed.DEFAULT_SEED_LENGTH, (passphrase !== Wallet.NO_PASSPHRASE) ? [] : existingWallets.map(function(existingWallet) {
+		
+				// Set seed to a new seed
+				self.seed = new Seed();
+		
+				// Return initializing seed
+				return self.seed.initialize((passphrase !== Wallet.NO_PASSPHRASE) ? passphrase : Seed.DEFAULT_SEED_LENGTH, (passphrase !== Wallet.NO_PASSPHRASE) ? [] : existingWallets.map(function(existingWallet) {
+				
+					// Check if existing wallet doesn't use BIP39
+					if(existingWallet.getUseBip39() === false) {
 					
-						// Check if existing wallet doesn't use BIP39
-						if(existingWallet.getUseBip39() === false) {
-						
-							// Return existing wallet's seed
-							return existingWallet.seed;
-						}
-						
-						// Otherwise
-						else {
-						
-							// Return new seed
-							return new Seed();
-						}
-						
-					})).then(function() {
+						// Return existing wallet's seed
+						return existingWallet.seed;
+					}
 					
-						// Set BIP39 salt
-						self.bip39Salt = bip39Salt;
+					// Otherwise
+					else {
 					
-						// Return encrypting seed and BIP39 salt
-						return self.encryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(encryptedSeedAndBip39Salt) {
+						// Return new seed
+						return new Seed();
+					}
 					
-							// Set encrypted seed to the encrypted seed
-							self.setEncryptedSeed(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX]);
+				})).then(function() {
+				
+					// Set BIP39 salt
+					self.bip39Salt = bip39Salt;
+				
+					// Return encrypting seed and BIP39 salt
+					return self.encryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(encryptedSeedAndBip39Salt) {
+				
+						// Set encrypted seed to the encrypted seed
+						self.setEncryptedSeed(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX]);
+						
+						// Set encrypted root public key to no encrypted root public key
+						self.setEncryptedRootPublicKey(Wallet.NO_ENCRYPTED_ROOT_PUBLIC_KEY);
+						
+						// Set encrypted BIP39 salt to the encrypted BIP39 salt
+						self.setEncryptedBip39Salt(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]);
+						
+						// Return getting extended private key from seed
+						return self.seed.getExtendedPrivateKey(Wallet.SEED_KEY, self.getUseBip39(), self.bip39Salt).then(function(extendedPrivateKey) {
+						
+							// Set extended private key
+							self.extendedPrivateKey = extendedPrivateKey;
 							
-							// Set encrypted root public key to no encrypted root public key
-							self.setEncryptedRootPublicKey(Wallet.NO_ENCRYPTED_ROOT_PUBLIC_KEY);
+							// Return getting root public key
+							return self.getRootPublicKey().then(function(rootPublicKey) {
 							
-							// Set encrypted BIP39 salt to the encrypted BIP39 salt
-							self.setEncryptedBip39Salt(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]);
-							
-							// Return getting extended private key from seed
-							return self.seed.getExtendedPrivateKey(Wallet.SEED_KEY, self.getUseBip39(), self.bip39Salt).then(function(extendedPrivateKey) {
-							
-								// Set extended private key
-								self.extendedPrivateKey = extendedPrivateKey;
+								// Initialize get existing root public keys
+								var getExistingRootPublicKeys = [];
 								
-								// Return getting root public key
-								return self.getRootPublicKey().then(function(rootPublicKey) {
+								// Initialize existing root public key
+								var existingRootPublicKeys = [];
 								
-									// Initialize get existing root public keys
-									var getExistingRootPublicKeys = [];
+								// Go through all existing wallets
+								for(var i = 0; i < existingWallets["length"]; ++i) {
+								
+									// Get existing wallet
+									let existingWallet = existingWallets[i];
 									
-									// Initialize existing root public key
-									var existingRootPublicKeys = [];
+									// Append getting existing wallet's root public key to list
+									getExistingRootPublicKeys.push(new Promise(function(resolve, reject) {
 									
-									// Go through all existing wallets
-									for(var i = 0; i < existingWallets["length"]; ++i) {
-									
-										// Get existing wallet
-										let existingWallet = existingWallets[i];
+										// Return getting existing wallet's root public key
+										return existingWallet.getRootPublicKey().then(function(existingRootPublicKey) {
 										
-										// Append getting existing wallet's root public key to list
-										getExistingRootPublicKeys.push(new Promise(function(resolve, reject) {
+											// Append existing root public key to list
+											existingRootPublicKeys.push(existingRootPublicKey);
 										
-											// Return getting existing wallet's root public key
-											return existingWallet.getRootPublicKey().then(function(existingRootPublicKey) {
+											// Resolve
+											resolve();
+										
+										// Catch errors
+										}).catch(function(error) {
+										
+											// Reject error
+											reject(error);
+										});
+									}));
+								}
+								
+								// Return getting all existing root public keys
+								return Promise.all(getExistingRootPublicKeys).then(function() {
+								
+									// Go through all existing root public keys
+									for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
+									
+										// Check if root public key already exists
+										if(Common.arraysAreEqualTimingSafe(rootPublicKey, existingRootPublicKeys[i]) === true) {
+										
+											// Go through all remaining existing root public keys
+											for(var j = i; j < existingRootPublicKeys["length"]; ++j) {
 											
-												// Append existing root public key to list
-												existingRootPublicKeys.push(existingRootPublicKey);
+												// Securely clear existing root public key
+												existingRootPublicKeys[j].fill(0);
+											}
+										
+											// Securely clear the root public key
+											rootPublicKey.fill(0);
+										
+											// Close
+											self.close();
+										
+											// Reject error
+											reject(Language.getDefaultTranslation('A wallet with the same passphrase already exists in your list of wallets.'));
 											
-												// Resolve
-												resolve();
-											
-											// Catch errors
-											}).catch(function(error) {
-											
-												// Reject error
-												reject(error);
-											});
-										}));
+											// Return
+											return;
+										}
+										
+										// Securely clear existing root public key
+										existingRootPublicKeys[i].fill(0);
 									}
 									
-									// Return getting all existing root public keys
-									return Promise.all(getExistingRootPublicKeys).then(function() {
+									// Securely clear the root public key
+									rootPublicKey.fill(0);
 									
-										// Go through all existing root public keys
-										for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
-										
-											// Check if root public key already exists
-											if(Common.arraysAreEqualTimingSafe(rootPublicKey, existingRootPublicKeys[i]) === true) {
-											
-												// Go through all remaining existing root public keys
-												for(var j = i; j < existingRootPublicKeys["length"]; ++j) {
-												
-													// Securely clear existing root public key
-													existingRootPublicKeys[j].fill(0);
-												}
-											
-												// Securely clear the root public key
-												rootPublicKey.fill(0);
-											
-												// Close
-												self.close();
-											
-												// Reject error
-												reject(Language.getDefaultTranslation('A wallet with the same passphrase already exists in your list of wallets.'));
-												
-												// Return
-												return;
-											}
-											
-											// Securely clear existing root public key
-											existingRootPublicKeys[i].fill(0);
-										}
-										
-										// Securely clear the root public key
-										rootPublicKey.fill(0);
-										
-										// Resolve
-										resolve();
-										
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Go through all existing root public keys
-										for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
-										
-											// Securely clear existing root public key
-											existingRootPublicKeys[i].fill(0);
-										}
-									
-										// Securely clear the root public key
-										rootPublicKey.fill(0);
-									
-										// Close
-										self.close();
-									
-										// Reject error
-										reject(Language.getDefaultTranslation('Creating wallet failed.'));
-									});
+									// Resolve
+									resolve();
 									
 								// Catch errors
 								}).catch(function(error) {
 								
+									// Go through all existing root public keys
+									for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
+									
+										// Securely clear existing root public key
+										existingRootPublicKeys[i].fill(0);
+									}
+								
+									// Securely clear the root public key
+									rootPublicKey.fill(0);
+								
 									// Close
 									self.close();
-									
+								
 									// Reject error
 									reject(Language.getDefaultTranslation('Creating wallet failed.'));
 								});
-							
+								
 							// Catch errors
 							}).catch(function(error) {
 							
@@ -398,13 +388,13 @@ class Wallet {
 								// Reject error
 								reject(Language.getDefaultTranslation('Creating wallet failed.'));
 							});
-							
+						
 						// Catch errors
 						}).catch(function(error) {
 						
 							// Close
 							self.close();
-						
+							
 							// Reject error
 							reject(Language.getDefaultTranslation('Creating wallet failed.'));
 						});
@@ -414,21 +404,31 @@ class Wallet {
 					
 						// Close
 						self.close();
-						
-						// Check if a passphrase was used
-						if(passphrase !== Wallet.NO_PASSPHRASE) {
-						
-							// Reject error
-							reject(Language.getDefaultTranslation('Invalid passphrase.'));
-						}
-						
-						// Otherwise
-						else {
-			
-							// Reject error
-							reject(Language.getDefaultTranslation('Creating wallet failed.'));
-						}
+					
+						// Reject error
+						reject(Language.getDefaultTranslation('Creating wallet failed.'));
 					});
+					
+				// Catch errors
+				}).catch(function(error) {
+				
+					// Close
+					self.close();
+					
+					// Check if a passphrase was used
+					if(passphrase !== Wallet.NO_PASSPHRASE) {
+					
+						// Reject error
+						reject(Language.getDefaultTranslation('Invalid passphrase.'));
+					}
+					
+					// Otherwise
+					else {
+		
+						// Reject error
+						reject(Language.getDefaultTranslation('Creating wallet failed.'));
+					}
+				});
 			});
 		}
 		
@@ -440,67 +440,51 @@ class Wallet {
 			
 			// Return promise
 			return new Promise(function(resolve, reject) {
-			
-					// Return decrypting seed and BIP39 salt
-					return self.decryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(decryptedSeedAndBip39Salt) {
+		
+				// Return decrypting seed and BIP39 salt
+				return self.decryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(decryptedSeedAndBip39Salt) {
+				
+					// Check if seed exists
+					if(self.seed !== Wallet.NO_SEED) {
 					
-						// Check if seed exists
-						if(self.seed !== Wallet.NO_SEED) {
+						// Uninitialize seed
+						self.seed.uninitialize();
+					}
+		
+					// Create seed
+					self.seed = new Seed();
+					
+					// Check if BIP39 salt exists
+					if(self.bip39Salt !== Wallet.NO_BIP39_SALT) {
+					
+						// Securely clear the BIP39 salt
+						self.bip39Salt.fill(0);
+					}
+					
+					// Set BIP39 salt
+					self.bip39Salt = decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX];
+					
+					// Return initializing seed
+					return self.seed.initialize(decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_SEED_INDEX]).then(function() {
+					
+						// Return getting extended private key from seed
+						return self.seed.getExtendedPrivateKey(Wallet.SEED_KEY, self.getUseBip39(), self.bip39Salt).then(function(extendedPrivateKey) {
 						
-							// Uninitialize seed
-							self.seed.uninitialize();
-						}
-			
-						// Create seed
-						self.seed = new Seed();
-						
-						// Check if BIP39 salt exists
-						if(self.bip39Salt !== Wallet.NO_BIP39_SALT) {
-						
-							// Securely clear the BIP39 salt
-							self.bip39Salt.fill(0);
-						}
-						
-						// Set BIP39 salt
-						self.bip39Salt = decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX];
-						
-						// Return initializing seed
-						return self.seed.initialize(decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_SEED_INDEX]).then(function() {
-						
-							// Return getting extended private key from seed
-							return self.seed.getExtendedPrivateKey(Wallet.SEED_KEY, self.getUseBip39(), self.bip39Salt).then(function(extendedPrivateKey) {
+							// Check if extended private key exists
+							if(self.extendedPrivateKey !== Wallet.NO_EXTENDED_PRIVATE_KEY) {
 							
-								// Check if extended private key exists
-								if(self.extendedPrivateKey !== Wallet.NO_EXTENDED_PRIVATE_KEY) {
-								
-									// Securely clear the extended private key
-									self.extendedPrivateKey.fill(0);
-								}
+								// Securely clear the extended private key
+								self.extendedPrivateKey.fill(0);
+							}
+					
+							// Set extended private key
+							self.extendedPrivateKey = extendedPrivateKey;
+							
+							// Resolve
+							resolve();
 						
-								// Set extended private key
-								self.extendedPrivateKey = extendedPrivateKey;
-								
-								// Resolve
-								resolve();
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Close
-								self.close();
-								
-								// Reject error
-								reject(Language.getDefaultTranslation('Invalid wallet.'));
-							});
-							
 						// Catch errors
 						}).catch(function(error) {
-						
-							// Securely clear decrypted seed
-							decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_SEED_INDEX].fill(0);
-							
-							// Securely clear decrypted BIP39 salt
-							decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX].fill(0);
 						
 							// Close
 							self.close();
@@ -512,9 +496,25 @@ class Wallet {
 					// Catch errors
 					}).catch(function(error) {
 					
+						// Securely clear decrypted seed
+						decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_SEED_INDEX].fill(0);
+						
+						// Securely clear decrypted BIP39 salt
+						decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX].fill(0);
+					
+						// Close
+						self.close();
+						
 						// Reject error
-						reject(Language.getDefaultTranslation('Incorrect password.'));
+						reject(Language.getDefaultTranslation('Invalid wallet.'));
 					});
+					
+				// Catch errors
+				}).catch(function(error) {
+				
+					// Reject error
+					reject(Language.getDefaultTranslation('Incorrect password.'));
+				});
 			});
 		}
 		
@@ -714,41 +714,41 @@ class Wallet {
 				
 				// Otherwise
 				else {
-				
-						// Return getting address private key at payment proof Tor address index
-						return self.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+			
+					// Return getting address private key at payment proof Tor address index
+					return self.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+					
+						// Check if getting address public key from the address private key failed
+						var addressPublicKey = Ed25519.publicKeyFromSecretKey(addressSecretKey);
+					
+						if(addressPublicKey === Ed25519.OPERATION_FAILED) {
 						
-							// Check if getting address public key from the address private key failed
-							var addressPublicKey = Ed25519.publicKeyFromSecretKey(addressSecretKey);
-						
-							if(addressPublicKey === Ed25519.OPERATION_FAILED) {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Reject error
-								reject("Getting address public key from the address private key failed.");
-							}
-							
-							// Otherwise
-							else {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Set Tor proof address to the Tor address of the addres public key
-								var torProofAddress = Tor.publicKeyToTorAddress(addressPublicKey);
-								
-								// Resolve Tor proof address
-								resolve(torProofAddress);
-							}
-							
-						// Catch errors
-						}).catch(function(error) {
+							// Securely clear address private key
+							addressSecretKey.fill(0);
 						
 							// Reject error
-							reject(error);
-						});
+							reject("Getting address public key from the address private key failed.");
+						}
+						
+						// Otherwise
+						else {
+						
+							// Securely clear address private key
+							addressSecretKey.fill(0);
+						
+							// Set Tor proof address to the Tor address of the addres public key
+							var torProofAddress = Tor.publicKeyToTorAddress(addressPublicKey);
+							
+							// Resolve Tor proof address
+							resolve(torProofAddress);
+						}
+						
+					// Catch errors
+					}).catch(function(error) {
+					
+						// Reject error
+						reject(error);
+					});
 				}
 			});
 		}
@@ -771,41 +771,41 @@ class Wallet {
 				
 				// Otherwise
 				else {
-				
-						// Return getting address private key at payment proof MQS address index
-						return self.getAddressKey(Wallet.PAYMENT_PROOF_MQS_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+			
+					// Return getting address private key at payment proof MQS address index
+					return self.getAddressKey(Wallet.PAYMENT_PROOF_MQS_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+					
+						// Check if getting address public key from the address private key failed
+						var addressPublicKey = Secp256k1Zkp.publicKeyFromSecretKey(addressSecretKey);
 						
-							// Check if getting address public key from the address private key failed
-							var addressPublicKey = Secp256k1Zkp.publicKeyFromSecretKey(addressSecretKey);
-							
-							if(addressPublicKey === Secp256k1Zkp.OPERATION_FAILED) {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Reject error
-								reject("Getting address public key from the address private key failed.");
-							}
-							
-							// Otherwise
-							else {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Set MQS proof address to the MQS address of the address public key
-								var mqsProofAddress = Mqs.publicKeyToMqsAddress(addressPublicKey, self.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE);
-							
-								// Resolve MQS proof address
-								resolve(mqsProofAddress);
-							}
-							
-						// Catch errors
-						}).catch(function(error) {
+						if(addressPublicKey === Secp256k1Zkp.OPERATION_FAILED) {
+						
+							// Securely clear address private key
+							addressSecretKey.fill(0);
 						
 							// Reject error
-							reject(error);
-						});
+							reject("Getting address public key from the address private key failed.");
+						}
+						
+						// Otherwise
+						else {
+						
+							// Securely clear address private key
+							addressSecretKey.fill(0);
+						
+							// Set MQS proof address to the MQS address of the address public key
+							var mqsProofAddress = Mqs.publicKeyToMqsAddress(addressPublicKey, self.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE);
+						
+							// Resolve MQS proof address
+							resolve(mqsProofAddress);
+						}
+						
+					// Catch errors
+					}).catch(function(error) {
+					
+						// Reject error
+						reject(error);
+					});
 				}
 			});
 		}
@@ -828,41 +828,41 @@ class Wallet {
 				
 				// Otherwise
 				else {
-				
-						// Return getting address private key at payment proof Slatepack address index
-						return self.getAddressKey(Wallet.PAYMENT_PROOF_SLATEPACK_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+			
+					// Return getting address private key at payment proof Slatepack address index
+					return self.getAddressKey(Wallet.PAYMENT_PROOF_SLATEPACK_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
+					
+						// Check if getting address public key from the address private key failed
+						var addressPublicKey = Ed25519.publicKeyFromSecretKey(addressSecretKey);
+					
+						if(addressPublicKey === Ed25519.OPERATION_FAILED) {
 						
-							// Check if getting address public key from the address private key failed
-							var addressPublicKey = Ed25519.publicKeyFromSecretKey(addressSecretKey);
-						
-							if(addressPublicKey === Ed25519.OPERATION_FAILED) {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Reject error
-								reject("Getting address public key from the address private key failed.");
-							}
-							
-							// Otherwise
-							else {
-							
-								// Securely clear address private key
-								addressSecretKey.fill(0);
-							
-								// Set Slatepack proof address to the Slatepack address of the addres public key
-								var slatepackProofAddress = Slatepack.publicKeyToSlatepackAddress(addressPublicKey);
-								
-								// Resolve Slatepack proof address
-								resolve(slatepackProofAddress);
-							}
-							
-						// Catch errors
-						}).catch(function(error) {
+							// Securely clear address private key
+							addressSecretKey.fill(0);
 						
 							// Reject error
-							reject(error);
-						});
+							reject("Getting address public key from the address private key failed.");
+						}
+						
+						// Otherwise
+						else {
+						
+							// Securely clear address private key
+							addressSecretKey.fill(0);
+						
+							// Set Slatepack proof address to the Slatepack address of the addres public key
+							var slatepackProofAddress = Slatepack.publicKeyToSlatepackAddress(addressPublicKey);
+							
+							// Resolve Slatepack proof address
+							resolve(slatepackProofAddress);
+						}
+						
+					// Catch errors
+					}).catch(function(error) {
+					
+						// Reject error
+						reject(error);
+					});
 				}
 			});
 		}
@@ -925,19 +925,19 @@ class Wallet {
 					
 						// Return promise
 						return new Promise(function(resolve, reject) {
-					
-								// Return creating commit from extended private key, reward, current identifier, and switch type
-								return Crypto.commit(self.extendedPrivateKey, reward, currentIdentifier, switchType).then(function(commit) {
-								
-									// Resolve commit
-									resolve(commit);
-								
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Reject error
-									reject(error);
-								});
+				
+							// Return creating commit from extended private key, reward, current identifier, and switch type
+							return Crypto.commit(self.extendedPrivateKey, reward, currentIdentifier, switchType).then(function(commit) {
+							
+								// Resolve commit
+								resolve(commit);
+							
+							// Catch errors
+							}).catch(function(error) {
+							
+								// Reject error
+								reject(error);
+							});
 						});
 					};
 					
@@ -1037,70 +1037,70 @@ class Wallet {
 									
 										// Return promise
 										return new Promise(function(resolve, reject) {
-									
-												// Try
-												try {
+								
+											// Try
+											try {
+										
+												// Create kernel coinbase signature message
+												var message = SlateKernel.signatureMessage(SlateKernel.COINBASE_FEATURES);
+											}
 											
-													// Create kernel coinbase signature message
-													var message = SlateKernel.signatureMessage(SlateKernel.COINBASE_FEATURES);
-												}
+											// Catch errors
+											catch(error) {
+											
+												// Reject error
+												reject(error);
 												
-												// Catch errors
-												catch(error) {
+												// Return
+												return;
+											}
+											
+											// Return getting secret key from coinbase output
+											return self.getSum([
+											
+												// Output
+												[
+											
+													// Amount
+													reward,
+													
+													// Identifier
+													currentIdentifier,
+													
+													// Switch type
+													switchType
+												]
+											
+											], []).then(function(secretKey) {
+											
+												// Check if creating single-signer signature from the message, secret key, and public key was successful
+												var excessSignature = Secp256k1Zkp.createSingleSignerSignature(message, secretKey, Secp256k1Zkp.NO_SECRET_NONCE, publicKey, Secp256k1Zkp.NO_PUBLIC_NONCE, Secp256k1Zkp.NO_PUBLIC_NONCE_TOTAL);
+												
+												if(excessSignature !== Secp256k1Zkp.OPERATION_FAILED) {
+												
+													// Securely clear secret key
+													secretKey.fill(0);
+												
+													// Resolve excess signature
+													resolve(excessSignature);
+												}
+											
+												// Otherwise
+												else {
+												
+													// Securely clear secret key
+													secretKey.fill(0);
 												
 													// Reject error
-													reject(error);
-													
-													// Return
-													return;
+													reject("Creating single-signer signature failed.");
 												}
-												
-												// Return getting secret key from coinbase output
-												return self.getSum([
-												
-													// Output
-													[
-												
-														// Amount
-														reward,
-														
-														// Identifier
-														currentIdentifier,
-														
-														// Switch type
-														switchType
-													]
-												
-												], []).then(function(secretKey) {
-												
-													// Check if creating single-signer signature from the message, secret key, and public key was successful
-													var excessSignature = Secp256k1Zkp.createSingleSignerSignature(message, secretKey, Secp256k1Zkp.NO_SECRET_NONCE, publicKey, Secp256k1Zkp.NO_PUBLIC_NONCE, Secp256k1Zkp.NO_PUBLIC_NONCE_TOTAL);
-													
-													if(excessSignature !== Secp256k1Zkp.OPERATION_FAILED) {
-													
-														// Securely clear secret key
-														secretKey.fill(0);
-													
-														// Resolve excess signature
-														resolve(excessSignature);
-													}
-												
-													// Otherwise
-													else {
-													
-														// Securely clear secret key
-														secretKey.fill(0);
-													
-														// Reject error
-														reject("Creating single-signer signature failed.");
-													}
-												
-												// Catch errors
-												}).catch(function(error) {
-												
-													// Reject error
-													reject(error);
-												});
+											
+											// Catch errors
+											}).catch(function(error) {
+											
+												// Reject error
+												reject(error);
+											});
 										});
 									};
 									
@@ -1401,19 +1401,19 @@ class Wallet {
 					
 						// Return promise
 						return new Promise(function(resolve, reject) {
-					
-								// Return creating commit from extended private key, amount, current identifier, and switch type
-								return Crypto.commit(self.extendedPrivateKey, amount, currentIdentifier, switchType).then(function(commit) {
-								
-									// Resolve commit
-									resolve(commit);
-								
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Reject error
-									reject(error);
-								});
+				
+							// Return creating commit from extended private key, amount, current identifier, and switch type
+							return Crypto.commit(self.extendedPrivateKey, amount, currentIdentifier, switchType).then(function(commit) {
+							
+								// Resolve commit
+								resolve(commit);
+							
+							// Catch errors
+							}).catch(function(error) {
+							
+								// Reject error
+								reject(error);
+							});
 						});
 					};
 					
@@ -1425,37 +1425,37 @@ class Wallet {
 						
 							// Return promise
 							return new Promise(function(resolve, reject) {
-						
-									// Return initializing new proof builder
-									var proofBuilder = new NewProofBuilder();
+					
+								// Return initializing new proof builder
+								var proofBuilder = new NewProofBuilder();
+								
+								return proofBuilder.initialize(self.extendedPrivateKey).then(function() {
+								
+									// Return creating proof from extended private key, amount, current identifier, switch type, and proof builder
+									return Crypto.proof(self.extendedPrivateKey, amount, currentIdentifier, switchType, proofBuilder).then(function(proof) {
 									
-									return proofBuilder.initialize(self.extendedPrivateKey).then(function() {
-									
-										// Return creating proof from extended private key, amount, current identifier, switch type, and proof builder
-										return Crypto.proof(self.extendedPrivateKey, amount, currentIdentifier, switchType, proofBuilder).then(function(proof) {
-										
-											// Uninitialize proof builder
-											proofBuilder.uninitialize();
-									
-											// Resolve proof
-											resolve(proof);
-										
-										// Catch errors
-										}).catch(function(error) {
-										
-											// Uninitialize proof builder
-											proofBuilder.uninitialize();
-										
-											// Reject error
-											reject(error);
-										});
+										// Uninitialize proof builder
+										proofBuilder.uninitialize();
+								
+										// Resolve proof
+										resolve(proof);
 									
 									// Catch errors
 									}).catch(function(error) {
 									
+										// Uninitialize proof builder
+										proofBuilder.uninitialize();
+									
 										// Reject error
 										reject(error);
 									});
+								
+								// Catch errors
+								}).catch(function(error) {
+								
+									// Reject error
+									reject(error);
+								});
 							});
 						};
 						

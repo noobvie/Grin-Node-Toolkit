@@ -1405,9 +1405,9 @@ class Wallets {
 					
 						// Set password
 						self.password = passwordCandidate;
-						
-							// Resolve
-							resolve();
+					
+						// Resolve
+						resolve();
 					
 					// Catch errors
 					}).catch(function(error) {
@@ -1503,38 +1503,38 @@ class Wallets {
 								
 								// Get random initialization vector
 								var initializationVector = crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH));
+							
+								// Return wallet's encrypting seed and BIP39 salt
+								return wallet.encryptSeedAndBip39Salt(passwordCandidate, salt, numberOfIterations, initializationVector).then(function(encryptedSeedAndBip39Salt) {
 								
-									// Return wallet's encrypting seed and BIP39 salt
-									return wallet.encryptSeedAndBip39Salt(passwordCandidate, salt, numberOfIterations, initializationVector).then(function(encryptedSeedAndBip39Salt) {
+									// Append values to new encryption values
+									newEncryptionValues[keyPath] = [
 									
-										// Append values to new encryption values
-										newEncryptionValues[keyPath] = [
+										// Salt
+										salt,
 										
-											// Salt
-											salt,
-											
-											// Number of iterations
-											numberOfIterations,
-											
-											// Initialization vector
-											initializationVector,
-											
-											// Encrypted seed
-											encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX],
-											
-											// Encrypted BIP39 salt
-											encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]
-										];
-									
-										// Resolve
-										resolve();
+										// Number of iterations
+										numberOfIterations,
 										
-									// Catch errors
-									}).catch(function(error) {
+										// Initialization vector
+										initializationVector,
+										
+										// Encrypted seed
+										encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX],
+										
+										// Encrypted BIP39 salt
+										encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]
+									];
+								
+									// Resolve
+									resolve();
 									
-										// Reject error
-										reject(error);
-									});
+								// Catch errors
+								}).catch(function(error) {
+								
+									// Reject error
+									reject(error);
+								});
 							}));
 						}
 					}
@@ -1567,25 +1567,25 @@ class Wallets {
 										
 											// Return saving wallet
 											return self.saveWallet(wallet, function() {
-											
-													// Return
-													return {
+										
+												// Return
+												return {
+												
+													// New salt value
+													[Wallets.NEW_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX],
 													
-														// New salt value
-														[Wallets.NEW_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX],
-														
-														// New number of iterations
-														[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX],
+													// New number of iterations
+													[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX],
+												
+													// New initialization vector value
+													[Wallets.NEW_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX],
 													
-														// New initialization vector value
-														[Wallets.NEW_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX],
-														
-														// New encrypted seed
-														[Wallets.NEW_ENCRYPTED_SEED_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX],
-														
-														// New encrypted BIP39 salt
-														[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]
-													};
+													// New encrypted seed
+													[Wallets.NEW_ENCRYPTED_SEED_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX],
+													
+													// New encrypted BIP39 salt
+													[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]
+												};
 												
 											}, databaseTransaction).then(function() {
 											
@@ -1642,12 +1642,12 @@ class Wallets {
 												
 												// Update wallet's initialization vector
 												wallet.setInitializationVector(encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX]);
+											
+												// Update wallet's encrypted seed
+												wallet.setEncryptedSeed(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX]);
 												
-													// Update wallet's encrypted seed
-													wallet.setEncryptedSeed(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX]);
-													
-													// Update wallet's encrypted BIP39 salt
-													wallet.setEncryptedBip39Salt(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]);
+												// Update wallet's encrypted BIP39 salt
+												wallet.setEncryptedBip39Salt(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]);
 											}
 											
 											// Otherwise

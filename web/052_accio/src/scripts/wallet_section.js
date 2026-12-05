@@ -1561,43 +1561,43 @@ class WalletSection extends Section {
 				
 					// Return promise
 					return new Promise(function(resolve, reject) {
-				
-							// Check wallet's type
-							switch(wallet.getWalletType()) {
-							
-								// MWC or EPIC wallet
-								case Consensus.MWC_WALLET_TYPE:
-								case Consensus.EPIC_WALLET_TYPE:
+			
+						// Check wallet's type
+						switch(wallet.getWalletType()) {
 						
-									// Return getting the wallet's Tor proof address
-									return wallet.getTorProofAddress().then(function(proofAddress) {
-									
-										// Resolve proof address
-										resolve(proofAddress);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(Message.createText(Language.getDefaultTranslation('Getting the payment proof address failed.')));
-									});
+							// MWC or EPIC wallet
+							case Consensus.MWC_WALLET_TYPE:
+							case Consensus.EPIC_WALLET_TYPE:
+					
+								// Return getting the wallet's Tor proof address
+								return wallet.getTorProofAddress().then(function(proofAddress) {
 								
-								// GRIN wallet
-								case Consensus.GRIN_WALLET_TYPE:
+									// Resolve proof address
+									resolve(proofAddress);
 								
-									// Return getting the wallet's Slatepack proof address
-									return wallet.getSlatepackProofAddress().then(function(proofAddress) {
-									
-										// Resolve proof address
-										resolve(proofAddress);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(Message.createText(Language.getDefaultTranslation('Getting the payment proof address failed.')));
-									});
-							}
+								// Catch errors
+								}).catch(function(error) {
+								
+									// Reject error
+									reject(Message.createText(Language.getDefaultTranslation('Getting the payment proof address failed.')));
+								});
+							
+							// GRIN wallet
+							case Consensus.GRIN_WALLET_TYPE:
+							
+								// Return getting the wallet's Slatepack proof address
+								return wallet.getSlatepackProofAddress().then(function(proofAddress) {
+								
+									// Resolve proof address
+									resolve(proofAddress);
+								
+								// Catch errors
+								}).catch(function(error) {
+								
+									// Reject error
+									reject(Message.createText(Language.getDefaultTranslation('Getting the payment proof address failed.')));
+								});
+						}
 					});
 				};
 				
@@ -1615,34 +1615,34 @@ class WalletSection extends Section {
 						
 						// Check if automatic lock isn't locking
 						if(self.getAutomaticLock().isLocking() === false) {
-					
-								// Show message and allow showing messages
-								self.getMessage().show(Language.getDefaultTranslation('Payment Proof Address'), Message.createText((wallet.getName() === Wallet.NO_NAME) ? Language.getDefaultTranslation('The payment proof address for Wallet %1$s is the following payment proof address.') : Language.getDefaultTranslation('The payment proof address for %1$y is the following payment proof address.'), [(wallet.getName() === Wallet.NO_NAME) ? wallet.getKeyPath().toFixed() : wallet.getName()]) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(proofAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak(), false, function() {
-								
-									// Hide loading
-									self.getApplication().hideLoading();
-								
-								}, Language.getDefaultTranslation('OK'), Message.NO_BUTTON, true, Message.VISIBLE_STATE_UNLOCKED).then(function(messageResult) {
-								
-									// Check if message was displayed
-									if(messageResult !== Message.NOT_DISPLAYED_RESULT) {
-								
-										// Set that button isn't loading
-										button.removeClass("loading");
-										
-										// Enable unlocked
-										self.getUnlocked().enable();
-										
-										// Set that button isn't clicked
-										button.removeClass("clicked");
-										
-										// Delete focus
-										self.getFocus().delete();
-										
-										// Hide message
-										self.getMessage().hide();
-									}
-								});
+				
+							// Show message and allow showing messages
+							self.getMessage().show(Language.getDefaultTranslation('Payment Proof Address'), Message.createText((wallet.getName() === Wallet.NO_NAME) ? Language.getDefaultTranslation('The payment proof address for Wallet %1$s is the following payment proof address.') : Language.getDefaultTranslation('The payment proof address for %1$y is the following payment proof address.'), [(wallet.getName() === Wallet.NO_NAME) ? wallet.getKeyPath().toFixed() : wallet.getName()]) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(proofAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak(), false, function() {
+							
+								// Hide loading
+								self.getApplication().hideLoading();
+							
+							}, Language.getDefaultTranslation('OK'), Message.NO_BUTTON, true, Message.VISIBLE_STATE_UNLOCKED).then(function(messageResult) {
+							
+								// Check if message was displayed
+								if(messageResult !== Message.NOT_DISPLAYED_RESULT) {
+							
+									// Set that button isn't loading
+									button.removeClass("loading");
+									
+									// Enable unlocked
+									self.getUnlocked().enable();
+									
+									// Set that button isn't clicked
+									button.removeClass("clicked");
+									
+									// Delete focus
+									self.getFocus().delete();
+									
+									// Hide message
+									self.getMessage().hide();
+								}
+							});
 						}
 						
 					// Catch errors

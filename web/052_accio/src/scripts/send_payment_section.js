@@ -2135,74 +2135,74 @@ class SendPaymentSection extends Section {
 																									
 																									// Check if receiver address doesn't exist
 																									if(receiverAddress === Slate.NO_RECEIVER_ADDRESS) {
-																									
-																											// Set text
-																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction doesn\'t have a payment proof.'), [
+																								
+																										// Set text
+																										text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction doesn\'t have a payment proof.'), [
+																										
+																											[
+															
+																												// Number
+																												amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
+																												
+																												// Currency
+																												Consensus.CURRENCY_NAME,
+					
+																												// Display value
+																												true
+																											],
 																											
-																												[
-																
-																													// Number
-																													amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												[
-																												
-																													// Number
-																													fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												]
-																												
-																											]) + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can\'t guarantee that this payment is going to the intended recipient since the transaction doesn\'t have a payment proof.')) + "</b>";
+																											[
 																											
-																											// Set second button
-																											secondButton = Language.getDefaultTranslation('Finalize');
+																												// Number
+																												fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
+																												
+																												// Currency
+																												Consensus.CURRENCY_NAME,
+					
+																												// Display value
+																												true
+																											]
+																											
+																										]) + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can\'t guarantee that this payment is going to the intended recipient since the transaction doesn\'t have a payment proof.')) + "</b>";
+																										
+																										// Set second button
+																										secondButton = Language.getDefaultTranslation('Finalize');
 																									}
 																									
 																									// Otherwise
 																									else {
-																									
-																											// Set text
-																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction\'s recipient payment proof address is the following payment proof address.'), [
+																								
+																										// Set text
+																										text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction\'s recipient payment proof address is the following payment proof address.'), [
+																										
+																											[
+															
+																												// Number
+																												amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
+																												
+																												// Currency
+																												Consensus.CURRENCY_NAME,
+					
+																												// Display value
+																												true
+																											],
 																											
-																												[
-																
-																													// Number
-																													amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												[
-																												
-																													// Number
-																													fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												]
-																												
-																											]) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(receiverAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can guarantee that this payment is going to the intended recipient by having the recipient confirm that this payment proof address is their payment proof address.')) + "</b>";
+																											[
 																											
-																											// Set second button
-																											secondButton = Language.getDefaultTranslation('Finalize');
+																												// Number
+																												fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
+																												
+																												// Currency
+																												Consensus.CURRENCY_NAME,
+					
+																												// Display value
+																												true
+																											]
+																											
+																										]) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(receiverAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can guarantee that this payment is going to the intended recipient by having the recipient confirm that this payment proof address is their payment proof address.')) + "</b>";
+																										
+																										// Set second button
+																										secondButton = Language.getDefaultTranslation('Finalize');
 																									}
 																									
 																									// Break

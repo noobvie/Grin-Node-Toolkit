@@ -53,11 +53,13 @@ function references(text) {
 
 // Where a reference can point. A browser resolves it against the file that
 // holds it, except that a string in a page script (scripts/*.js run by
-// index.html) resolves against the page: so both bases are tried, and a
-// reference is dangling only if neither lands on a published file. URL
-// resolution clamps ".." at the root, as a browser does.
+// index.html) resolves against the page, and the FILES / ATTRIBUTIONS keys are
+// site-root paths: so for .html and .js both bases are tried, and a reference
+// is dangling only if neither lands on a published file. A stylesheet's url()
+// only ever resolves against the stylesheet, so a .css file gets that base
+// alone. URL resolution clamps ".." at the root, as a browser does.
 function resolves(ref, holder, published) {
-    const bases = ["http://site/" + holder, "http://site/"];
+    const bases = holder.endsWith(".css") ? ["http://site/" + holder] : ["http://site/" + holder, "http://site/"];
     return bases.some((b) => published.has(decodeURIComponent(new URL(ref, b).pathname.slice(1))));
 }
 
@@ -79,10 +81,11 @@ test("the scanner finds references and flags a dangling one", (t) => {
     put("index.html", '<script src="./scripts/a.js?12"></script><link href="./styles/gone.css">');
     put("scripts/a.js", 'importScripts("../scripts/b.js?3"); var u = "./images/x.svg"; var d = "./";');
     put("scripts/b.js", "");
-    put("styles/s.css", "a { background: url(../images/x.svg?9); } b { background: url(\"../images/none.svg\"); }");
+    // c: resolves against the page root (images/x.svg) but not against the stylesheet (styles/images/x.svg).
+    put("styles/s.css", "a { background: url(../images/x.svg?9); } b { background: url(\"../images/none.svg\"); } c { background: url(./images/x.svg); }");
     put("images/x.svg", "");
     assert.deepEqual(references(fs.readFileSync(path.join(dir, "scripts/a.js"), "utf8")).sort(), ["../scripts/b.js", "./images/x.svg"]);
-    assert.deepEqual(danglingIn(dir).sort(), ["index.html → ./styles/gone.css", "styles/s.css → ../images/none.svg"]);
+    assert.deepEqual(danglingIn(dir).sort(), ["index.html → ./styles/gone.css", "styles/s.css → ../images/none.svg", "styles/s.css → ./images/x.svg"]);
 });
 
 test("the built site names no missing file and no deleted one", (t) => {

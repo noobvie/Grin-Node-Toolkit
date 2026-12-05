@@ -336,7 +336,7 @@ class Slatepack {
 		}
 		
 		// Decode Slatepack
-		static decodeSlatepack(slatepack, secretKeyOrHardwareWallet = Slatepack.NO_SECRET_KEY, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		static decodeSlatepack(slatepack, providedSecretKey = Slatepack.NO_SECRET_KEY) {
 		
 			// Return promise
 			return new Promise(function(resolve, reject) {
@@ -557,8 +557,8 @@ class Slatepack {
 						// Check if encrypted
 						if(encrypted === true) {
 						
-							// Check if secret key or hardware wallet don't exist
-							if(secretKeyOrHardwareWallet === Slatepack.NO_SECRET_KEY) {
+							// Check if secret key doesn't exist
+							if(providedSecretKey === Slatepack.NO_SECRET_KEY) {
 							
 								// Reject error
 								reject("Decrypting Slatepack failed.");
@@ -623,11 +623,8 @@ class Slatepack {
 								// Return promise
 								return new Promise(function(resolve, reject) {
 						
-									// Check if a secret key is provided
-									if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-									
 										// Get secret key
-										var secretKey = secretKeyOrHardwareWallet;
+										var secretKey = providedSecretKey;
 								
 										// Check if getting expected receiver public key from secret key failed
 										var expectedReceiverPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
@@ -643,44 +640,6 @@ class Slatepack {
 										
 										// Resolve expected receiver public key
 										resolve(expectedReceiverPublicKey);
-									}
-									
-									// Otherwise
-									else {
-									
-										// Get hardware wallet
-										var hardwareWallet = secretKeyOrHardwareWallet;
-										
-										// Return getting Tor address from the hardware wallet
-										return hardwareWallet.getTorAddress(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(torAddress) {
-										
-											// Try
-											try {
-											
-												// Get expected receiver public key from the Tor address
-												var expectedReceiverPublicKey = Tor.torAddressToPublicKey(torAddress);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Reject error
-												reject(error);
-												
-												// Return
-												return;
-											}
-											
-											// Resolve expected receiver public key
-											resolve(expectedReceiverPublicKey);
-											
-										// Catch errors
-										}).catch(function(error) {
-										
-											// Reject error
-											reject(error);
-										});
-									}
 								});
 							};
 							
@@ -716,11 +675,8 @@ class Slatepack {
 									// Get encrypted slate from data
 									var encryptedSlate = data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"]);
 									
-									// Check if a secret key is provided
-									if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-									
 										// Get secret key
-										var secretKey = secretKeyOrHardwareWallet;
+										var secretKey = providedSecretKey;
 									
 										// Return decrypting the encrypted slate
 										return Slatepack.decrypt(secretKey, senderPublicKey, encryptedSlate, nonce).then(function(slate) {
@@ -776,69 +732,6 @@ class Slatepack {
 											// Reject error
 											reject(error);
 										});
-									}
-									
-									// Otherwise
-									else {
-									
-										// Get hardware wallet
-										var hardwareWallet = secretKeyOrHardwareWallet;
-										
-										// Return decrypting the slate with the hardware wallet
-										return hardwareWallet.decryptSlate(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, encryptedSlate, Tor.publicKeyToTorAddress(senderPublicKey), nonce, HardwareWallet.NO_SALT, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(slate) {
-										
-											// Check if slate's length isn't supported
-											if(slate["length"] <= Uint32Array["BYTES_PER_ELEMENT"]) {
-											
-												// Reject error
-												reject("Unsupported Slatepack.");
-												
-												// Return
-												return;
-											}
-											
-											// Get expected checksum from slate
-											var expectedChecksum = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(slate.subarray(slate["length"] - Uint32Array["BYTES_PER_ELEMENT"])))).toNumber();
-											
-											// Remove expected checksum from slate
-											slate = slate.subarray(0, slate["length"] - Uint32Array["BYTES_PER_ELEMENT"]);
-											
-											// Calculate checksum
-											var checksum = CRC32.buf(Common.mergeArrays([
-											
-												// Version
-												new Uint8Array([version]),
-												
-												// Sender public key
-												senderPublicKey,
-												
-												// Receiver public key
-												receiverPublicKey,
-												
-												// Slate
-												slate
-											]));
-											
-											// Check if checksum doesn't match the expected checksum
-											if((new Uint32Array([checksum]))[0] !== expectedChecksum) {
-											
-												// Reject error
-												reject("Unsupported Slatepack.");
-												
-												// Return
-												return;
-											}
-											
-											// Resolve slate
-											resolve(slate);
-										
-										// Catch errors
-										}).catch(function(error) {
-										
-											// Reject error
-											reject(error);
-										});
-									}
 								}
 								
 							// Catch errors
@@ -981,13 +874,13 @@ class Slatepack {
 		}
 		
 		// Encode Slatepack
-		static encodeSlatepack(slate, secretKeyOrHardwareWallet = Slatepack.NO_SECRET_KEY, publicKey = Slatepack.NO_PUBLIC_KEY, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		static encodeSlatepack(slate, providedSecretKey = Slatepack.NO_SECRET_KEY, publicKey = Slatepack.NO_PUBLIC_KEY) {
 		
 			// Return promise
 			return new Promise(function(resolve, reject) {
 		
 				// Check if encrypting slate
-				if(secretKeyOrHardwareWallet !== Slatepack.NO_SECRET_KEY && publicKey !== Slatepack.NO_PUBLIC_KEY) {
+				if(providedSecretKey !== Slatepack.NO_SECRET_KEY && publicKey !== Slatepack.NO_PUBLIC_KEY) {
 				
 					// Get sender public key
 					var getSenderPublicKey = function() {
@@ -995,11 +888,8 @@ class Slatepack {
 						// Return promise
 						return new Promise(function(resolve, reject) {
 				
-							// Check if a secret key is provided
-							if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-							
 								// Get secret key
-								var secretKey = secretKeyOrHardwareWallet;
+								var secretKey = providedSecretKey;
 						
 								// Check if getting sender public key from secret key failed
 								var senderPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
@@ -1015,44 +905,6 @@ class Slatepack {
 								
 								// Resolve sender public key
 								resolve(senderPublicKey);
-							}
-							
-							// Otherwise
-							else {
-							
-								// Get hardware wallet
-								var hardwareWallet = secretKeyOrHardwareWallet;
-								
-								// Return getting Tor address from the hardware wallet
-								return hardwareWallet.getTorAddress(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(torAddress) {
-								
-									// Try
-									try {
-									
-										// Get sender public key from the Tor address
-										var senderPublicKey = Tor.torAddressToPublicKey(torAddress);
-									}
-									
-									// Catch errors
-									catch(error) {
-									
-										// Reject error
-										reject(error);
-										
-										// Return
-										return;
-									}
-									
-									// Resolve sender public key
-									resolve(senderPublicKey);
-									
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Reject error
-									reject(error);
-								});
-							}
 						});
 					};
 					
@@ -1075,11 +927,8 @@ class Slatepack {
 							slate
 						]));
 						
-						// Check if a secret key is provided
-						if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-						
 							// Get secret key
-							var secretKey = secretKeyOrHardwareWallet;
+							var secretKey = providedSecretKey;
 					
 							// Return encrypting the slate and checksum
 							return Slatepack.encrypt(secretKey, publicKey, Common.mergeArrays([
@@ -1149,83 +998,6 @@ class Slatepack {
 								// Reject error
 								reject(error);
 							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Get hardware wallet
-							var hardwareWallet = secretKeyOrHardwareWallet;
-							
-							// Return encrypting the slate and checksum with the hardware wallet
-							return hardwareWallet.encryptSlate(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, Common.mergeArrays([
-							
-								// Slate
-								slate,
-								
-								// Checksum
-								(new BigNumber((new Uint32Array([checksum]))[0])).toBytes(BigNumber.BIG_ENDIAN, Uint32Array["BYTES_PER_ELEMENT"])
-							
-							]), Tor.publicKeyToTorAddress(publicKey), hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(encryptedSlate) {
-							
-								// Check if encrypted slate is too long
-								if(encryptedSlate[HardwareWallet.ENCRYPTED_SLATE_DATA_INDEX]["length"] > Common.UINT16_MAX_VALUE) {
-								
-									// Reject error
-									reject("Encrypted slate is too long.");
-									
-									// Return
-									return;
-								}
-							
-								// Create payload
-								var payload = Common.mergeArrays([
-								
-									// Version
-									new Uint8Array([Slatepack.VERSION]),
-									
-									// Sender public key
-									senderPublicKey,
-									
-									// Receiver public key
-									publicKey,
-									
-									// Nonce
-									encryptedSlate[HardwareWallet.ENCRYPTED_SLATE_NONCE_INDEX],
-									
-									// Encrypted slate length
-									(new BigNumber(encryptedSlate[HardwareWallet.ENCRYPTED_SLATE_DATA_INDEX]["length"])).toBytes(BigNumber.BIG_ENDIAN, Uint16Array["BYTES_PER_ELEMENT"]),
-									
-									// Encrypted slate
-									encryptedSlate[HardwareWallet.ENCRYPTED_SLATE_DATA_INDEX]
-								]);
-							
-								// Encode the payload
-								var encodedPayload = Base58.encode(Common.mergeArrays([
-								
-									// Checksum
-									Base58.getChecksum(payload),
-									
-									// Payload
-									payload
-								]));
-								
-								// Format the encoded payload
-								encodedPayload = Slatepack.format(encodedPayload);
-								
-								// Add encrypted header and footer to the encoded payload
-								encodedPayload = Slatepack.ENCRYPTED_HEADER + encodedPayload + Slatepack.ENCRYPTED_FOOTER;
-								
-								// Resolve encoded payload
-								resolve(encodedPayload);
-								
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
 						
 					// Catch errors
 					}).catch(function(error) {

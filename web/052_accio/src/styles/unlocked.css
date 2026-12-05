@@ -388,10 +388,6 @@ main > div.unlocked > div > div > div.wallets > div > div.new > button.recover::
 	content: "\F019";
 }
 
-main > div.unlocked > div > div > div.wallets > div > div.new > button.hardware::before {
-	content: "\F0A0";
-}
-
 main > div.unlocked > div > div > div.wallets > div > div.order > button.disabled {
 	cursor: default;
 	background: #6000D5;
@@ -477,22 +473,6 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button::before 
 main > div.unlocked > div > div > div.wallets > div > div.list > button.whale::before {
 	background-image: url(".{{res.js "./images/whale.svg"}}");
 	opacity: 0.1;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button.ledger::before {
-	background-image: url(".{{res.js "./images/ledger.svg"}}");
-	opacity: 0.1;
-	background-size: 2.5em;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button.trezor::before {
-	background-image: url(".{{res.js "./images/trezor.svg"}}");
-	opacity: 0.1;
-	background-size: 2.1em;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button.noOverlay::before {
-	opacity: 0;
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button.hide {
@@ -623,42 +603,6 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button > span.n
 main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.name {
 	text-overflow: ellipsis;
 	overflow: hidden;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status {
-	padding: 0.23em 0.1em 0.22em 0.35em;
-	display: none;
-	align-items: center;
-	justify-content: center;
-	pointer-events: auto;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button.hardware > span.name > span > span.status {
-	display: flex;
-	margin-left: 0.25em;
-	padding-left: 0.1em;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status::before {
-	content: "";
-	background-image: url(".{{res.js "./images/usb.svg"}}");
-	background-repeat: no-repeat;
-	background-position: center;
-	width: 1.3em;
-	height: 1.3em;
-	opacity: 0;
-	transition: opacity 0.2s ease-in-out;
-	position: relative;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status.bluetooth::before {
-	background-image: url(".{{res.js "./images/bluetooth.svg"}}");
-	width: 0.63em;
-	top: 1px;
-}
-
-main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span > span.status.connected::before {
-	opacity: 1;
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.list > button > span.name > span.selected {

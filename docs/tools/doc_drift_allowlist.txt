@@ -113,3 +113,15 @@ check_for_updates.js | deleted    | Accio's update check, deleted (2026-12-04, r
 scripts/check_for_updates.js | deleted | same file, with its folder
 styles/check_for_updates.css | deleted | its stylesheet, deleted with it
 scripts/maintenance_notification.js | deleted | Accio's never-shown maintenance notice, deleted (2026-12-04, rebuild P6)
+hardware_wallet*.js  | deleted    | Accio's Ledger / Trezor support, deleted from web/052_accio/src/ (2026-12-04, rebuild P6b, D4); script052 docs record it and how to port it back from 1f138b0
+scripts/hardware_wallet*.js | deleted | same files, with their folder
+web/052_accio/src/scripts/hardware_wallet.js | deleted | same file, repo-relative form
+protocol_buffers.js  | deleted    | protobuf codec for the Trezor messages, deleted with the hardware wallet (2026-12-04, rebuild P6b)
+scripts/protocol_buffers.js | deleted | same file, with its folder
+images/ledger.svg    | deleted    | the wallets rail's hardware-row watermarks and connection icons, deleted with the hardware wallet (2026-12-04, rebuild P6b)
+images/trezor.svg    | deleted    | same group
+images/usb.svg       | deleted    | same group
+images/bluetooth.svg | deleted    | same group
+trezor.svg           | deleted    | short form of images/trezor.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)
+usb.svg              | deleted    | short form of images/usb.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)
+bluetooth.svg        | deleted    | short form of images/bluetooth.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)

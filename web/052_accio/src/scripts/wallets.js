@@ -57,137 +57,8 @@ class Wallets {
 			// Set password to no password
 			this.password = Wallets.NO_PASSWORD;
 			
-			// Set exclusive hardware lock
-			this.exclusiveHardwareLock = false;
-			
-			// Set exclusive hardware lock release event index
-			this.exclusiveHardwareLockReleaseEventIndex = 0;
-			
 			// Set self
 			var self = this;
-			
-			// Check if hardware wallets are supported
-			if(HardwareWallet.isSupported() === true) {
-			
-				// Check if USB is supported
-				if("usb" in navigator === true) {
-				
-					// USB connect event
-					$(navigator["usb"]).on("connect", function(event) {
-				
-						// Obtain exclusive hardware lock
-						self.obtainExclusiveHardwareLock().then(function() {
-						
-							// Check if device isn't opened
-							if(event["originalEvent"]["device"]["opened"] === false) {
-							
-								// Initialize hardware wallet found
-								var hardwareWalletFound = false;
-						
-								// Go through all wallets
-								for(var keyPath in self.wallets) {
-											
-									if(self.wallets.hasOwnProperty(keyPath) === true) {
-								
-										// Get wallet
-										var wallet = self.wallets[keyPath];
-										
-										// Check if wallet is open, it's a hardware wallet, and its hardware isn't connected
-										if(wallet.isOpen() === true && wallet.getHardwareType() !== Wallet.NO_HARDWARE_TYPE && wallet.isHardwareConnected() === false) {
-										
-											// Set hardware wallet found
-											hardwareWalletFound = true;
-											
-											// Break
-											break;
-										}
-									}
-								}
-								
-								// Check if a hardware wallet was found
-								if(hardwareWalletFound === true) {
-					
-									// Create hardware wallet
-									var hardwareWallet = new HardwareWallet(self.application);
-									
-									// Connect to hardware wallet
-									hardwareWallet.connect(event["originalEvent"]["device"], true).then(function() {
-									
-										// Initialize connect wallets to hardware
-										var connectWalletsToHardware = [];
-									
-										// Go through all wallets
-										for(var keyPath in self.wallets) {
-													
-											if(self.wallets.hasOwnProperty(keyPath) === true) {
-										
-												// Get wallet
-												let wallet = self.wallets[keyPath];
-												
-												// Check if wallet is a hardware wallet
-												if(wallet.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-												
-													// Append connecting wallet to hardware to list
-													connectWalletsToHardware.push(new Promise(function(resolve, reject) {
-													
-														// Return connecting wallet to the applicable hardware wallet
-														return wallet.connectToApplicableHardware([hardwareWallet]).then(function() {
-														
-															// Resolve
-															resolve();
-														
-														// Catch errors
-														}).catch(function(error) {
-														
-															// Reject error
-															reject(error);
-														});
-													}));
-												}
-											}
-										}
-										
-										// Connect wallets to hardware
-										Promise.allSettled(connectWalletsToHardware).then(function() {
-										
-											// Check if hardware wallet isn't in use
-											if(hardwareWallet.getInUse() === false) {
-											
-												// Close hardware wallet
-												hardwareWallet.close();
-											}
-											
-											// Release exclusive hardware lock
-											self.releaseExclusiveHardwareLock();
-										});
-										
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Release exclusive hardware lock
-										self.releaseExclusiveHardwareLock();
-									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Release exclusive hardware lock
-									self.releaseExclusiveHardwareLock();
-								}
-							
-							}
-								
-							// Otherwise
-							else {
-							
-								// Release exclusive hardware lock
-								self.releaseExclusiveHardwareLock();
-							}
-						});
-					});
-				}
-			}
 			
 			// Create database
 			Database.createDatabase(function(database, currentVersion, databaseTransaction) {
@@ -273,6 +144,13 @@ class Wallets {
 						// Go through all wallets
 						for(var i = 0; i < results["length"]; ++i) {
 						
+							// Check if a hardware wallet made the wallet, which this build can't open
+							if(Database.toKeyPath(Wallets.DATABASE_HARDWARE_TYPE_NAME) in results[i] === true && results[i][Database.toKeyPath(Wallets.DATABASE_HARDWARE_TYPE_NAME)] !== null) {
+							
+								// Skip the wallet and leave its record in the database
+								continue;
+							}
+							
 							// Get wallet from result
 							var wallet = Wallets.getWalletFromResult(results[i]);
 						
@@ -1164,8 +1042,8 @@ class Wallets {
 							// Catch errors
 							}).catch(function(error) {
 							
-								// Check if canceled or user rejected on hardware wallet
-								if(error === Common.CANCELED_ERROR || error === HardwareWallet.USER_REJECTED_ERROR) {
+								// Check if canceled
+								if(error === Common.CANCELED_ERROR) {
 								
 									// Check if data is a buffer
 									if(data instanceof Uint8Array === true) {
@@ -1335,53 +1213,6 @@ class Wallets {
 						}
 				}
 			});
-			
-			// Document wallet hardware type change event
-			$(document).on(Wallet.HARDWARE_TYPE_CHANGE_EVENT, function(event, keyPath, newHardwareType) {
-			
-				// Check if wallet exists
-				if(self.walletExists(keyPath.toFixed()) === true) {
-				
-					// Get wallet
-					var wallet = self.wallets[keyPath.toFixed()];
-			
-					// Save wallet
-					self.saveWallet(wallet, function() {
-			
-						// Return
-						return {
-						
-							// New hardware type value
-							[Wallets.NEW_HARDWARE_TYPE_VALUE]: newHardwareType
-						};
-						
-					}).then(function(newValues) {
-					
-						// Check if wallet exists
-						if(self.walletExists(keyPath) === true) {
-						
-							// Trigger change event
-							$(document).trigger(Wallets.CHANGE_EVENT, [
-							
-								// Key path
-								keyPath,
-								
-								// Change
-								Wallets.HARDWARE_TYPE_CHANGED,
-								
-								// New value
-								newValues[Wallets.NEW_HARDWARE_TYPE_VALUE]
-							]);
-						}
-						
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Trigger a fatal error
-						new FatalError(FatalError.DATABASE_ERROR);
-					});
-				}
-			});
 		}
 		
 		// Start syncing
@@ -1413,7 +1244,7 @@ class Wallets {
 		}
 		
 		// Create
-		create(name = Wallet.NO_NAME, type = Consensus.getWalletType(), networkType = Consensus.getNetworkType(), syncingStatus = Wallet.STATUS_SYNCING, hardwareWallet = Wallet.NO_HARDWARE_WALLET, passphrase = Wallet.NO_PASSPHRASE, useBip39 = false, bip39Salt = Wallet.NO_BIP39_SALT, startSyncing = false, syncHeight = Wallet.CURRENT_HEIGHT) {
+		create(name = Wallet.NO_NAME, type = Consensus.getWalletType(), networkType = Consensus.getNetworkType(), syncingStatus = Wallet.STATUS_SYNCING, passphrase = Wallet.NO_PASSPHRASE, useBip39 = false, bip39Salt = Wallet.NO_BIP39_SALT, startSyncing = false, syncHeight = Wallet.CURRENT_HEIGHT) {
 		
 			// Set self
 			var self = this;
@@ -1438,7 +1269,7 @@ class Wallets {
 					var currentHeight = self.node.getCurrentHeight().getHeight();
 					
 					// Return initializing wallet
-					return wallet.initialize(name, self.password, type, networkType, (syncHeight === Wallet.CURRENT_HEIGHT && currentHeight !== Node.UNKNOWN_HEIGHT && currentHeight.isEqualTo(Consensus.FIRST_BLOCK_HEIGHT) === false) ? currentHeight : syncHeight, syncingStatus, hardwareWallet, passphrase, useBip39, bip39Salt, Object.keys(self.wallets).map(function(keyPath) {
+					return wallet.initialize(name, self.password, type, networkType, (syncHeight === Wallet.CURRENT_HEIGHT && currentHeight !== Node.UNKNOWN_HEIGHT && currentHeight.isEqualTo(Consensus.FIRST_BLOCK_HEIGHT) === false) ? currentHeight : syncHeight, syncingStatus, passphrase, useBip39, bip39Salt, Object.keys(self.wallets).map(function(keyPath) {
 					
 						// Return wallet
 						return self.wallets[keyPath];
@@ -1512,7 +1343,7 @@ class Wallets {
 		}
 		
 		// Unlock
-		unlock(password, connectHardwareWallets = false) {
+		unlock(password) {
 		
 			// Lock
 			this.lock(false);
@@ -1575,24 +1406,8 @@ class Wallets {
 						// Set password
 						self.password = passwordCandidate;
 						
-						// Check if connecting hardware wallets
-						if(connectHardwareWallets === true) {
-						
-							// Connect to hardware wallets and catch errors
-							self.connectToHardwareWallets().catch(function(error) {
-							
-							});
-							
 							// Resolve
 							resolve();
-						}
-						
-						// Otherwise
-						else {
-						
-							// Resolve
-							resolve();
-						}
 					
 					// Catch errors
 					}).catch(function(error) {
@@ -1689,9 +1504,6 @@ class Wallets {
 								// Get random initialization vector
 								var initializationVector = crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH));
 								
-								// Check if wallet isn't a hardware wallet
-								if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-								
 									// Return wallet's encrypting seed and BIP39 salt
 									return wallet.encryptSeedAndBip39Salt(passwordCandidate, salt, numberOfIterations, initializationVector).then(function(encryptedSeedAndBip39Salt) {
 									
@@ -1723,40 +1535,6 @@ class Wallets {
 										// Reject error
 										reject(error);
 									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Return wallet's encrypting root public key
-									return wallet.encryptRootPublicKey(passwordCandidate, salt, numberOfIterations, initializationVector).then(function(encryptedRootPublicKey) {
-									
-										// Append values to new encryption values
-										newEncryptionValues[keyPath] = [
-										
-											// Salt
-											salt,
-											
-											// Number of iterations
-											numberOfIterations,
-											
-											// Initialization vector
-											initializationVector,
-											
-											// Encrypted root public key
-											encryptedRootPublicKey
-										];
-									
-										// Resolve
-										resolve();
-										
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
 							}));
 						}
 					}
@@ -1790,9 +1568,6 @@ class Wallets {
 											// Return saving wallet
 											return self.saveWallet(wallet, function() {
 											
-												// Check if wallet isn't a hardware wallet
-												if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-									
 													// Return
 													return {
 													
@@ -1811,27 +1586,6 @@ class Wallets {
 														// New encrypted BIP39 salt
 														[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]
 													};
-												}
-												
-												// Otherwise
-												else {
-												
-													// Return
-													return {
-													
-														// New salt value
-														[Wallets.NEW_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX],
-														
-														// New number of iterations
-														[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX],
-													
-														// New initialization vector value
-														[Wallets.NEW_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX],
-														
-														// New encrypted root public key
-														[Wallets.NEW_ENCRYPTED_ROOT_PUBLIC_KEY_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_ROOT_PUBLIC_KEY_INDEX]
-													};
-												}
 												
 											}, databaseTransaction).then(function() {
 											
@@ -1889,22 +1643,11 @@ class Wallets {
 												// Update wallet's initialization vector
 												wallet.setInitializationVector(encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX]);
 												
-												// Check if wallet isn't a hardware wallet
-												if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-												
 													// Update wallet's encrypted seed
 													wallet.setEncryptedSeed(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX]);
 													
 													// Update wallet's encrypted BIP39 salt
 													wallet.setEncryptedBip39Salt(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]);
-												}
-												
-												// Otherwise
-												else {
-												
-													// Update wallet's encrypted root public key
-													wallet.setEncryptedRootPublicKey(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_ROOT_PUBLIC_KEY_INDEX]);
-												}
 											}
 											
 											// Otherwise
@@ -2885,7 +2628,7 @@ class Wallets {
 						return {
 						
 							// New synced height value
-							[Wallets.NEW_SYNCED_HEIGHT_VALUE]: new BigNumber((wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE && wallet.getUseBip39() === false) ? Consensus.FIRST_BLOCK_HEIGHT : Consensus.HARDWARE_WALLET_STARTING_HEIGHT)
+							[Wallets.NEW_SYNCED_HEIGHT_VALUE]: new BigNumber((wallet.getUseBip39() === false) ? Consensus.FIRST_BLOCK_HEIGHT : Consensus.BIP39_WALLET_STARTING_HEIGHT)
 						};
 						
 					}, databaseTransaction).then(function() {
@@ -2894,7 +2637,7 @@ class Wallets {
 						return Database.commitTransaction(databaseTransaction).then(function() {
 						
 							// Set wallet's synced height to the first block height
-							wallet.setSyncedHeight(new BigNumber((wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE && wallet.getUseBip39() === false) ? Consensus.FIRST_BLOCK_HEIGHT : Consensus.HARDWARE_WALLET_STARTING_HEIGHT));
+							wallet.setSyncedHeight(new BigNumber((wallet.getUseBip39() === false) ? Consensus.FIRST_BLOCK_HEIGHT : Consensus.BIP39_WALLET_STARTING_HEIGHT));
 						
 							// Clear wallet's last sync index
 							wallet.setLastSyncIndex(Wallet.NO_SYNC_INDEX);
@@ -4227,222 +3970,6 @@ class Wallets {
 			});
 		}
 		
-		// Wait for hardware wallet to connect
-		waitForHardwareWalletToConnect(keyPath, text, textArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-		
-				// Otherwise check if wallet doesn't exist
-				if(self.walletExists(keyPath) === false) {
-				
-					// Reject error
-					reject("Wallet doesn\'t exist.");
-				}
-				
-				// Otherwise
-				else {
-				
-					// Get wallet
-					var wallet = self.wallets[keyPath];
-					
-					// Check if wallet isn't open(
-					if(wallet.isOpen() === false) {
-					
-						// Reject error
-						reject("Wallet isn't open.");
-					}
-					
-					// Otherwise check if wallet isn't a hardware wallet
-					else if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
-						// Reject error
-						reject("Wallet isn't a hardware wallet.");
-					}
-					
-					// Otherwise check if the wallet's hardware wallet isn't connected
-					else if(wallet.isHardwareConnected() === false) {
-					
-						// Return application showing hardware wallet connect message
-						return self.application.showHardwareWalletConnectMessage(wallet, text, textArguments, allowUnlock, preventMessages, cancelOccurred).then(function() {
-						
-							// Resolve
-							resolve();
-						
-						// Catch errors
-						}).catch(function(error) {
-						
-							// Reject error
-							reject(error);
-						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Resolve
-						resolve();
-					}
-				}
-			});
-		}
-		
-		// Wait for hardware wallet to approve
-		waitForHardwareWalletToApprove(keyPath, text, allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-		
-				// Otherwise check if wallet doesn't exist
-				if(self.walletExists(keyPath) === false) {
-				
-					// Reject error
-					reject("Wallet doesn\'t exist.");
-				}
-				
-				// Otherwise
-				else {
-				
-					// Get wallet
-					var wallet = self.wallets[keyPath];
-					
-					// Check if wallet isn't open(
-					if(wallet.isOpen() === false) {
-					
-						// Reject error
-						reject("Wallet isn't open.");
-					}
-					
-					// Otherwise check if wallet isn't a hardware wallet
-					else if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
-						// Reject error
-						reject("Wallet isn't a hardware wallet.");
-					}
-					
-					// Otherwise check if the wallet's hardware wallet isn't connected
-					else if(wallet.isHardwareConnected() === false) {
-					
-						// Reject hardware wallet disconnected error
-						reject(HardwareWallet.DISCONNECTED_ERROR);
-					}
-					
-					// Otherwise
-					else {
-					
-						// Return application showing hardware wallet pending message
-						return self.application.showHardwareWalletPendingMessage(wallet.getHardwareWallet(), text, allowUnlock, preventMessages, cancelOccurred).then(function(canceled) {
-						
-							// Resolve canceled
-							resolve(canceled);
-						
-						// Catch errors
-						}).catch(function(error) {
-						
-							// Reject error
-							reject(error);
-						});
-					}
-				}
-			});
-		}
-		
-		// Hardware wallet done approving
-		hardwareWalletDoneApproving(preventMessages = false) {
-		
-			// Set self
-			var self = this;
-			
-			// Return promise
-			return new Promise(function(resolve, reject) {
-		
-				// Return setting that application hardware wallet pending message is done
-				return self.application.hardwareWalletPendingMessageDone(preventMessages).then(function() {
-				
-					// Resolve
-					resolve();
-				});
-			});
-		}
-		
-		// Obtain exclusive hardware lock
-		obtainExclusiveHardwareLock() {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-			
-				// Check if exclusive hardware lock is locked
-				if(self.exclusiveHardwareLock === true) {
-				
-					// Get current exclusive hardware lock release event index
-					var index = self.exclusiveHardwareLockReleaseEventIndex++;
-					
-					// Check if current exclusive hardware lock release event index is at the max safe integer
-					if(index === Number.MAX_SAFE_INTEGER)
-					
-						// Reset exclusive hardware lock release event index
-						self.exclusiveHardwareLockReleaseEventIndex = 0;
-					
-					// Exclusive hardware lock release index event
-					$(self).on(Wallets.EXCLUSIVE_HARDWARE_LOCK_RELEASE_EVENT + "." + index.toFixed(), function(event) {
-					
-						// Check if exclusive hardware lock isn't locked
-						if(self.exclusiveHardwareLock === false) {
-						
-							// Turn off exclusive hardware lock release index event
-							$(self).off(Wallets.EXCLUSIVE_HARDWARE_LOCK_RELEASE_EVENT + "." + index.toFixed());
-						
-							// Lock exclusive hardware lock
-							self.exclusiveHardwareLock = true;
-							
-							// Resolve
-							resolve();
-						}
-					});
-				}
-				
-				// Otherwise
-				else {
-				
-					// Lock the exclusive hardware lock
-					self.exclusiveHardwareLock = true;
-					
-					// Resolve
-					resolve();
-				}
-			});
-		}
-		
-		// Release exclusive hardware lock
-		releaseExclusiveHardwareLock() {
-		
-			// Check if exclusive hardware lock is locked
-			if(this.exclusiveHardwareLock === true) {
-			
-				// Set self
-				var self = this;
-			
-				// Set timeout
-				setTimeout(function() {
-			
-					// Unlock exclusive hardware lock
-					self.exclusiveHardwareLock = false;
-					
-					// Trigger exclusive hardware lock release event
-					$(self).trigger(Wallets.EXCLUSIVE_HARDWARE_LOCK_RELEASE_EVENT);
-				}, 0);
-			}
-		}
-		
 		// Cancel transaction
 		cancelTransaction(walletKeyPath, transactionKeyPath) {
 		
@@ -4975,13 +4502,6 @@ class Wallets {
 			// Return name changed
 			return Wallets.EXPIRED_AMOUNT_CHANGED + 1;
 		}
-		
-		// Hardware type changed
-		static get HARDWARE_TYPE_CHANGED() {
-		
-			// Return hardware type changed
-			return Wallets.NAME_CHANGED + 1;
-		}
 	
 	// Private
 	
@@ -5512,16 +5032,6 @@ class Wallets {
 																							
 																								// Check if output information exists
 																								if(outputInformation !== Output.NO_INFORMATION) {
-																								
-																									// Check if wallet is a hardware wallet and the output has an incompatible switch type
-																									if(wallet.getHardwareType() !== Wallet.NO_HARDWARE_TYPE && outputInformation.getSwitchType() === Crypto.SWITCH_TYPE_NONE) {
-																									
-																										// Resolve
-																										resolve();
-																										
-																										// Return
-																										return;
-																									}
 																									
 																									// Get output information's identifier height
 																									var identifierHeight = outputInformation.getIdentifier().getHeight();
@@ -9162,13 +8672,6 @@ class Wallets {
 									// Set wallet's encrypted BIP39 salt to its new value
 									wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
 								}
-								
-								// Check if a new hardware type value is set
-								if(Wallets.NEW_HARDWARE_TYPE_VALUE in newValues === true) {
-								
-									// Set wallet's hardware type to its new value
-									wallet.setHardwareType(newValues[Wallets.NEW_HARDWARE_TYPE_VALUE]);
-								}
 							
 								// Resolve new values
 								resolve(newValues);
@@ -9281,9 +8784,6 @@ class Wallets {
 									
 									// Last identifier
 									[Database.toKeyPath(Wallets.DATABASE_LAST_IDENTIFIER_NAME)]: (Wallets.NEW_LAST_IDENTIFIER_VALUE in newValues === true) ? ((newValues[Wallets.NEW_LAST_IDENTIFIER_VALUE] !== Wallet.NO_LAST_IDENTIFIER) ? newValues[Wallets.NEW_LAST_IDENTIFIER_VALUE].getValue() : Wallet.NO_LAST_IDENTIFIER) : ((wallet.getLastIdentifier() !== Wallet.NO_LAST_IDENTIFIER) ? wallet.getLastIdentifier().getValue() : Wallet.NO_LAST_IDENTIFIER),
-									
-									// Hardware type
-									[Database.toKeyPath(Wallets.DATABASE_HARDWARE_TYPE_NAME)]: (Wallets.NEW_HARDWARE_TYPE_VALUE in newValues === true) ? newValues[Wallets.NEW_HARDWARE_TYPE_VALUE] : wallet.getHardwareType(),
 									
 									// Encrypted root public key
 									[Database.toKeyPath(Wallets.DATABASE_ENCRYPTED_ROOT_PUBLIC_KEY_NAME)]: (Wallets.NEW_ENCRYPTED_ROOT_PUBLIC_KEY_VALUE in newValues === true) ? newValues[Wallets.NEW_ENCRYPTED_ROOT_PUBLIC_KEY_VALUE] : wallet.getEncryptedRootPublicKey(),
@@ -9446,13 +8946,6 @@ class Wallets {
 												wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
 											}
 											
-											// Check if a new hardware type value is set
-											if(Wallets.NEW_HARDWARE_TYPE_VALUE in newValues === true) {
-											
-												// Set wallet's hardware type to its new value
-												wallet.setHardwareType(newValues[Wallets.NEW_HARDWARE_TYPE_VALUE]);
-											}
-											
 											// Resolve new values
 											resolve(newValues);
 										
@@ -9590,9 +9083,6 @@ class Wallets {
 								
 								// Last identifier
 								[Database.toKeyPath(Wallets.DATABASE_LAST_IDENTIFIER_NAME)]: (Wallets.NEW_LAST_IDENTIFIER_VALUE in newValues === true) ? ((newValues[Wallets.NEW_LAST_IDENTIFIER_VALUE] !== Wallet.NO_LAST_IDENTIFIER) ? newValues[Wallets.NEW_LAST_IDENTIFIER_VALUE].getValue() : Wallet.NO_LAST_IDENTIFIER) : ((wallet.getLastIdentifier() !== Wallet.NO_LAST_IDENTIFIER) ? wallet.getLastIdentifier().getValue() : Wallet.NO_LAST_IDENTIFIER),
-								
-								// Hardware type
-								[Database.toKeyPath(Wallets.DATABASE_HARDWARE_TYPE_NAME)]: (Wallets.NEW_HARDWARE_TYPE_VALUE in newValues === true) ? newValues[Wallets.NEW_HARDWARE_TYPE_VALUE] : wallet.getHardwareType(),
 								
 								// Encrypted root public key
 								[Database.toKeyPath(Wallets.DATABASE_ENCRYPTED_ROOT_PUBLIC_KEY_NAME)]: (Wallets.NEW_ENCRYPTED_ROOT_PUBLIC_KEY_VALUE in newValues === true) ? newValues[Wallets.NEW_ENCRYPTED_ROOT_PUBLIC_KEY_VALUE] : wallet.getEncryptedRootPublicKey(),
@@ -9749,13 +9239,6 @@ class Wallets {
 											wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
 										}
 										
-										// Check if a new hardware type value is set
-										if(Wallets.NEW_HARDWARE_TYPE_VALUE in newValues === true) {
-										
-											// Set wallet's hardware type to its new value
-											wallet.setHardwareType(newValues[Wallets.NEW_HARDWARE_TYPE_VALUE]);
-										}
-										
 										// Resolve new values
 										resolve(newValues);
 									
@@ -9813,183 +9296,6 @@ class Wallets {
 					// Reject error
 					reject(Language.getDefaultTranslation('The database failed.'));
 				});
-			});
-		}
-		
-		// Connect to hardware wallets
-		connectToHardwareWallets() {
-		
-			// Set self
-			var self = this;
-			
-			// Return promise
-			return new Promise(function(resolve, reject) {
-			
-				// Check if locked
-				if(self.isLocked() === true) {
-				
-					// Reject error
-					reject("Wallets locked.");
-				}
-				
-				// Otherwise
-				else {
-				
-					// Initialize hardware wallet found
-					var hardwareWalletFound = false;
-			
-					// Go through all wallets
-					for(var keyPath in self.wallets) {
-								
-						if(self.wallets.hasOwnProperty(keyPath) === true) {
-					
-							// Get wallet
-							var wallet = self.wallets[keyPath];
-							
-							// Check if wallet is open, it's a hardware wallet, and its hardware isn't connected
-							if(wallet.isOpen() === true && wallet.getHardwareType() !== Wallet.NO_HARDWARE_TYPE && wallet.isHardwareConnected() === false) {
-							
-								// Set hardware wallet found
-								hardwareWalletFound = true;
-								
-								// Break
-								break;
-							}
-						}
-					}
-					
-					// Check if a hardware wallet was found
-					if(hardwareWalletFound === true) {
-					
-						// Check if hardware wallets are supported
-						if(HardwareWallet.isSupported() === true) {
-						
-							// Check if USB is supported
-							if("usb" in navigator === true) {
-						
-								// Return obtain exclusive hardware lock
-								return self.obtainExclusiveHardwareLock().then(function() {
-							
-									// Return getting available hardware wallet descriptors
-									return HardwareWallet.getAvailableHardwareWalletDescriptors().then(function(availableHardwareWalletDescriptors) {
-									
-										// Initialize connect to hardware wallets
-										var connectToHardwareWallets = [];
-									
-										// Go through all available hardware wallet descriptors
-										for(let i = 0; i < availableHardwareWalletDescriptors["length"]; ++i) {
-										
-											// Create hardware wallet
-											let hardwareWallet = new HardwareWallet(self.application);
-											
-											// Append connecting to hardware wallet to list
-											connectToHardwareWallets.push(new Promise(function(resolve, reject) {
-											
-												// Return connect to available hardware wallet descriptor
-												return hardwareWallet.connect(availableHardwareWalletDescriptors[i], true).then(function() {
-												
-													// Initialize connect wallets to hardware
-													var connectWalletsToHardware = [];
-												
-													// Go through all wallets
-													for(var keyPath in self.wallets) {
-																
-														if(self.wallets.hasOwnProperty(keyPath) === true) {
-													
-															// Get wallet
-															let wallet = self.wallets[keyPath];
-															
-															// Check if wallet is a hardware wallet
-															if(wallet.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-															
-																// Append connecting wallet to hardware to list
-																connectWalletsToHardware.push(new Promise(function(resolve, reject) {
-																
-																	// Return connecting wallet to the applicable hardware wallet
-																	return wallet.connectToApplicableHardware([hardwareWallet]).then(function() {
-																	
-																		// Resolve
-																		resolve();
-																	
-																	// Catch errors
-																	}).catch(function(error) {
-																	
-																		// Reject error
-																		reject(error);
-																	});
-																}));
-															}
-														}
-													}
-													
-													// Return connecting wallets to hardware
-													return Promise.allSettled(connectWalletsToHardware).then(function() {
-													
-														// Check if hardware wallet isn't in use
-														if(hardwareWallet.getInUse() === false) {
-														
-															// Close hardware wallet
-															hardwareWallet.close();
-														}
-														
-														// Resolve
-														resolve();
-													});
-												
-												// Catch errors
-												}).catch(function(error) {
-												
-													// Reject error
-													reject(error);
-												});
-											}));
-										}
-										
-										// Return connecting to hardware wallets
-										return Promise.allSettled(connectToHardwareWallets).then(function() {
-										
-											// Release exclusive hardware lock
-											self.releaseExclusiveHardwareLock();
-										
-											// Resolve
-											resolve();
-										});
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Release exclusive hardware lock
-										self.releaseExclusiveHardwareLock();
-										
-										// Reject error
-										reject(error);
-									});
-								});
-							}
-						
-							// Otherwise
-							else {
-							
-								// Resolve
-								resolve();
-							}
-						}
-						
-						// Otherwise
-						else {
-						
-							// Resolve
-							resolve();
-						}
-					}
-					
-					// Otherwise
-					else {
-					
-						// Resolve
-						resolve();
-					}
-				}
 			});
 		}
 		
@@ -10052,9 +9358,6 @@ class Wallets {
 				
 				// Last identifier
 				(result[Database.toKeyPath(Wallets.DATABASE_LAST_IDENTIFIER_NAME)] !== Wallet.NO_LAST_IDENTIFIER) ? new Identifier(Common.toHexString(result[Database.toKeyPath(Wallets.DATABASE_LAST_IDENTIFIER_NAME)])) : Wallet.NO_LAST_IDENTIFIER,
-				
-				// Hardware type
-				result[Database.toKeyPath(Wallets.DATABASE_HARDWARE_TYPE_NAME)],
 				
 				// Encrypted root public key
 				result[Database.toKeyPath(Wallets.DATABASE_ENCRYPTED_ROOT_PUBLIC_KEY_NAME)],
@@ -10216,7 +9519,7 @@ class Wallets {
 			return "Last Identifier";
 		}
 		
-		// Database hardware type name
+		// Database hardware type name: written only by hardware wallets, and read only to skip the wallets they made
 		static get DATABASE_HARDWARE_TYPE_NAME() {
 		
 			// Return database hardware type name
@@ -10525,13 +9828,6 @@ class Wallets {
 			return "New Encrypted BIP39 Salt Value";
 		}
 		
-		// New hardware type value
-		static get NEW_HARDWARE_TYPE_VALUE() {
-		
-			// Return new hardware type value
-			return "New Hardware Type Value";
-		}
-		
 		// Change password salt index
 		static get CHANGE_PASSWORD_SALT_INDEX() {
 		
@@ -10567,13 +9863,6 @@ class Wallets {
 			return Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX + 1;
 		}
 		
-		// Change password encrypted root public key index
-		static get CHANGE_PASSWORD_ENCRYPTED_ROOT_PUBLIC_KEY_INDEX() {
-		
-			// Return change password encrypted root public key index
-			return Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX + 1;
-		}
-		
 		// Settings number of confirmations name
 		static get SETTINGS_NUMBER_OF_CONFIRMATIONS_NAME() {
 		
@@ -10586,13 +9875,6 @@ class Wallets {
 		
 			// Return settings number of confirmations default value
 			return (new BigNumber(10)).toFixed();
-		}
-		
-		// Exclusive hardware lock release event
-		static get EXCLUSIVE_HARDWARE_LOCK_RELEASE_EVENT() {
-		
-			// Return exclusive hardware lock release event
-			return "WalletsExclusiveHardwareLockReleaseEvent";
 		}
 		
 		// Spent outputs change to spent index

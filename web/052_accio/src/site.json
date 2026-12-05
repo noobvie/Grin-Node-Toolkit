@@ -297,31 +297,6 @@
             "cache": true,
             "sri": true
         },
-        "./scripts/hardware_wallet.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/hardware_wallet_usb_transport.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/hardware_wallet_bluetooth_transport.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/hardware_wallet_definitions.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/protocol_buffers.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./scripts/proof_builder.js": {
             "versioned": true,
             "cache": true,
@@ -757,27 +732,7 @@
             "cache": true,
             "sri": true
         },
-        "./images/usb.svg": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./images/bluetooth.svg": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./images/whale.svg": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./images/ledger.svg": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./images/trezor.svg": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -1203,16 +1158,6 @@
             "sri": true
         },
         "./images/down arrow license.txt": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/bluetooth license.txt": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/usb license.txt": {
             "versioned": true,
             "cache": false,
             "sri": true

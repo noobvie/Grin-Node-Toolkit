@@ -142,7 +142,7 @@ div.loading > div.spinner > div {
 
 /* ── common.css — the base control ───────────────────────────────────────
  * Everything that is not restyled further down is a primary action: the
- * lock-screen Unlock, Create / Recover / Hardware, the section CTAs. Those get
+ * lock-screen Unlock, Create / Recover, the section CTAs. Those get
  * the light. Row-shaped buttons (wallet list, transaction list, menu, nav
  * arrows) all declare their own radius and border at higher specificity, so
  * the pill here cannot leak into them — but their BACKGROUND comes from this
@@ -834,16 +834,6 @@ aside.message > div > div > p > span.text span.radio input[type="radio"]::before
 
 aside.message > div > div > p > span.text span.radio input[type="radio"]:focus::before {
 	background-color: var(--acc-accent-hi);
-}
-
-/* Hardware-wallet PIN matrix. */
-aside.message > div > div > p > span.text span.pinMatrix {
-	background-color: var(--acc-line);
-	border: 1px solid var(--acc-line);
-}
-
-aside.message > div > div > p > span.text span.pinMatrix > span {
-	background-color: var(--acc-surface);
 }
 
 aside.message > div > div > p > span.text span.result > svg > circle {

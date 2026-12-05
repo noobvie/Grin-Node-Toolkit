@@ -2126,62 +2126,6 @@ class SendPaymentSection extends Section {
 																							// Check message type
 																							switch(messageType) {
 																							
-																								// Application hardware wallet unlock message
-																								case Application.HARDWARE_WALLET_UNLOCK_MESSAGE:
-																								
-																									// Check if second button isn't no button
-																									if(secondButton !== Message.NO_BUTTON) {
-																									
-																										// Set message is loading
-																										messageIsLoading = true;
-																									}
-																								
-																									// Break
-																									break;
-																							
-																								// Application hardware wallet disconnect message
-																								case Application.HARDWARE_WALLET_DISCONNECT_MESSAGE:
-																								
-																									// Set text
-																									text = Message.createText((wallet.getName() === Wallet.NO_NAME) ? ((recipientAddress["length"] !== 0) ? Language.getDefaultTranslation('Sending %1$c from Wallet %2$s to the following address for a fee of %3$c.') : Language.getDefaultTranslation('Sending %1$c from Wallet %2$s for a fee of %3$c.')) : ((recipientAddress["length"] !== 0) ? Language.getDefaultTranslation('Sending %1$c from %2$y to the following address for a fee of %3$c.') : Language.getDefaultTranslation('Sending %1$c from %2$y for a fee of %3$c.')), [
-																									
-																										[
-																										
-																											// Number
-																											amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																											
-																											// Currency
-																											Consensus.CURRENCY_NAME,
-						
-																											// Display value
-																											true
-																										],
-																										
-																										// Wallet key path or name
-																										(wallet.getName() === Wallet.NO_NAME) ? wallet.getKeyPath().toFixed() : wallet.getName(),
-																										
-																										[
-																										
-																											// Number
-																											fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																											
-																											// Currency
-																											Consensus.CURRENCY_NAME,
-						
-																											// Display value
-																											true
-																										]
-																									]) + ((recipientAddress["length"] !== 0) ? Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(recipientAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() : "") + ((senderAddress !== SendPaymentSection.NO_SENDER_ADDRESS) ? ((recipientAddress["length"] !== 0) ? Message.createLineBreak() : Message.createText(Language.getDefaultTranslation('(?<=.) '))) + ((senderAddress !== Slate.NO_SENDER_ADDRESS) ? Message.createText(Language.getDefaultTranslation('The sender payment proof address you\'re using for the transaction is the following payment proof address.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(senderAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() : Message.createText(Language.getDefaultTranslation('The transaction won\'t have a payment proof.'))) : "") + ((sendAsFile === false) ? Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('This may take several minutes to complete. The recipient must be online and listening at that address to receive this payment.')) + "</b>" : "");
-																									
-																									// Set second button
-																									secondButton = Message.NO_BUTTON;
-																													
-																									// Cancel message replace
-																									self.getMessage().cancelReplace();
-																								
-																									// Return
-																									return;
-																									
 																								// API finalize transaction message
 																								case Api.FINALIZE_TRANSACTION_MESSAGE:
 																								
@@ -2192,9 +2136,6 @@ class SendPaymentSection extends Section {
 																									// Check if receiver address doesn't exist
 																									if(receiverAddress === Slate.NO_RECEIVER_ADDRESS) {
 																									
-																										// Check if wallet isn't a hardware wallet
-																										if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-																										
 																											// Set text
 																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction doesn\'t have a payment proof.'), [
 																											
@@ -2226,57 +2167,11 @@ class SendPaymentSection extends Section {
 																											
 																											// Set second button
 																											secondButton = Language.getDefaultTranslation('Finalize');
-																										}
-																										
-																										// Otherwise
-																										else {
-																								
-																											// Set text
-																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Approve sending the transaction on the hardware wallet for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Approve sending the transaction on the hardware wallet for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Verify that the account index displayed on the hardware wallet is %1$s, the amount displayed is %2$c, the fee displayed is %3$c, the kernel features displayed is %4$x, and that there\'s no recipient payment proof address displayed.'), [
-																											
-																												// Account index
-																												HardwareWallet.ACCOUNT.toFixed(),
-																												
-																												[
-																
-																													// Number
-																													amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												[
-																												
-																													// Number
-																													fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												// Kernel features
-																												kernelFeatures
-																												
-																											]) + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can\'t guarantee that this payment is going to the intended recipient since the transaction doesn\'t have a payment proof.')) + "</b>";
-																											
-																											// Set second button
-																											secondButton = Message.NO_BUTTON;
-																										}
 																									}
 																									
 																									// Otherwise
 																									else {
 																									
-																										// Check if wallet isn't a hardware wallet
-																										if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-																										
 																											// Set text
 																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Finalize the transaction for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Finalize the transaction for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('You\'re sending %1$c for a fee of %2$c, and the transaction\'s recipient payment proof address is the following payment proof address.'), [
 																											
@@ -2308,49 +2203,6 @@ class SendPaymentSection extends Section {
 																											
 																											// Set second button
 																											secondButton = Language.getDefaultTranslation('Finalize');
-																										}
-																										
-																										// Otherwise
-																										else {
-																									
-																											// Set text
-																											text = ((wallet.getName() === Wallet.NO_NAME) ? Message.createText(Language.getDefaultTranslation('Approve sending the transaction on the hardware wallet for Wallet %1$s to continue sending the payment.'), [wallet.getKeyPath().toFixed()]) : Message.createText(Language.getDefaultTranslation('Approve sending the transaction on the hardware wallet for %1$y to continue sending the payment.'), [wallet.getName()])) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Verify that the account index displayed on the hardware wallet is %1$s, the amount displayed is %2$c, the fee displayed is %3$c, the kernel features displayed is %4$x, and the recipient payment proof address displayed matches the following payment proof address.'), [
-																											
-																												// Account index
-																												HardwareWallet.ACCOUNT.toFixed(),
-																												
-																												[
-																
-																													// Number
-																													amount.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												[
-																												
-																													// Number
-																													fee.dividedBy(Consensus.VALUE_NUMBER_BASE).toFixed(),
-																													
-																													// Currency
-																													Consensus.CURRENCY_NAME,
-						
-																													// Display value
-																													true
-																												],
-																												
-																												// Kernel features
-																												kernelFeatures
-																												
-																											]) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(receiverAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('You can guarantee that this payment is going to the intended recipient by having the recipient confirm that this payment proof address is their payment proof address.')) + "</b>";
-																											
-																											// Set second button
-																											secondButton = Message.NO_BUTTON;
-																										}
 																									}
 																									
 																									// Break

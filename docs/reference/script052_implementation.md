@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-04 — the leaf deletions: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links left `src/` (19 files; see *Deletion passes*). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -25,7 +25,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 | | |
 |---|---|
-| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2 and the MWC/Epic half of pass 3 done 2026-12-04 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
+| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
 | Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
 | Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) are verifiable in `052_lib_vendor.sh`; their only write-up is memory `project_web_wallet_051_vs_055` |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
@@ -39,7 +39,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 237 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 212 copied, 10 build-only excluded (256 before the 2026-12-04 deletions) |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 226 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 201 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
@@ -1211,6 +1211,10 @@ tuning surface is the `:root` token block; a theme change is a token edit plus a
 
 ### Hardware wallets are NOT obsolete — checked, because it was asked
 
+*(Removed anyway on 2026-12-04, by decision D4 — a working feature deferred, not dead code; see
+*Deletion passes* and `script052_design.md` § "Hardware wallets — removed, and how to port them
+back". The file and line references below are to the tree at `1f138b0`.)*
+
 The `Hardware` button beside Create and Recover is a real, wired Grin feature, not MWC residue:
 
 - `hardware_wallet.js:8339` returns the Ledger application name **"Grin" / "Grin Testnet"** for
@@ -1222,9 +1226,10 @@ The `Hardware` button beside Create and Recover is a real, wired Grin feature, n
 - `HardwareWallet.isSupported()` gates on WebUSB/WebBluetooth, so a browser without either gets a
   clear error rather than a dead button.
 
-This confirms `script052_design.md` line 373 by a second route. **What the repo cannot tell us** is
-whether that Ledger app is installable from Ledger Live's catalogue today — that is a live check,
-listed below. Do not delete this surface on a guess; deleting it removes a working feature.
+This confirms `script052_design.md` (the Stage 4b Ledger row) by a second route. **What the repo
+could not tell us** is whether that Ledger app is installable from Ledger Live's catalogue today —
+a live check that was owed when the decision to remove the surface was taken instead, and that a
+port back has to make first.
 
 ## Security audit
 
@@ -1985,11 +1990,54 @@ Address=…` — the URL the kept `web+grin` protocol handler opens (`ProtocolHa
 The dead extension-only branches elsewhere (`Common.isExtension()` wording variants in
 `about_section.js`, `application.js`, `cookie_acceptance.js`) are still in the tree.
 
-**Not done yet: the hardware wallet.** Live code (WebUSB / Web Bluetooth), not a leaf: 567
-references outside its own five files, most on the money path (`api.js` 231, `wallet.js` 81,
-`wallets.js` 39, `slate.js` 38, `slatepack.js` 25), including the `secretKeyOrHardwareWallet`
-parameters and `HardwareWallet.NO_TEXT` default arguments of `Slate` / `Slatepack` methods.
-Its own part, after these leaves.
+**The hardware wallet (Ledger / Trezor): deleted 2026-12-04, by decision D4** — a working Grin
+feature deferred, not dead code. How to bring it back is in `script052_design.md` § "Hardware
+wallets — removed, and how to port them back" (last commit holding it: `1f138b0`).
+
+- **Files (11):** `scripts/hardware_wallet.js`, `hardware_wallet_definitions.js`,
+  `hardware_wallet_usb_transport.js`, `hardware_wallet_bluetooth_transport.js`,
+  `protocol_buffers.js` (14,047 lines), `images/ledger.svg`, `trezor.svg`, `usb.svg`,
+  `bluetooth.svg` and the two Font Awesome licence copies beside the last two. Their
+  `site.json` entries, their five `<script>` tags, the `Hardware` button, the rail's
+  `.ledger`/`.trezor` watermarks and USB/Bluetooth status icon, and the Trezor PIN-matrix widget
+  (`Message.createPinMatrix()` and its rules in `message.css` / `accio.css`) went with them.
+- **Call sites:** every one folded under what a software wallet always has —
+  `getHardwareType()` is null, `isHardwareConnected()` is false, no hardware error is ever
+  produced, a provided secret key is always a `Uint8Array`. The arm a software wallet takes is
+  kept verbatim, **at its old indentation** (the re-indent is R6b). The hardware-only members of
+  `Wallet`, `Wallets`, `Application`, `Message` and `Unlocked` are deleted, including
+  `Wallet.CONNECT_EVENT` / `DISCONNECT_EVENT` and `Wallet.getCoinbaseProof()` (nothing else
+  produced or called them) and the hardware-only trailing parameters of
+  `Slate.applyOffset` / `addParticipant` / `finalize` / `createPartialSignature` and
+  `Slatepack.decodeSlatepack` / `encodeSlatepack` (no caller passed them).
+- **Money path, proven deletion-only:** `git diff --diff-algorithm=minimal` against `1f138b0`,
+  with the three renames below applied to the old side: `api.js` −9,176 / +8, `slate.js`
+  −226 / +6, `slatepack.js` −231 / +3, `wallet.js` −1,183 / +14, `wallets.js` −733 / +15. Every
+  added line is a reshape: an `else if` that became `if` or `else` once the hardware arm before
+  it went, the comment above such a line, a signature or a call without the hardware parameter,
+  a value without its hardware conditional, and the record skip below. Golden GREEN throughout
+  (it covers the money path's values, not `api.js`'s orchestration or the UI).
+- **Renames:** `secretKeyOrHardwareWallet` → `providedSecretKey` (not `secretKey`: some of
+  those methods declare a nested `var secretKey`, and hoisting would shadow the parameter);
+  `Consensus.HARDWARE_WALLET_STARTING_HEIGHT` → `BIP39_WALLET_STARTING_HEIGHT`;
+  `Application.CHECK_HARDWARE_WALLET_PRIORITY_INTERVAL_MILLISECONDS` →
+  `CHECK_PRIORITY_INTERVAL_MILLISECONDS` (the receive-approval message still uses it).
+- **Kept, because it is software:** BIP39 recovery. Recover's "Hardware wallet" origin only
+  sets `useBip39`, and a BIP39 wallet rescans from `BIP39_WALLET_STARTING_HEIGHT` (values
+  unchanged: mainnet 1,687,446, testnet 1,195,819). The strings that still say "hardware
+  wallet" (that origin's labels, the Delete All Wallets warning) are P9's.
+- **Stored records:** a wallet record whose `Hardware Type` field is set is **skipped at load
+  and left in the database**. Opening it through the software path would fail, and unlock opens
+  every wallet, so one such record would have locked the user out. `Wallets.DATABASE_HARDWARE_TYPE_NAME`
+  is the one hardware name left in `src/`, read only for that skip and never written. Delete
+  All Wallets still removes skipped records (it deletes by wallet type + network); change
+  password does not re-encrypt them (it walks the open wallets). No Accio build has been
+  deployed, so no real database holds such a record: the skip protects a browser that ran a
+  local build from before this change. The `Encrypted Root Public Key` field is still read, and
+  written as null.
+- **Translations:** 69 keys out of each translated catalog (535 left, parity holds): 61 that
+  lost their last reference, the 7 Ledger model names the transports passed as translatable
+  arguments, and `Hardware wallet support`, which nothing referenced.
 
 ## Acceptance runs owed (S2)
 
@@ -2179,6 +2227,8 @@ not have made. As ever: **nothing here has run on a VPS.**
   `startup_images_creator.js`, and nothing else exercises it.
 - **Narrow the window below 400px** for the separator rule, and check the "Remind me later"
   variants in the notification bars — both live only in `max-width` media queries.
-- **Plug in a Ledger** and see whether a `Grin` app is installable and connects. If it is not
-  available to ordinary users, the honest move is a note beside the button — not deleting a
-  working code path.
+- **Recover with the "Hardware wallet" origin** (the BIP39 path, the only hardware-named code
+  left after Ledger / Trezor support was deleted): the wallet must recover and start its rescan at
+  `BIP39_WALLET_STARTING_HEIGHT`, and the lock screen must show Create and Recover side by side with
+  no gap where the `Hardware` button was. Golden does not see the UI or `api.js`'s orchestration,
+  so one send and one receive on a software wallet after that deletion are owed here too.

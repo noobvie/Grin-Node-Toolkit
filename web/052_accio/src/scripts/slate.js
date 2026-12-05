@@ -1298,7 +1298,7 @@ class Slate {
 		}
 		
 		// Apply offset
-		applyOffset(secretKeyOrHardwareWallet, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		applyOffset(providedSecretKey) {
 		
 			// Set self
 			var self = this;
@@ -1306,11 +1306,8 @@ class Slate {
 			// Return promise
 			return new Promise(function(resolve, reject) {
 		
-				// Check if a secret key is provided
-				if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-				
 					// Get secret key
-					var secretKey = secretKeyOrHardwareWallet;
+					var secretKey = providedSecretKey;
 				
 					// Check if secret key isn't a valid secret key
 					if(Secp256k1Zkp.isValidSecretKey(secretKey) !== true) {
@@ -1357,27 +1354,6 @@ class Slate {
 							resolve(blindOffset);
 						}
 					}
-				}
-				
-				// Otherwise
-				else {
-				
-					// Get hardware wallet
-					var hardwareWallet = secretKeyOrHardwareWallet;
-					
-					// Return applying offset to the transaction with the hardware wallet
-					return hardwareWallet.applyOffsetToTransaction(self.getOffset(), hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(secretNonceIndex) {
-					
-						// Resolve secret nonce index
-						resolve(secretNonceIndex);
-					
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Reject error
-						reject(error);
-					});
-				}
 			});
 		}
 		
@@ -1416,7 +1392,7 @@ class Slate {
 		}
 		
 		// Add participant
-		addParticipant(secretKeyOrHardwareWallet, secretNonce, message, isMainnet, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		addParticipant(providedSecretKey, secretNonce, message, isMainnet) {
 		
 			// Set self
 			var self = this;
@@ -1440,11 +1416,8 @@ class Slate {
 					// Return promise
 					return new Promise(function(resolve, reject) {
 				
-						// Check if a secret key is provided
-						if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-						
 							// Get secret key
-							var secretKey = secretKeyOrHardwareWallet;
+							var secretKey = providedSecretKey;
 						
 							// Check if getting public blind excess from secret key failed
 							var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
@@ -1461,27 +1434,6 @@ class Slate {
 								// Resolve public blind excess
 								resolve(publicBlindExcess);
 							}
-						}
-						
-						// Otherwise
-						else {
-						
-							// Get hardware wallet
-							var hardwareWallet = secretKeyOrHardwareWallet;
-							
-							// Return getting the transaction public key with the hardware wallet
-							return hardwareWallet.getTransactionPublicKey(hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(publicBlindExcess) {
-							
-								// Resolve public blind excess
-								resolve(publicBlindExcess);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
 					});
 				};
 				
@@ -1497,11 +1449,8 @@ class Slate {
 							// Check if a message exists
 							if(message !== SlateParticipant.NO_MESSAGE) {
 							
-								// Check if a secret key is provided
-								if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-								
 									// Get secret key
-									var secretKey = secretKeyOrHardwareWallet;
+									var secretKey = providedSecretKey;
 									
 									// Get message's hash
 									var messageHash = Blake2b.compute(Crypto.SINGLE_SIGNER_MESSAGE_LENGTH, (new TextEncoder()).encode(message), new Uint8Array());
@@ -1530,27 +1479,6 @@ class Slate {
 									
 									// Resolve message signature
 									resolve(messageSignature);
-								}
-								
-								// Otherwise
-								else {
-								
-									// Get hardware wallet
-									var hardwareWallet = secretKeyOrHardwareWallet;
-									
-									// Return getting the transaction message signature with the hardware wallet
-									return hardwareWallet.getTransactionMessageSignature(message, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(messageSignature) {
-									
-										// Resolve message signature
-										resolve(messageSignature);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
 							}
 							
 							// Otherwise
@@ -1571,9 +1499,6 @@ class Slate {
 							// Return promise
 							return new Promise(function(resolve, reject) {
 							
-								// Check if a secret key is provided
-								if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-								
 									// Check if getting a public nonce from secret nonce failed
 									var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
 									
@@ -1589,27 +1514,6 @@ class Slate {
 										// Resolve public nonce
 										resolve(publicNonce);
 									}
-								}
-								
-								// Otherwise
-								else {
-								
-									// Get hardware wallet
-									var hardwareWallet = secretKeyOrHardwareWallet;
-									
-									// Return getting the transaction public nonce with the hardware wallet
-									return hardwareWallet.getTransactionPublicNonce(hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(publicNonce) {
-									
-										// Resolve public nonce
-										resolve(publicNonce);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
 							});
 						};
 						
@@ -1636,7 +1540,7 @@ class Slate {
 									else {
 									
 										// Return creating partial signature
-										return self.createPartialSignature(secretKeyOrHardwareWallet, secretNonce, true, isMainnet, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(partialSignature) {
+										return self.createPartialSignature(providedSecretKey, secretNonce, true, isMainnet).then(function(partialSignature) {
 										
 											// Resolve partial signature
 											resolve(partialSignature);
@@ -1728,7 +1632,7 @@ class Slate {
 		}
 		
 		// Finalize
-		finalize(secretKeyOrHardwareWallet, secretNonce, baseFee, isMainnet, verifyAsynchronous = false, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		finalize(providedSecretKey, secretNonce, baseFee, isMainnet, verifyAsynchronous = false) {
 		
 			// Set self
 			var self = this;
@@ -1737,7 +1641,7 @@ class Slate {
 			return new Promise(function(resolve, reject) {
 			
 				// Return creating partial signature
-				return self.createPartialSignature(secretKeyOrHardwareWallet, secretNonce, false, isMainnet, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(partialSignature) {
+				return self.createPartialSignature(providedSecretKey, secretNonce, false, isMainnet).then(function(partialSignature) {
 				
 					// Get sender participant
 					var senderParticipant = self.getParticipant(SlateParticipant.SENDER_ID);
@@ -5764,7 +5668,7 @@ class Slate {
 		}
 		
 		// Create partial signature
-		createPartialSignature(secretKeyOrHardwareWallet, secretNonce, isNewParticipant, isMainnet, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		createPartialSignature(providedSecretKey, secretNonce, isNewParticipant, isMainnet) {
 		
 			// Set self
 			var self = this;
@@ -5778,11 +5682,8 @@ class Slate {
 					// Return promise
 					return new Promise(function(resolve, reject) {
 				
-						// Check if a secret key is provided
-						if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-						
 							// Get secret key
-							var secretKey = secretKeyOrHardwareWallet;
+							var secretKey = providedSecretKey;
 						
 							// Check if getting public blind excess from secret key failed
 							var publicBlindExcess = Secp256k1Zkp.publicKeyFromSecretKey(secretKey);
@@ -5799,27 +5700,6 @@ class Slate {
 								// Resolve public blind excess
 								resolve(publicBlindExcess);
 							}
-						}
-						
-						// Otherwise
-						else {
-						
-							// Get hardware wallet
-							var hardwareWallet = secretKeyOrHardwareWallet;
-							
-							// Return getting the transaction public key with the hardware wallet
-							return hardwareWallet.getTransactionPublicKey(hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(publicBlindExcess) {
-							
-								// Resolve public blind excess
-								resolve(publicBlindExcess);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
 					});
 				};
 				
@@ -5832,9 +5712,6 @@ class Slate {
 						// Return promise
 						return new Promise(function(resolve, reject) {
 						
-							// Check if a secret key is provided
-							if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-							
 								// Check if getting a public nonce from secret nonce failed
 								var publicNonce = Secp256k1Zkp.publicKeyFromSecretKey(secretNonce);
 								
@@ -5850,27 +5727,6 @@ class Slate {
 									// Resolve public nonce
 									resolve(publicNonce);
 								}
-							}
-							
-							// Otherwise
-							else {
-							
-								// Get hardware wallet
-								var hardwareWallet = secretKeyOrHardwareWallet;
-								
-								// Return getting the transaction public nonce with the hardware wallet
-								return hardwareWallet.getTransactionPublicNonce(hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(publicNonce) {
-								
-									// Resolve public nonce
-									resolve(publicNonce);
-								
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Reject error
-									reject(error);
-								});
-							}
 						});
 					};
 					
@@ -5954,11 +5810,8 @@ class Slate {
 									// Return promise
 									return new Promise(function(resolve, reject) {
 									
-										// Check if a secret key is provided
-										if(secretKeyOrHardwareWallet instanceof Uint8Array === true) {
-										
 											// Get secret key
-											var secretKey = secretKeyOrHardwareWallet;
+											var secretKey = providedSecretKey;
 											
 											// Check if creating partial signature from the message to sign, secret key, secret nonce, public blind excess sum, and public nonce sum failed
 											var partialSignature = Secp256k1Zkp.createSingleSignerSignature(messageToSign, secretKey, secretNonce, publicBlindExcessSum, publicNonceSum, publicNonceSum);
@@ -5975,79 +5828,6 @@ class Slate {
 												// Resolve partial signature
 												resolve(partialSignature);
 											}
-										}
-										
-										// Otherwise
-										else {
-										
-											// Get hardware wallet
-											var hardwareWallet = secretKeyOrHardwareWallet;
-											
-											// Try
-											try {
-											
-												// Get excess
-												var excess = self.getExcess((isNewParticipant === true) ? publicBlindExcess : Slate.NO_PUBLIC_BLIND_EXCESS);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Reject error
-												reject(error);
-												
-												// Return
-												return;
-											}
-											
-											// Check if not a new participant
-											if(isNewParticipant === false) {
-												
-												// Return getting transaction information with the public nonce sum, public blind excess sum, kernel information, and payment proof information with the hardware wallet
-												return hardwareWallet.getTransactionInformation(publicNonceSum, publicBlindExcessSum, self.getKernelFeatures(), self.getLockHeight(), self.getRelativeHeight(), (self.getSenderAddress() !== Slate.NO_SENDER_ADDRESS) ? excess : HardwareWallet.NO_KERNEL_COMMIT, self.getSenderAddress(), self.getReceiverSignature(), hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(transactionInformation) {
-												
-													// Resolve partial signature
-													resolve(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_SIGNATURE_INDEX]);
-												
-												// Catch errors
-												}).catch(function(error) {
-												
-													// Reject error
-													reject(error);
-												});
-											}
-											
-											// Otherwise
-											else {
-											
-												// Return getting transaction information with the public nonce sum, public blind excess sum, and kernel information with the hardware wallet
-												return hardwareWallet.getTransactionInformation(publicNonceSum, publicBlindExcessSum, self.getKernelFeatures(), self.getLockHeight(), self.getRelativeHeight(), (self.getSenderAddress() !== Slate.NO_SENDER_ADDRESS) ? excess : HardwareWallet.NO_KERNEL_COMMIT, self.getReceiverAddress(), Slate.NO_RECEIVER_SIGNATURE, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(transactionInformation) {
-												
-													// Check if transaction information contains a payment proof
-													if(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_PAYMENT_PROOF_INDEX] !== HardwareWallet.NO_PAYMENT_PROOF) {
-													
-														// Set receiver signature
-														self.setReceiverSignature(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_PAYMENT_PROOF_INDEX]);
-														
-														// Resolve partial signature
-														resolve(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_SIGNATURE_INDEX]);
-													}
-													
-													// Otherwise
-													else {
-												
-														// Resolve partial signature
-														resolve(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_SIGNATURE_INDEX]);
-													}
-												
-												// Catch errors
-												}).catch(function(error) {
-												
-													// Reject error
-													reject(error);
-												});
-											}
-										}
 									});
 								};
 								

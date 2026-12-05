@@ -909,8 +909,8 @@ class Consensus {
 			return null;
 		}
 		
-		// Hardware waller starting height
-		static get HARDWARE_WALLET_STARTING_HEIGHT() {
+		// BIP39 wallet starting height: where a rescan of a wallet that uses BIP39 starts
+		static get BIP39_WALLET_STARTING_HEIGHT() {
 		
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
@@ -924,13 +924,13 @@ class Consensus {
 						// Mainnet network
 						case Consensus.MAINNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 1239928;
 						
 						// Testnet network
 						case Consensus.TESTNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 1115028;
 					}
 					
@@ -946,13 +946,13 @@ class Consensus {
 						// Mainnet network
 						case Consensus.MAINNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 1687446;
 						
 						// Testnet network
 						case Consensus.TESTNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 1195819;
 					}
 					
@@ -968,13 +968,13 @@ class Consensus {
 						// Mainnet network
 						case Consensus.MAINNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 1943415;
 						
 						// Testnet network
 						case Consensus.TESTNET_NETWORK_TYPE:
 						
-							// Return hardware wallet starting height
+							// Return BIP39 wallet starting height
 							return 0;
 					}
 					

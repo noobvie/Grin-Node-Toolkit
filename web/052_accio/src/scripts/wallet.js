@@ -51,7 +51,7 @@ class Wallet {
 		}
 		
 		// Constructor
-		constructor(name, color, salt, initializationVector, numberOfIterations, encryptedSeed, addressSuffix, order, syncedHeight, spentAmount, unspentAmount, unconfirmedAmount, lockedAmount, pendingAmount, expiredAmount, walletType, networkType, lastIdentifier, hardwareType, encryptedRootPublicKey, useBip39, encryptedBip39Salt, accountNumber, paymentProofIndex, keyPath) {
+		constructor(name, color, salt, initializationVector, numberOfIterations, encryptedSeed, addressSuffix, order, syncedHeight, spentAmount, unspentAmount, unconfirmedAmount, lockedAmount, pendingAmount, expiredAmount, walletType, networkType, lastIdentifier, encryptedRootPublicKey, useBip39, encryptedBip39Salt, accountNumber, paymentProofIndex, keyPath) {
 		
 			// Set performing address suffix operation
 			this.setPerformingAddressSuffixOperation(false);
@@ -76,9 +76,6 @@ class Wallet {
 			
 			// Set extended private key to no extended private key
 			this.extendedPrivateKey = Wallet.NO_EXTENDED_PRIVATE_KEY;
-			
-			// Set hardware wallet to no hardware wallet
-			this.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
 			
 			// Set BIP39 salt to no BIP39 salt
 			this.bip39Salt = Wallet.NO_BIP39_SALT;
@@ -143,9 +140,6 @@ class Wallet {
 				// Set last identifier
 				this.setLastIdentifier(lastIdentifier);
 				
-				// Set hardware type
-				this.setHardwareType(hardwareType);
-				
 				// Set encrypted root public key
 				this.setEncryptedRootPublicKey(encryptedRootPublicKey);
 				
@@ -170,7 +164,7 @@ class Wallet {
 		}
 		
 		// Initialize
-		initialize(name, password, walletType, networkType, syncedHeight, syncingStatus, hardwareWallet, passphrase, useBip39, bip39Salt, existingWallets = []) {
+		initialize(name, password, walletType, networkType, syncedHeight, syncingStatus, passphrase, useBip39, bip39Salt, existingWallets = []) {
 		
 			// Set name
 			this.setName(name);
@@ -223,9 +217,6 @@ class Wallet {
 			// Set last identifier
 			this.setLastIdentifier(Wallet.NO_LAST_IDENTIFIER);
 			
-			// Set hardware type
-			this.setHardwareType((hardwareWallet !== Wallet.NO_HARDWARE_WALLET) ? hardwareWallet.getHardwareType() : Wallet.NO_HARDWARE_TYPE);
-			
 			// Set account number
 			this.setAccountNumber(0);
 			
@@ -241,18 +232,8 @@ class Wallet {
 			// Set syncing status
 			this.setSyncingStatus(syncingStatus);
 			
-			// Set hardware wallet
-			this.hardwareWallet = hardwareWallet;
-			
 			// Set use BIP39
 			this.setUseBip39(useBip39);
-			
-			// Check if hardware wallet exists
-			if(hardwareWallet !== Wallet.NO_HARDWARE_WALLET) {
-			
-				// Set hardware wallet's wallet key path
-				hardwareWallet.setWalletKeyPath(Wallet.NO_KEY_PATH);
-			}
 			
 			// Set self
 			var self = this;
@@ -260,17 +241,14 @@ class Wallet {
 			// Return promise
 			return new Promise(function(resolve, reject) {
 			
-				// Check if wallet isn't a hardware wallet
-				if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-				
 					// Set seed to a new seed
 					self.seed = new Seed();
 			
 					// Return initializing seed
 					return self.seed.initialize((passphrase !== Wallet.NO_PASSPHRASE) ? passphrase : Seed.DEFAULT_SEED_LENGTH, (passphrase !== Wallet.NO_PASSPHRASE) ? [] : existingWallets.map(function(existingWallet) {
 					
-						// Check if existing wallet isn't a hardware wallet and doesn't use BIP39
-						if(existingWallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE && existingWallet.getUseBip39() === false) {
+						// Check if existing wallet doesn't use BIP39
+						if(existingWallet.getUseBip39() === false) {
 						
 							// Return existing wallet's seed
 							return existingWallet.seed;
@@ -451,174 +429,6 @@ class Wallet {
 							reject(Language.getDefaultTranslation('Creating wallet failed.'));
 						}
 					});
-				}
-				
-				// Otherwise
-				else {
-				
-					// Check if hardware is connected
-					if(self.isHardwareConnected() === true) {
-					
-						// Set that hardware wallet is in use
-						self.getHardwareWallet().setInUse(true);
-						
-						// Hardware wallet on hardware disconnect event
-						$(self.getHardwareWallet()).one(HardwareWallet.DISCONNECT_EVENT, function() {
-						
-							// Check if hardware wallet exists
-							if(self.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-						
-								// Close hardware wallet
-								self.getHardwareWallet().close();
-							
-								// Set hardware wallet to no hardware wallet
-								self.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
-							}
-							
-							// Check if key path exists
-							if(self.getKeyPath() !== Wallet.NO_KEY_PATH) {
-							
-								// Trigger wallet disconnect event
-								$(document).trigger(Wallet.DISCONNECT_EVENT, [
-								
-									// Key path
-									self.getKeyPath()
-								]);
-							}
-						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Check if hardware wallet exists
-						if(self.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-					
-							// Close hardware wallet
-							self.getHardwareWallet().close();
-						
-							// Set hardware wallet to no hardware wallet
-							self.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
-						}
-					}
-					
-					// Initialize root public key candidate
-					var rootPublicKeyCandidate = hardwareWallet.getRootPublicKey();
-					
-					// Initialize get existing root public keys
-					var getExistingRootPublicKeys = [];
-					
-					// Initialize existing root public key
-					var existingRootPublicKeys = [];
-					
-					// Go through all existing wallets
-					for(var i = 0; i < existingWallets["length"]; ++i) {
-					
-						// Get existing wallet
-						let existingWallet = existingWallets[i];
-						
-						// Append getting existing wallet's root public key to list
-						getExistingRootPublicKeys.push(new Promise(function(resolve, reject) {
-						
-							// Return getting existing wallet's root public key
-							return existingWallet.getRootPublicKey().then(function(existingRootPublicKey) {
-							
-								// Append existing root public key to list
-								existingRootPublicKeys.push(existingRootPublicKey);
-							
-								// Resolve
-								resolve();
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}));
-					}
-					
-					// Return getting all existing root public keys
-					return Promise.all(getExistingRootPublicKeys).then(function() {
-					
-						// Go through all existing root public keys
-						for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
-						
-							// Check if root public key already exists
-							if(Common.arraysAreEqualTimingSafe(rootPublicKeyCandidate, existingRootPublicKeys[i]) === true) {
-							
-								// Go through all remaining existing root public keys
-								for(var j = i; j < existingRootPublicKeys["length"]; ++j) {
-								
-									// Securely clear existing root public key
-									existingRootPublicKeys[j].fill(0);
-								}
-							
-								// Securely clear the root public key candidate
-								rootPublicKeyCandidate.fill(0);
-							
-								// Close
-								self.close();
-							
-								// Reject error
-								reject(Language.getDefaultTranslation('A wallet with the same root public key already exists in your list of wallets.'));
-								
-								// Return
-								return;
-							}
-							
-							// Securely clear existing root public key
-							existingRootPublicKeys[i].fill(0);
-						}
-						
-						// Set root public key
-						self.rootPublicKey = rootPublicKeyCandidate;
-						
-						// Return encrypting root public key
-						return self.encryptRootPublicKey(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(encryptedRootPublicKey) {
-					
-							// Set encrypted seed to no encrypted seed
-							self.setEncryptedSeed(Wallet.NO_ENCRYPTED_SEED);
-							
-							// Set encrypted root public key to encrypted root public key
-							self.setEncryptedRootPublicKey(encryptedRootPublicKey);
-							
-							// Set encrypted BIP39 salt to no encrypted BIP39 salt
-							self.setEncryptedBip39Salt(Wallet.NO_ENCRYPTED_BIP39_SALT);
-							
-							// Resolve
-							resolve();
-							
-						// Catch errors
-						}).catch(function(error) {
-						
-							// Close
-							self.close();
-						
-							// Reject error
-							reject(Language.getDefaultTranslation('Creating wallet failed.'));
-						});
-					
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Go through all existing root public keys
-						for(var i = 0; i < existingRootPublicKeys["length"]; ++i) {
-						
-							// Securely clear existing root public key
-							existingRootPublicKeys[i].fill(0);
-						}
-					
-						// Securely clear the root public key candidate
-						rootPublicKeyCandidate.fill(0);
-					
-						// Close
-						self.close();
-					
-						// Reject error
-						reject(Language.getDefaultTranslation('Creating wallet failed.'));
-					});
-				}
 			});
 		}
 		
@@ -630,9 +440,6 @@ class Wallet {
 			
 			// Return promise
 			return new Promise(function(resolve, reject) {
-			
-				// Check if wallet isn't a hardware wallet
-				if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
 			
 					// Return decrypting seed and BIP39 salt
 					return self.decryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(decryptedSeedAndBip39Salt) {
@@ -708,34 +515,6 @@ class Wallet {
 						// Reject error
 						reject(Language.getDefaultTranslation('Incorrect password.'));
 					});
-				}
-				
-				// Otherwise
-				else {
-				
-					// Return decrypting root public key
-					return self.decryptRootPublicKey(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(decryptedRootPublicKey) {
-					
-						// Check if root public key exists
-						if(self.rootPublicKey !== Wallet.NO_ROOT_PUBLIC_KEY) {
-						
-							// Securely clear the root public key
-							self.rootPublicKey.fill(0);
-						}
-						
-						// Set root public key to decrypted root public key
-						self.rootPublicKey = decryptedRootPublicKey;
-						
-						// Resolve
-						resolve();
-					
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Reject error
-						reject(Language.getDefaultTranslation('Incorrect password.'));
-					});
-				}
 			});
 		}
 		
@@ -779,16 +558,6 @@ class Wallet {
 				this.extendedPrivateKey = Wallet.NO_EXTENDED_PRIVATE_KEY;
 			}
 			
-			// Check if hardware wallet exists
-			if(this.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-			
-				// Close the hardware wallet
-				this.getHardwareWallet().close();
-			
-				// Set hardware wallet to no hardware wallet
-				this.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
-			}
-			
 			// Check if BIP39 salt exists
 			if(this.bip39Salt !== Wallet.NO_BIP39_SALT) {
 			
@@ -814,13 +583,6 @@ class Wallet {
 				
 					// Reject error
 					reject(Language.getDefaultTranslation('The wallet is closed.'));
-				}
-				
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject(Language.getDefaultTranslation('Passphrases can\'t be retrieved from hardware wallets.'));
 				}
 				
 				// Otherwise
@@ -880,8 +642,8 @@ class Wallet {
 					reject("Wallet closed.");
 				}
 				
-				// Otherwise check if wallet isn't a hardware wallet
-				else if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
+				// Otherwise
+				else {
 				
 					// Return getting root public key
 					return Crypto.rootPublicKey(self.extendedPrivateKey).then(function(rootPublicKey) {
@@ -895,13 +657,6 @@ class Wallet {
 						// Reject error
 						reject("Invalid wallet.");
 					});
-				}
-				
-				// Otherwise
-				else {
-				
-					// Resolve copy of root public key
-					resolve(new Uint8Array(self.rootPublicKey));
 				}
 			});
 		}
@@ -920,13 +675,6 @@ class Wallet {
 				
 					// Reject error
 					reject("Wallet closed.");
-				}
-				
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject("Address key can't be retrieved from a hardware wallet.");
 				}
 				
 				// Otherwise
@@ -949,7 +697,7 @@ class Wallet {
 		}
 		
 		// Get Tor proof address
-		getTorProofAddress(hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		getTorProofAddress() {
 		
 			// Set self
 			var self = this;
@@ -967,9 +715,6 @@ class Wallet {
 				// Otherwise
 				else {
 				
-					// Check if wallet isn't a hardware wallet
-					if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
 						// Return getting address private key at payment proof Tor address index
 						return self.getAddressKey(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
 						
@@ -1004,41 +749,12 @@ class Wallet {
 							// Reject error
 							reject(error);
 						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Check if hardware wallet is connected
-						if(self.isHardwareConnected() === true) {
-					
-							// Return getting Tor address with the hardware wallet
-							return self.getHardwareWallet().getTorAddress(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(torProofAddress) {
-							
-								// Resolve Tor proof address
-								resolve(torProofAddress);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Reject hardware disconnected error
-							reject(HardwareWallet.DISCONNECTED_ERROR);
-						}
-					}
 				}
 			});
 		}
 		
 		// Get MQS proof address
-		getMqsProofAddress(hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		getMqsProofAddress() {
 		
 			// Set self
 			var self = this;
@@ -1056,9 +772,6 @@ class Wallet {
 				// Otherwise
 				else {
 				
-					// Check if wallet isn't a hardware wallet
-					if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
 						// Return getting address private key at payment proof MQS address index
 						return self.getAddressKey(Wallet.PAYMENT_PROOF_MQS_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
 						
@@ -1093,41 +806,12 @@ class Wallet {
 							// Reject error
 							reject(error);
 						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Check if hardware wallet is connected
-						if(self.isHardwareConnected() === true) {
-					
-							// Return getting MQS address with the hardware wallet
-							return self.getHardwareWallet().getMqsAddress(Wallet.PAYMENT_PROOF_MQS_ADDRESS_KEY_INDEX, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(mqsProofAddress) {
-							
-								// Resolve MQS proof address
-								resolve(mqsProofAddress);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Reject hardware disconnected error
-							reject(HardwareWallet.DISCONNECTED_ERROR);
-						}
-					}
 				}
 			});
 		}
 		
 		// Get Slatepack proof address
-		getSlatepackProofAddress(hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		getSlatepackProofAddress() {
 		
 			// Set self
 			var self = this;
@@ -1145,9 +829,6 @@ class Wallet {
 				// Otherwise
 				else {
 				
-					// Check if wallet isn't a hardware wallet
-					if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
 						// Return getting address private key at payment proof Slatepack address index
 						return self.getAddressKey(Wallet.PAYMENT_PROOF_SLATEPACK_ADDRESS_KEY_INDEX).then(function(addressSecretKey) {
 						
@@ -1182,175 +863,12 @@ class Wallet {
 							// Reject error
 							reject(error);
 						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Check if hardware wallet is connected
-						if(self.isHardwareConnected() === true) {
-					
-							// Return getting Slatepack address with the hardware wallet
-							return self.getHardwareWallet().getSlatepackAddress(Wallet.PAYMENT_PROOF_SLATEPACK_ADDRESS_KEY_INDEX, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(slatepackProofAddress) {
-							
-								// Resolve Slatepack proof address
-								resolve(slatepackProofAddress);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Reject hardware disconnected error
-							reject(HardwareWallet.DISCONNECTED_ERROR);
-						}
-					}
-				}
-			});
-		}
-		
-		// Get coinbase proof
-		getCoinbaseProof(fees, height, identifier, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-		
-				// Check if wallet isn't open
-				if(self.isOpen() === false)
-				
-					// Reject error
-					reject("Wallet closed.");
-				
-				// Otherwise
-				else {
-				
-					// Check if no last identifier exists
-					if(self.getLastIdentifier() === Wallet.NO_LAST_IDENTIFIER) {
-					
-						// Get default identifier
-						var defaultIdentifier = new Identifier();
-						
-						// Set the current identifier to the default identifier's child identifier
-						var currentIdentifier = defaultIdentifier.getChild();
-					}
-					
-					// Otherwise check if an identifier is provided and it was previously used
-					else if(identifier !== Identifier.NO_IDENTIFIER && self.getLastIdentifier().includesValue(identifier) === true)
-					
-						// Set current identifier to the identifier
-						var currentIdentifier = identifier;
-					
-					// Otherwise
-					else {
-					
-						// Set the current identifier to the last identifier's next identifier
-						var currentIdentifier = self.getLastIdentifier().getNext();
-					}
-					
-					// Get reward from fees and height
-					var reward = Consensus.getReward(self.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, fees, height);
-					
-					// Set switch type
-					var switchType = Crypto.SWITCH_TYPE_REGULAR;
-					
-					// Check if wallet isn't a hardware wallet
-					if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-					
-						// Return initializing new proof builder
-						var proofBuilder = new NewProofBuilder();
-						
-						return proofBuilder.initialize(self.extendedPrivateKey).then(function() {
-						
-							// Return creating proof from extended private key, reward, current identifier, switch type, and proof builder
-							return Crypto.proof(self.extendedPrivateKey, reward, currentIdentifier, switchType, proofBuilder).then(function(proof) {
-							
-								// Uninitialize proof builder
-								proofBuilder.uninitialize();
-						
-								// Resolve proof
-								resolve(proof);
-							
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Uninitialize proof builder
-								proofBuilder.uninitialize();
-							
-								// Reject error
-								reject(error);
-							});
-						
-						// Catch errors
-						}).catch(function(error) {
-						
-							// Reject error
-							reject(error);
-						});
-					}
-					
-					// Otherwise
-					else {
-					
-						// Return initializing view proof builder
-						var proofBuilder = new ViewProofBuilder();
-						
-						return proofBuilder.initialize(self.rootPublicKey).then(function() {
-						
-							// Check if hardware wallet is connected
-							if(self.isHardwareConnected() === true) {
-						
-								// Return getting proof from reward, current identifier, switch type, and proof builder with the hardware wallet
-								return self.getHardwareWallet().getProof(reward, currentIdentifier, switchType, HardwareWallet.CREATING_COINBASE_MESSAGE, proofBuilder, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(proof) {
-							
-									// Uninitialize proof builder
-									proofBuilder.uninitialize();
-									
-									// Resolve proof
-									resolve(proof);
-								
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Uninitialize proof builder
-									proofBuilder.uninitialize();
-								
-									// Reject error
-									reject(error);
-								});
-							}
-					
-							// Otherwise
-							else {
-							
-								// Uninitialize proof builder
-								proofBuilder.uninitialize();
-							
-								// Reject hardware disconnected error
-								reject(HardwareWallet.DISCONNECTED_ERROR);
-							}
-						
-						// Catch errors
-						}).catch(function(error) {
-						
-							// Reject error
-							reject(error);
-						});
-					}
 				}
 			});
 		}
 		
 		// Build coinbase
-		buildCoinbase(fees, height, identifier, proof = Wallet.NO_PROOF, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		buildCoinbase(fees, height, identifier, proof = Wallet.NO_PROOF) {
 		
 			// Set self
 			var self = this;
@@ -1408,9 +926,6 @@ class Wallet {
 						// Return promise
 						return new Promise(function(resolve, reject) {
 					
-							// Check if wallet isn't a hardware wallet
-							if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-							
 								// Return creating commit from extended private key, reward, current identifier, and switch type
 								return Crypto.commit(self.extendedPrivateKey, reward, currentIdentifier, switchType).then(function(commit) {
 								
@@ -1423,35 +938,6 @@ class Wallet {
 									// Reject error
 									reject(error);
 								});
-							}
-							
-							// Otherwise
-							else {
-							
-								// Check if hardware wallet is connected
-								if(self.isHardwareConnected() === true) {
-							
-									// Return getting commit from reward, current identifier, and switch type with the hardware wallet
-									return self.getHardwareWallet().getCommit(reward, currentIdentifier, switchType, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(commit) {
-									
-										// Resolve commit
-										resolve(commit);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Reject hardware disconnected error
-									reject(HardwareWallet.DISCONNECTED_ERROR);
-								}
-							}
 						});
 					};
 					
@@ -1471,8 +957,8 @@ class Wallet {
 									resolve(proof);
 								}
 						
-								// Otherwise check if wallet isn't a hardware wallet
-								else if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
+								// Otherwise
+								else {
 								
 									// Return initializing new proof builder
 									var proofBuilder = new NewProofBuilder();
@@ -1497,55 +983,6 @@ class Wallet {
 											// Reject error
 											reject(error);
 										});
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Return initializing view proof builder
-									var proofBuilder = new ViewProofBuilder();
-									
-									return proofBuilder.initialize(self.rootPublicKey).then(function() {
-									
-										// Check if hardware wallet is connected
-										if(self.isHardwareConnected() === true) {
-									
-											// Return getting proof from reward, current identifier, switch type, and proof builder with the hardware wallet
-											return self.getHardwareWallet().getProof(reward, currentIdentifier, switchType, HardwareWallet.CREATING_COINBASE_MESSAGE, proofBuilder, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(proof) {
-										
-												// Uninitialize proof builder
-												proofBuilder.uninitialize();
-												
-												// Resolve proof
-												resolve(proof);
-											
-											// Catch errors
-											}).catch(function(error) {
-											
-												// Uninitialize proof builder
-												proofBuilder.uninitialize();
-											
-												// Reject error
-												reject(error);
-											});
-										}
-								
-										// Otherwise
-										else {
-										
-											// Uninitialize proof builder
-											proofBuilder.uninitialize();
-										
-											// Reject hardware disconnected error
-											reject(HardwareWallet.DISCONNECTED_ERROR);
-										}
 									
 									// Catch errors
 									}).catch(function(error) {
@@ -1601,9 +1038,6 @@ class Wallet {
 										// Return promise
 										return new Promise(function(resolve, reject) {
 									
-											// Check if wallet isn't a hardware wallet
-											if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-											
 												// Try
 												try {
 											
@@ -1667,173 +1101,6 @@ class Wallet {
 													// Reject error
 													reject(error);
 												});
-											}
-											
-											// Otherwise
-											else {
-											
-												// Check if hardware wallet is connected
-												if(self.isHardwareConnected() === true) {
-											
-													// Return starting transaction for the reward amount with the hardware wallet
-													return self.getHardwareWallet().startTransaction(Wallet.PAYMENT_PROOF_TOR_ADDRESS_KEY_INDEX, reward, new BigNumber(0), new BigNumber(0), HardwareWallet.NO_SECRET_NONCE_INDEX, HardwareWallet.NO_ADDRESS, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function() {
-													
-														// Check if hardware wallet is connected
-														if(self.isHardwareConnected() === true) {
-													
-															// Return including output in the transaction with the hardware wallet
-															return self.getHardwareWallet().includeOutputInTransaction(reward, currentIdentifier, switchType, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function() {
-															
-																// Check if hardware wallet is connected
-																if(self.isHardwareConnected() === true) {
-															
-																	// Return getting transaction public nonce with the hardware wallet
-																	return self.getHardwareWallet().getTransactionPublicNonce(hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(publicNonce) {
-																	
-																		// Check if hardware wallet is connected
-																		if(self.isHardwareConnected() === true) {
-																
-																			// Return getting transaction information with the public nonce, public key, and kernel features with the hardware wallet
-																			return self.getHardwareWallet().getTransactionInformation(publicNonce, publicKey, SlateKernel.COINBASE_FEATURES, Slate.NO_LOCK_HEIGHT, Slate.NO_RELATIVE_HEIGHT, HardwareWallet.NO_KERNEL_COMMIT, HardwareWallet.NO_ADDRESS, Slate.NO_RECEIVER_SIGNATURE, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(transactionInformation) {
-																			
-																				// Check if hardware wallet is connected
-																				if(self.isHardwareConnected() === true) {
-																				
-																					// Return completing transaction with the hardware wallet
-																					return self.getHardwareWallet().completeTransaction().then(function() {
-																					
-																						// Resolve excess signature
-																						resolve(transactionInformation[HardwareWallet.TRANSACTION_INFORMATION_SIGNATURE_INDEX]);
-																						
-																					// Catch errors
-																					}).catch(function(error) {
-																					
-																						// Reject error
-																						reject(error);
-																					});
-																				}
-																				
-																				// Otherwise
-																				else {
-																				
-																					// Reject hardware disconnected error
-																					reject(HardwareWallet.DISCONNECTED_ERROR);
-																				}
-																		
-																			// Catch errors
-																			}).catch(function(error) {
-																			
-																				// Check if hardware wallet is connected
-																				if(self.isHardwareConnected() === true) {
-																			
-																					// Return canceling transaction with the hardware wallet and catch errors
-																					return self.getHardwareWallet().cancelTransaction().catch(function(error) {
-																					
-																					// Finally
-																					}).finally(function() {
-																					
-																						// Reject error
-																						reject(error);
-																					});
-																				}
-																				
-																				// Otherwise
-																				else {
-																				
-																					// Reject hardware disconnected error
-																					reject(HardwareWallet.DISCONNECTED_ERROR);
-																				}
-																			});
-																		}
-													
-																		// Otherwise
-																		else {
-																		
-																			// Reject hardware disconnected error
-																			reject(HardwareWallet.DISCONNECTED_ERROR);
-																		}
-																		
-																	// Catch errors
-																	}).catch(function(error) {
-																	
-																		// Check if hardware wallet is connected
-																		if(self.isHardwareConnected() === true) {
-																	
-																			// Return canceling transaction with the hardware wallet and catch errors
-																			return self.getHardwareWallet().cancelTransaction().catch(function(error) {
-																			
-																			// Finally
-																			}).finally(function() {
-																			
-																				// Reject error
-																				reject(error);
-																			});
-																		}
-																		
-																		// Otherwise
-																		else {
-																		
-																			// Reject hardware disconnected error
-																			reject(HardwareWallet.DISCONNECTED_ERROR);
-																		}
-																	});
-																}
-														
-																// Otherwise
-																else {
-																
-																	// Reject hardware disconnected error
-																	reject(HardwareWallet.DISCONNECTED_ERROR);
-																}
-																
-															// Catch errors
-															}).catch(function(error) {
-															
-																// Check if hardware wallet is connected
-																if(self.isHardwareConnected() === true) {
-															
-																	// Return canceling transaction with the hardware wallet and catch errors
-																	return self.getHardwareWallet().cancelTransaction().catch(function(error) {
-																	
-																	// Finally
-																	}).finally(function() {
-																	
-																		// Reject error
-																		reject(error);
-																	});
-																}
-																			
-																// Otherwise
-																else {
-																
-																	// Reject hardware disconnected error
-																	reject(HardwareWallet.DISCONNECTED_ERROR);
-																}
-															});
-														}
-														
-														// Otherwise
-														else {
-														
-															// Reject hardware disconnected error
-															reject(HardwareWallet.DISCONNECTED_ERROR);
-														}
-														
-													// Catch errors
-													}).catch(function(error) {
-													
-														// Reject error
-														reject(error);
-													});
-												}
-								
-												// Otherwise
-												else {
-												
-													// Reject hardware disconnected error
-													reject(HardwareWallet.DISCONNECTED_ERROR);
-												}
-											}
 										});
 									};
 									
@@ -1915,13 +1182,6 @@ class Wallet {
 					reject("Wallet closed.");
 				}
 					
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject("Sum can't be retrieved from a hardware wallet.");
-				}
-				
 				// Otherwise
 				else {
 				
@@ -2093,7 +1353,7 @@ class Wallet {
 		}
 		
 		// Build output
-		buildOutput(amount, height = Identifier.NO_HEIGHT, message = HardwareWallet.SENDING_TRANSACTION_MESSAGE, hardwareWalletLockedText = HardwareWallet.NO_TEXT, hardwareWalletLockedTextArguments = [], allowUnlock = false, preventMessages = false, cancelOccurred = Common.NO_CANCEL_OCCURRED) {
+		buildOutput(amount, height = Identifier.NO_HEIGHT) {
 		
 			// Set self
 			var self = this;
@@ -2142,9 +1402,6 @@ class Wallet {
 						// Return promise
 						return new Promise(function(resolve, reject) {
 					
-							// Check if wallet isn't a hardware wallet
-							if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-							
 								// Return creating commit from extended private key, amount, current identifier, and switch type
 								return Crypto.commit(self.extendedPrivateKey, amount, currentIdentifier, switchType).then(function(commit) {
 								
@@ -2157,35 +1414,6 @@ class Wallet {
 									// Reject error
 									reject(error);
 								});
-							}
-							
-							// Otherwise
-							else {
-							
-								// Check if hardware wallet is connected
-								if(self.isHardwareConnected() === true) {
-							
-									// Return getting commit from amount, current identifier, and switch type with the hardware wallet
-									return self.getHardwareWallet().getCommit(amount, currentIdentifier, switchType, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(commit) {
-									
-										// Resolve commit
-										resolve(commit);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Reject hardware disconnected error
-									reject(HardwareWallet.DISCONNECTED_ERROR);
-								}
-							}
 						});
 					};
 					
@@ -2198,9 +1426,6 @@ class Wallet {
 							// Return promise
 							return new Promise(function(resolve, reject) {
 						
-								// Check if wallet isn't a hardware wallet
-								if(self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) {
-								
 									// Return initializing new proof builder
 									var proofBuilder = new NewProofBuilder();
 									
@@ -2231,56 +1456,6 @@ class Wallet {
 										// Reject error
 										reject(error);
 									});
-								}
-								
-								// Otherwise
-								else {
-								
-									// Return initializing view proof builder
-									var proofBuilder = new ViewProofBuilder();
-									
-									return proofBuilder.initialize(self.rootPublicKey).then(function() {
-									
-										// Check if hardware wallet is connected
-										if(self.isHardwareConnected() === true) {
-									
-											// Return getting proof from amount, current identifier, switch type, and proof builder with the hardware wallet
-											return self.getHardwareWallet().getProof(amount, currentIdentifier, switchType, message, proofBuilder, hardwareWalletLockedText, hardwareWalletLockedTextArguments, allowUnlock, preventMessages, cancelOccurred).then(function(proof) {
-										
-												// Uninitialize proof builder
-												proofBuilder.uninitialize();
-												
-												// Resolve proof
-												resolve(proof);
-											
-											// Catch errors
-											}).catch(function(error) {
-											
-												// Uninitialize proof builder
-												proofBuilder.uninitialize();
-												
-												// Reject error
-												reject(error);
-											});
-										}
-								
-										// Otherwise
-										else {
-										
-											// Uninitialize proof builder
-											proofBuilder.uninitialize();
-										
-											// Reject hardware disconnected error
-											reject(HardwareWallet.DISCONNECTED_ERROR);
-										}
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
 							});
 						};
 						
@@ -2340,13 +1515,6 @@ class Wallet {
 				
 					// Reject error
 					reject("Wallet closed.");
-				}
-				
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject("Payment proof can't be retrieved from a hardware wallet.");
 				}
 				
 				// Otherwise
@@ -2417,13 +1585,6 @@ class Wallet {
 				
 					// Reject error
 					reject("Wallet closed.");
-				}
-				
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject("Payment proof can't be retrieved from a hardware wallet.");
 				}
 				
 				// Otherwise
@@ -2497,13 +1658,6 @@ class Wallet {
 				
 					// Reject error
 					reject("Wallet closed.");
-				}
-				
-				// Otherwise check if wallet is a hardware wallet
-				else if(self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE) {
-				
-					// Reject error
-					reject("Payment proof can't be retrieved from a hardware wallet.");
 				}
 				
 				// Otherwise
@@ -2830,20 +1984,6 @@ class Wallet {
 			this.lastIdentifier = lastIdentifier;
 		}
 		
-		// Get hardware type
-		getHardwareType() {
-		
-			// Return hardware type
-			return this.hardwareType;
-		}
-		
-		// Set hardware type
-		setHardwareType(hardwareType) {
-		
-			// Set hardware type
-			this.hardwareType = hardwareType;
-		}
-		
 		// Get encrypted root public key
 		getEncryptedRootPublicKey() {
 		
@@ -2926,13 +2066,6 @@ class Wallet {
 		
 			// Set keyPath
 			this.keyPath = keyPath;
-			
-			// Check if hardware wallet exists
-			if(this.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-			
-				// Set hardware wallet's wallet key path
-				this.getHardwareWallet().setWalletKeyPath(keyPath);
-			}
 		}
 		
 		// Get starting sync height
@@ -3093,7 +2226,7 @@ class Wallet {
 			return new Promise(function(resolve, reject) {
 			
 				// Return getting output's information
-				return output.getInformation((self.getHardwareType() === Wallet.NO_HARDWARE_TYPE) ? self.extendedPrivateKey : self.rootPublicKey, self.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function(outputInformation) {
+				return output.getInformation(self.extendedPrivateKey, self.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE).then(function(outputInformation) {
 				
 					// Resolve output information
 					resolve(outputInformation);
@@ -3121,156 +2254,6 @@ class Wallet {
 			return this.getSyncingStatus() === Wallet.STATUS_SYNCED;
 		}
 		
-		// Connect to applicable hardware
-		connectToApplicableHardware(hardwareWallets) {
-		
-			// Set self
-			var self = this;
-			
-			// Return promise
-			return new Promise(function(resolve, reject) {
-		
-				// Check if open, is a hardware wallet, and hardware isn't connected
-				if(self.isOpen() === true && self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE && self.isHardwareConnected() === false) {
-				
-					// Return getting the seed cookie from the root public key
-					return crypto["subtle"].digest(Wallet.SEED_COOKIE_DIGEST_ALGORITHM, self.rootPublicKey).then(function(seedCookie) {
-					
-						// Get seed cookie in the correct format
-						seedCookie = new Uint8Array(seedCookie);
-						
-						// Check if open, is a hardware wallet, and hardware isn't connected
-						if(self.isOpen() === true && self.getHardwareType() !== Wallet.NO_HARDWARE_TYPE && self.isHardwareConnected() === false) {
-						
-							// Go through all hardware wallets
-							for(var i = 0; i < hardwareWallets["length"]; ++i) {
-							
-								// Get hardware wallet
-								var hardwareWallet = hardwareWallets[i];
-								
-								// Check if hardware wallet isn't in use
-								if(hardwareWallet.getInUse() === false) {
-								
-									// Check if the hardware wallet's seed cookie matches the wallet's
-									if(Common.arraysAreEqual(seedCookie, hardwareWallet.getSeedCookie()) === true) {
-									
-										// Set hardware wallet to the hardware wallet
-										self.hardwareWallet = hardwareWallet;
-										
-										// Check if hardware types differ
-										if(self.getHardwareType() !== self.hardwareWallet.getHardwareType()) {
-										
-											// Trigger wallet hardware type change event
-											$(document).trigger(Wallet.HARDWARE_TYPE_CHANGE_EVENT, [
-											
-												// Key path
-												self.getKeyPath(),
-												
-												// New hardware type
-												self.hardwareWallet.getHardwareType()
-											]);
-										}
-										
-										// Set hardware wallet's wallet key path
-										hardwareWallet.setWalletKeyPath(self.getKeyPath());
-										
-										// Break
-										break;
-									}
-								}
-							}
-							
-							// Check if hardware is connected
-							if(self.isHardwareConnected() === true) {
-							
-								// Set that hardware wallet is in use
-								self.getHardwareWallet().setInUse(true);
-							
-								// Trigger wallet connect event
-								$(document).trigger(Wallet.CONNECT_EVENT, [
-								
-									// Key path
-									self.getKeyPath(),
-									
-									// Connection type
-									self.getHardwareWallet().getConnectionType()
-								]);
-							
-								// Hardware wallet on hardware disconnect event
-								$(self.getHardwareWallet()).one(HardwareWallet.DISCONNECT_EVENT, function() {
-								
-									// Check if hardware wallet exists
-									if(self.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-									
-										// Close hardware wallet
-										self.getHardwareWallet().close();
-									
-										// Set hardware wallet to no hardware wallet
-										self.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
-									}
-									
-									// Check if key path exists
-									if(self.getKeyPath() !== Wallet.NO_KEY_PATH) {
-									
-										// Trigger wallet disconnect event
-										$(document).trigger(Wallet.DISCONNECT_EVENT, [
-										
-											// Key path
-											self.getKeyPath()
-										]);
-									}
-								});
-							}
-							
-							// Otherwise
-							else {
-							
-								// Check if hardware wallet exists
-								if(self.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET) {
-							
-									// Close hardware wallet
-									self.getHardwareWallet().close();
-								
-									// Set hardware wallet to no hardware wallet
-									self.hardwareWallet = Wallet.NO_HARDWARE_WALLET;
-								}
-							}
-						}
-						
-						// Resolve
-						resolve();
-					
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Reject error
-						reject(error);
-					});
-				}
-				
-				// Otherwise
-				else {
-				
-					// Resolve
-					resolve();
-				}
-			});
-		}
-		
-		// Is hardware connected
-		isHardwareConnected() {
-		
-			// Return is hardware wallet is connected
-			return this.getHardwareWallet() !== Wallet.NO_HARDWARE_WALLET && this.getHardwareWallet().isConnected() === true;
-		}
-		
-		// Get hardware wallet
-		getHardwareWallet() {
-		
-			// Return hardware wallet
-			return this.hardwareWallet;
-		}
-		
 		// No key path
 		static get NO_KEY_PATH() {
 		
@@ -3282,13 +2265,6 @@ class Wallet {
 		static get NO_NAME() {
 		
 			// Return no name
-			return null;
-		}
-		
-		// No encrypted seed
-		static get NO_ENCRYPTED_SEED() {
-		
-			// Return no encrypted seed
 			return null;
 		}
 		
@@ -3317,13 +2293,6 @@ class Wallet {
 		static get NO_LAST_IDENTIFIER() {
 		
 			// Return no last identifier
-			return null;
-		}
-		
-		// No hardware type
-		static get NO_HARDWARE_TYPE() {
-		
-			// Return no hardware type
 			return null;
 		}
 		
@@ -3535,27 +2504,6 @@ class Wallet {
 		
 			// Return match connection address type
 			return "Match Connection";
-		}
-		
-		// Disconnect event
-		static get DISCONNECT_EVENT() {
-		
-			// Return disconnect event
-			return "WalletDisconnectEvent";
-		}
-		
-		// Connect event
-		static get CONNECT_EVENT() {
-		
-			// Return disconnect event
-			return "WalletConnectEvent";
-		}
-		
-		// Hardware type change event
-		static get HARDWARE_TYPE_CHANGE_EVENT() {
-		
-			// Return hardware type change event
-			return "WalletHardwareTypeChangeEvent";
 		}
 		
 		// Encrypt seed and BIP39 salt encrypted seed index
@@ -3824,109 +2772,6 @@ class Wallet {
 			});
 		}
 		
-		// Encrypt root public key
-		encryptRootPublicKey(password, salt, numberOfIterations, initializationVector) {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-			
-				// Check if wallet isn't open
-				if(self.isOpen() === false) {
-				
-					// Reject error
-					reject("Wallet closed.");
-				}
-				
-				// Otherwise
-				else {
-			
-					// Return getting key
-					return Wallet.getKey(password, salt, numberOfIterations).then(function(key) {
-			
-						// Return encrypting the root public key using key and initialization vector
-						return crypto["subtle"].encrypt({
-						
-							// Name
-							"name": Wallet.ENCRYPTION_ALGORITHM,
-							
-							// Initialization vector
-							"iv": initializationVector
-							
-						}, key, self.rootPublicKey).then(function(encryptedRootPublicKey) {
-						
-							// TODO Securely clear key
-						
-							// Resolve encrypted root public key
-							resolve(new Uint8Array(encryptedRootPublicKey));
-						
-						// Catch errors
-						}).catch(function(error) {
-						
-							// TODO Securely clear key
-						
-							// Reject error
-							reject(error);
-						});
-						
-					// Catch errors
-					}).catch(function(error) {
-					
-						// Reject error
-						reject(error);
-					});
-				}
-			});
-		}
-		
-		// Decrypt root public key
-		decryptRootPublicKey(password, salt, numberOfIterations, initializationVector) {
-		
-			// Set self
-			var self = this;
-		
-			// Return promise
-			return new Promise(function(resolve, reject) {
-			
-				// Return getting key
-				return Wallet.getKey(password, salt, numberOfIterations).then(function(key) {
-				
-					// Return decrypting the encrypted root public key using key and initialization vector
-					return crypto["subtle"].decrypt({
-					
-						// Name
-						"name": Wallet.ENCRYPTION_ALGORITHM,
-						
-						// Initialization vector
-						"iv": initializationVector
-						
-					}, key, self.getEncryptedRootPublicKey()).then(function(decryptedRootPublicKey) {
-					
-						// TODO Securely clear key
-					
-						// Resolve decrypted root public key
-						resolve(new Uint8Array(decryptedRootPublicKey));
-					
-					// Catch errors
-					}).catch(function(error) {
-					
-						// TODO Securely clear key
-					
-						// Reject error
-						reject(error);
-					});
-					
-				// Catch errors
-				}).catch(function(error) {
-				
-					// Reject error
-					reject(error);
-				});
-			});
-		}
-		
 		// Get key
 		static getKey(password, salt, numberOfIterations) {
 		
@@ -4092,13 +2937,6 @@ class Wallet {
 			return null;
 		}
 		
-		// No hardware wallet
-		static get NO_HARDWARE_WALLET() {
-		
-			// Return no hardware wallet
-			return null;
-		}
-		
 		// No passphrase
 		static get NO_PASSPHRASE() {
 		
@@ -4209,13 +3047,6 @@ class Wallet {
 		
 			// Return payment proof Slatepack address key index
 			return 0;
-		}
-		
-		// Seed cookie digest algorithm
-		static get SEED_COOKIE_DIGEST_ALGORITHM() {
-		
-			// Return seed cookie digest algorithm
-			return "SHA-512";
 		}
 }
 

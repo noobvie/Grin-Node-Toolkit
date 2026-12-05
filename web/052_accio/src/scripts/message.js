@@ -1416,23 +1416,6 @@ class Message {
 			return "<video playsinline></video>";
 		}
 		
-		// Create pin matrix
-		static createPinMatrix() {
-		
-			// Return pin matrix
-			return "<span class=\"pinMatrix\">" +
-				"<span>A</span>" +
-				"<span>B</span>" +
-				"<span>C</span>" +
-				"<span>D</span>" +
-				"<span>E</span>" +
-				"<span>F</span>" +
-				"<span>G</span>" +
-				"<span>H</span>" +
-				"<span>I</span>" +
-			"</span>";
-		}
-		
 		// Create line break
 		static createLineBreak() {
 		

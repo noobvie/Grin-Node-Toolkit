@@ -376,7 +376,7 @@ send and Stage 3 receive. Do it one subsystem per commit. Measured candidates:
 | 3D logo + Tetris easter egg (`logo.js`, `tetris.js`, `glMatrix`, `models/mwc.json`) | 466 KB / 11,372 lines | ✅ free — cosmetic only |
 | Unused translations (6 language files) | 400 KB | ⚠️ product call — cheap to keep |
 | QR camera scanning (`jsQR`, `camera_worker`, generator) | 322 KB / 12,573 lines | ⚠️ **a real feature** — scanning an address is genuinely useful; keep unless you want it gone |
-| Ledger / Trezor support | 433 KB / 14,047 lines | ⚠️ **NOT dead weight — verified** — `hardware_wallet.js` returns the Ledger application name `"Grin"` and uses `SLATEPACK_ADDRESS_TYPE` for Grin. Deleting it removes a working Grin feature. |
+| Ledger / Trezor support | 433 KB / 14,047 lines | ⚠️ **NOT dead weight — verified** — `hardware_wallet.js` returns the Ledger application name `"Grin"` and uses `SLATEPACK_ADDRESS_TYPE` for Grin. Deleting it removes a working Grin feature. **Removed anyway on 2026-12-04, by decision (D4: a feature deferred, not dead code)** — see §"Hardware wallets — removed, and how to port them back". |
 
 Free deletions total roughly **0.5 MB / 12.7k lines**. Going further is a *product* decision
 about features, not a cleanup — which is exactly why this stage is optional and last.
@@ -1135,7 +1135,7 @@ three of the four.
 
 | Name (exact string) | `URL` param | Success value (`Response`) | Sent when |
 |---|---|---|---|
-| `Create URL` (L:1789-1792) | *absent* (L:377-381) | **string** — the new suffix (L:385) | a wallet has no suffix — all three add paths (**create** `unlocked.js:1413`→`:1507`, **recover** `:1633`→`:1804`, **hardware** `:1929`→`:2176`), plus any render that finds one missing (`unlocked.js:2865-2868`) |
+| `Create URL` (L:1789-1792) | *absent* (L:377-381) | **string** — the new suffix (L:385) | a wallet has no suffix — both add paths (**create** `unlocked.js:1413`→`:1507`, **recover** `:1633`→`:1804`; a third, **hardware** `:1929`→`:2176`, left with Ledger / Trezor support on 2026-12-04), plus any render that finds one missing (`unlocked.js:2865-2868`) |
 | `Change URL` (L:1796-1799) | the wallet's **current** suffix (`wallets.js:4124-4127`) | **string** — the *new* suffix (L:458) | user confirms "Change Address Suffix" (`wallet_section.js:1165-1197`) |
 | `Own URL` (L:1803-1806) | the suffix being checked (L:525-532) | **boolean** (L:536) | on every `CONNECTION_OPEN` for every wallet holding a suffix (`wallets.js:1296-1311`) |
 | `Delete URL` (L:1810-1813) | the suffix to release (L:595-602) | **boolean** (L:606) | after a rotate, and whenever a create/save is rolled back (`wallets.js:3935`, `:3966`, `:4171`) |
@@ -1412,6 +1412,68 @@ Each of these is invisible in `listener.js` by construction. S4b decides them; S
 - The same `Index` may arrive on a later connection; `Create URL` is **not** idempotent (§8).
 - Uppercase in a minted suffix breaks receiving, silently and permanently (§9).
 - The default listener URL drops the port (§1).
+
+## Hardware wallets — removed, and how to port them back
+
+Ledger and Trezor support left Accio on 2026-12-04. The operator decided it (2026-12-03): removed
+now, a placeholder for the far future. It was a working Grin feature, not MWC residue (see
+`script052_implementation.md` § *Hardware wallets are NOT obsolete*), so this section is the
+starting point for whoever brings it back.
+
+**Where the code is.** The last toolkit commit that holds all of it is **`1f138b0`**
+(`git show 1f138b0:web/052_accio/src/scripts/hardware_wallet.js`); the removal is the next commit
+to change `web/052_accio/src/` after it. Reverting that commit is the whole port as one patch,
+but the later Epic / MWC deletions edit the same files, so after them a revert is a merge. Upstream is
+`NicolasFlamel1/mwcwallet.com` at **`adef11da`** (v2.8.2, MIT) — newer upstream releases may
+support newer devices.
+
+| Removed file (`web/052_accio/src/`) | Lines | What it is |
+|---|---|---|
+| `scripts/hardware_wallet.js` | 8,501 | the `HardwareWallet` class: connect, keys, addresses, slate encryption, transaction signing on the device |
+| `scripts/hardware_wallet_definitions.js` | 2,066 | Ledger APDU / Trezor message definitions |
+| `scripts/hardware_wallet_bluetooth_transport.js` | 1,615 | Web Bluetooth transport |
+| `scripts/hardware_wallet_usb_transport.js` | 1,163 | WebUSB transport |
+| `scripts/protocol_buffers.js` | 702 | protobuf codec for the Trezor messages |
+| `images/ledger.svg`, `images/trezor.svg` | — | watermarks on a hardware wallet's row in the wallet list |
+| `images/usb.svg` + `usb license.txt`, `images/bluetooth.svg` + `bluetooth license.txt` | — | the row's connection-status icon (Font Awesome icons, each beside a copy of the Font Awesome licence) |
+
+**Call sites at `1f138b0`**, by file — identifier and string references, and the methods that
+held them:
+
+| File | Refs | Where |
+|---|---|---|
+| `api.js` | 528 | `getResponse` (coinbase, receive), `send`, `getSlateResponse` (finalize) — every step had a software arm and a hardware arm |
+| `wallet.js` | 237 | `initialize`/`open`/`close`, the proof-address getters, `getCoinbaseProof`, `buildCoinbase`, `buildOutput`, the payment-proof builders, `connectToApplicableHardware`, the hardware type/wallet accessors, root-public-key encryption |
+| `application.js` | 149 | the connect / unlock (incl. the Trezor PIN matrix) / approval messages |
+| `wallets.js` | 138 | `create`/`unlock`, `changePassword`, `resyncWallet`, the exclusive hardware lock, `waitForHardwareWalletToConnect`/`Approve`, `connectToHardwareWallets`, `saveWallet` |
+| `unlocked.js` | 93 | the **Hardware** button beside Create/Recover, the row watermark and connection status |
+| `slate.js` | 80 | `applyOffset`, `addParticipant`, `finalize`, `createPartialSignature` — a `secretKeyOrHardwareWallet` argument |
+| `wallet_section.js` | 60 | per-wallet actions (address display/verify on the device) |
+| `slatepack.js` | 43 | `decodeSlatepack`, `encodeSlatepack` — same argument |
+| `send_payment_section.js` | 14 | the send dialog's reaction to unlock/disconnect messages |
+| `consensus.js`, `message.js`, `account_section.js` | 1 each | starting height, `createPinMatrix`, a string |
+
+Almost every site had one shape: `if(wallet.getHardwareType() === Wallet.NO_HARDWARE_TYPE)
+{ software } else { hardware }`. The software arm was kept **verbatim**, so a port re-adds the
+`else` arms; the removing commit's diff is the list.
+
+**Kept on purpose — a port needs these, and some are software features:**
+
+- **Recovering from a hardware wallet's passphrase stays.** Recover → "Hardware wallet" restores
+  the device's BIP39 words as an ordinary software wallet (`useBip39`). Its rescan starts at
+  `Consensus.BIP39_WALLET_STARTING_HEIGHT` (upstream's `HARDWARE_WALLET_STARTING_HEIGHT`, renamed,
+  value unchanged: Grin mainnet 1,687,446, testnet 1,195,819).
+- **Storage.** The wallet record's `Hardware Type` field is no longer written; a record that
+  carries a non-null value (written by a hardware wallet) is skipped at load and left untouched
+  in the database (`Wallets.DATABASE_HARDWARE_TYPE_NAME`). The `Encrypted Root Public Key` field,
+  which only hardware wallets filled, is still read and written (null for software wallets).
+- **Renames a port has to follow:** `secretKeyOrHardwareWallet` → `providedSecretKey` (the
+  `Slate` / `Slatepack` parameters), `Application.CHECK_HARDWARE_WALLET_PRIORITY_INTERVAL_MILLISECONDS`
+  → `CHECK_PRIORITY_INTERVAL_MILLISECONDS`, and the starting height above.
+- **Strings.** The 69 hardware-only translation keys left each catalog (the connect / unlock /
+  approve / verify messages, the hardware errors, the 7 Ledger model names the transports passed
+  as translatable arguments): a port re-adds them from `1f138b0`'s `src/i18n/*.json`. The strings
+  that still mention hardware wallets stay (the recovery choice, the delete warnings).
 
 ## Decisions still open
 

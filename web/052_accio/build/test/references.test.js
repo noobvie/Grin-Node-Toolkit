@@ -23,6 +23,10 @@ const REMOVED = [
     "fonts/epic/epic.css", "fonts/epic/epic.woff", "fonts/epic/epic.woff2",
     "scripts/check_for_updates.js", "styles/check_for_updates.css",
     "scripts/maintenance_notification.js", "styles/maintenance_notification.css",
+    "scripts/hardware_wallet.js", "scripts/hardware_wallet_definitions.js",
+    "scripts/hardware_wallet_usb_transport.js", "scripts/hardware_wallet_bluetooth_transport.js",
+    "scripts/protocol_buffers.js", "images/ledger.svg", "images/trezor.svg",
+    "images/usb.svg", "images/usb license.txt", "images/bluetooth.svg", "images/bluetooth license.txt",
 ];
 
 // Published files that can name other files. Licence texts and binaries are not scanned.

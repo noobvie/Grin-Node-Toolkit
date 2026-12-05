@@ -19,8 +19,8 @@ class Mqs {
 	// attacker-supplied string chooses.
 	//
 	// WHY THIS IS A REDUCTION AND NOT A `rm`. Five symbols of this class are
-	// referenced from outside it, in 36 places across api.js, slate.js,
-	// wallet.js, hardware_wallet.js and send_payment_section.js — none of which
+	// referenced from outside it, in 32 places across api.js, slate.js,
+	// wallet.js and send_payment_section.js — none of which
 	// we patch, because they are 40,000 lines / 1.65 MB of the money path and a
 	// whole-file overlay of them would make every future `git log <PIN>..upstream`
 	// review a manual merge (patches/README.md, "Why an overlay and not surgery").

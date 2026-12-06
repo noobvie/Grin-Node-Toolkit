@@ -483,8 +483,7 @@ class Output {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC or GRIN wallet
-					case Consensus.MWC_WALLET_TYPE:
+					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 			
 						// Get legacy previous weeks ago

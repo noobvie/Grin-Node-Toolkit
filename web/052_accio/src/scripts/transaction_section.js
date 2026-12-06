@@ -1579,49 +1579,6 @@ class TransactionSection extends Section {
 				
 			], "contextMenu") + "</p>");
 			
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-			
-					// Check if transaction's message is unknown and transaction isn't a coinbase transaction
-					if(this.transaction.getMessage() === Transaction.UNKNOWN_MESSAGE && this.transaction.getIsCoinbase() === false) {
-					
-						// Add message to transaction information display
-						transactionInformationDisplay.append("<p>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Message:')) + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('(?<=:) ')) + Language.createTranslatableContainer("<span>", "%1$x", [Language.getDefaultTranslation('Unknown')]) + "</p>");
-					}
-					
-					// Otherwise check if transaction's message is doesn't exist, transaction is a coinbase transaction, or transaction message is empty
-					else if(this.transaction.getMessage() === Transaction.NO_MESSAGE || this.transaction.getIsCoinbase() === true || this.transaction.getMessage()["length"] === 0) {
-					
-						// Add message to transaction information display
-						transactionInformationDisplay.append("<p>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Message:')) + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('(?<=:) ')) + Language.createTranslatableContainer("<span>", "%1$x", [Language.getDefaultTranslation('N/A')]) + "</p>");
-					}
-					
-					// Otherwise
-					else {
-					
-						// Create message display
-						var messageDisplay = $("<p>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Message:')) + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('(?<=:) ')) + "</p>");
-						
-						// Get is raw data
-						var isRawData = Common.hasWhitespace(this.transaction.getMessage()) === false;
-						
-						// Append transaction's message to message display
-						messageDisplay.append("<span class=\"" + ((isRawData === true) ? "rawData " : "") + "contextMenu\">" + Common.htmlEncode(this.transaction.getMessage()) + "</span>");
-						
-						// Append copy to message display
-						messageDisplay.append(Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true));
-						
-						// Add message display to transaction information display
-						transactionInformationDisplay.append(messageDisplay);
-					}
-					
-					// Break
-					break;
-			}
-			
 			// Get payment proof display
 			var paymentProofDisplay = this.getDisplay().find("div.paymentProof");
 			

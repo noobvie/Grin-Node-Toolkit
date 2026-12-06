@@ -1565,22 +1565,6 @@ class WalletSection extends Section {
 						// Check wallet's type
 						switch(wallet.getWalletType()) {
 						
-							// MWC wallet
-							case Consensus.MWC_WALLET_TYPE:
-					
-								// Return getting the wallet's Tor proof address
-								return wallet.getTorProofAddress().then(function(proofAddress) {
-								
-									// Resolve proof address
-									resolve(proofAddress);
-								
-								// Catch errors
-								}).catch(function(error) {
-								
-									// Reject error
-									reject(Message.createText(Language.getDefaultTranslation('Getting the payment proof address failed.')));
-								});
-							
 							// GRIN wallet
 							case Consensus.GRIN_WALLET_TYPE:
 							
@@ -2157,8 +2141,7 @@ class WalletSection extends Section {
 						// Check wallet's type
 						switch(wallet.getWalletType()) {
 						
-							// MWC or GRIN wallet
-							case Consensus.MWC_WALLET_TYPE:
+							// GRIN wallet
 							case Consensus.GRIN_WALLET_TYPE:
 							
 								// Set parameters

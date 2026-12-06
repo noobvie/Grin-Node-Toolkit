@@ -66,54 +66,6 @@ class Tor {
 			return Tor.URL_PATTERN.test(parsedUrl["protocol"] + "//" + parsedUrl["hostname"]) === true;
 		}
 		
-		// Get Tor address from URL
-		static getTorAddressFromUrl(url) {
-		
-			// Trim url
-			url = url.trim();
-		
-			// Try
-			try {
-			
-				// Parse URL with a protocol and top-level domain added if needed
-				var parsedUrl = new URL(((Common.urlContainsProtocol(url) === false) ? Common.HTTP_PROTOCOL + "//" : "") + url + ((Common.urlContainsProtocol(url) === false && Common.urlContainsTopLevelDomain(url) === false) ? Tor.URL_TOP_LEVEL_DOMAIN : ""));
-			}
-			
-			// Catch errors
-			catch(error) {
-			
-				// Throw error
-				throw "Invalid URL.";
-			}
-			
-			// Check if parsed URL is a Tor URL
-			if(Tor.URL_PATTERN.test(parsedUrl["protocol"] + "//" + parsedUrl["hostname"]) === false) {
-			
-				// Throw error
-				throw "Invalid URL.";
-			}
-			
-			// Set Tor address to the URL without its subdomain and top-level domain
-			var torAddress = Common.removeTopLevelDomain(Common.removeSubdomain(parsedUrl["hostname"]));
-			
-			// Try
-			try {
-			
-				// Get public key from the Tor address
-				Tor.torAddressToPublicKey(torAddress);
-			}
-			
-			// Catch errors
-			catch(error) {
-			
-				// Throw error
-				throw "Invalid URL.";
-			}
-			
-			// Return Tor address
-			return torAddress;
-		}
-		
 		// Is Onion Service
 		static isOnionService() {
 		

@@ -85,28 +85,6 @@ class ProtocolHandler {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-		
-							// Return protocols prefix
-							return "web+mwc";
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return protocols prefix
-							return "web+mwcfloonet";
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				

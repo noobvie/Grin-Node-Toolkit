@@ -25,10 +25,10 @@ no marker; the table records them instead.
 | `styles/accio.css` | ✅ | **added, not replaced.** "Orbital Dawn" — the Accio theme. Loaded last so it beats upstream's colours on source order; nothing in `styles/` is edited, so the upstream diff stays readable |
 | `scripts/about_section.js` | ✅ | our source-code and contact links |
 | ~~`scripts/check_for_updates.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with its stylesheet, notice bar and setting. It was: our repository; the standalone no longer checks |
-| `scripts/consensus.js` | ✅ | Grin is the wallet type and nothing else is consulted. Upstream's resolution (`getWalletTypeUpstream()`, with the `DEFAULT_WALLET_TYPE` patch and its marker) and every Epic arm were **deleted 2026-12-05** (rebuild P7); the MWC arms are still in the file, unreachable |
+| `scripts/consensus.js` | ✅ | Grin is the wallet type and nothing else is consulted. Upstream's resolution (`getWalletTypeUpstream()`, with the `DEFAULT_WALLET_TYPE` patch and its marker) and every Epic arm were **deleted 2026-12-05** (rebuild P7), then every MWC arm and `MWC_WALLET_TYPE` itself (rebuild P8). `GRIN_WALLET_TYPE` is the literal `1` — stored in every wallet record, pinned by `build/test/wallet_type.test.js` |
 | `scripts/language.js` | ✅ | client twin of the brand map |
 | ~~`scripts/logo.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with `tetris.js`, glMatrix, `models/`, `shaders/` and their stylesheets. It was: the 3D MWC mark never initialises |
-| `scripts/mqs.js` | ✅ | S9 pass 1 — the MQS transport reduced to its external surface |
+| `scripts/mqs.js` | ✅ | the MQS transport deleted (S9 pass 1, then `sendRequest` / `isValidAddressWithHost` 2026-12-05, rebuild P8). Three members stay — `ADDRESS_LENGTH` (52, wire format) and two codecs that throw — for the V2/V3 and compact slate formats, which a Grin wallet cannot reach |
 | `scripts/node.js` | ✅ | our node first in both failover lists |
 | `site.webmanifest` | ✅ | SVG icon, Grin-only protocol handlers |
 | `privacy_policy.txt` | ❌ *(plain text — a marker would be user-visible)* | rewritten end to end for Accio: self-custody, and what the `/tor/` and `/listen` rails relay |
@@ -112,11 +112,16 @@ deployed site is never re-verified) is still open.
 
 ## What must never be done
 
-⚠️ **A global `MWC_WALLET_TYPE` → Grin rename.** It is a protocol discriminator, not branding:
-MWC and Grin are different chains in this code (different HRPs, emission, address types). A
-rename would not remove MWC — it would make a wallet silently running MWC consensus under a
-Grin label invisible to review. If we want MWC out of the codebase we **delete** those code
-paths, one subsystem at a time, each under the golden tests (`../test/golden/`).
+⚠️ **Changing `Consensus.GRIN_WALLET_TYPE` from `1`.** It is stored data, not a label: every
+wallet and transaction record in a browser's IndexedDB carries it and the wallet loader selects
+records by it, so another value hides every wallet the browser already holds
+(`../build/test/wallet_type.test.js` pins it).
+
+⚠️ **Renaming another chain's code to Grin.** The MWC paths were **deleted**, not renamed
+(2026-12-05): MWC and Grin were different chains in this code (different HRPs, emission,
+address types), and a rename would have left a wallet silently running MWC consensus under a
+Grin label. Whatever non-Grin code is left (the V2/V3 and compact slate formats, `mqs.js`) goes
+the same way — deleted, one subsystem at a time, under the golden tests (`../test/golden/`).
 
 Deleting cannot introduce a cryptographic bug the way rewriting can. **Never rewrite the
 browser crypto** — that is 128k audited, shipping, hardware-wallet-compatible lines, and

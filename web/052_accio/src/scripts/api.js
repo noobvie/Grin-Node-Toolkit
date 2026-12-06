@@ -631,8 +631,7 @@ class Api {
 																	// Check wallet type
 																	switch(Consensus.getWalletType()) {
 																	
-																		// MWC or GRIN wallet
-																		case Consensus.MWC_WALLET_TYPE:
+																		// GRIN wallet
 																		case Consensus.GRIN_WALLET_TYPE:
 																
 																			// Get Slatepack
@@ -1096,36 +1095,6 @@ class Api {
 																														// Check wallet type
 																														switch(Consensus.getWalletType()) {
 																														
-																															// MWC wallet
-																															case Consensus.MWC_WALLET_TYPE:
-																													
-																																// Return getting Tor proof address
-																																return wallet.getTorProofAddress().then(function(proofAddress) {
-																																
-																																	// Check if cancel didn't occur
-																																	if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																
-																																		// Set slate's receiver address to the proof address
-																																		slate.setReceiverAddress(proofAddress);
-																																	
-																																		// Resolve proof address
-																																		resolve(proofAddress);
-																																	}
-																																	
-																																	// Otherwise
-																																	else {
-																																	
-																																		// Reject JSON-RPC internal error error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																	}
-																																
-																																// Catch errors
-																																}).catch(function(error) {
-																																
-																																	// Reject JSON-RPC internal error error response
-																																	reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																});
-																															
 																															// GRIN wallet
 																															case Consensus.GRIN_WALLET_TYPE:
 																															
@@ -1164,79 +1133,6 @@ class Api {
 																														// Check wallet type
 																														switch(Consensus.getWalletType()) {
 																														
-																															// MWC wallet
-																															case Consensus.MWC_WALLET_TYPE:
-																											
-																																// Check receiver address length
-																																switch(slate.getReceiverAddress()["length"]) {
-																																
-																																	// Tor address length
-																																	case Tor.ADDRESS_LENGTH:
-																																	
-																																		// Return getting Tor proof address
-																																		return wallet.getTorProofAddress().then(function(proofAddress) {
-																																		
-																																			// Check if cancel didn't occur
-																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																		
-																																				// Resolve proof address
-																																				resolve(proofAddress);
-																																			}
-																																			
-																																			// Otherwise
-																																			else {
-																																			
-																																				// Reject JSON-RPC internal error error response
-																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			}
-																																		
-																																		// Catch errors
-																																		}).catch(function(error) {
-																																		
-																																			// Reject JSON-RPC internal error error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																		});
-																																	
-																																	// MQS address length
-																																	case Mqs.ADDRESS_LENGTH:
-																																	
-																																		// Return getting MQS proof address
-																																		return wallet.getMqsProofAddress().then(function(proofAddress) {
-																																		
-																																			// Check if cancel didn't occur
-																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																		
-																																				// Resolve proof address
-																																				resolve(proofAddress);
-																																			}
-																																			
-																																			// Otherwise
-																																			else {
-																																			
-																																				// Reject JSON-RPC internal error error response
-																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			}
-																																		
-																																		// Catch errors
-																																		}).catch(function(error) {
-																																		
-																																			// Reject JSON-RPC internal error error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																		});
-																																	
-																																	// Default
-																																	default:
-																																	
-																																		// Reject JSON-RPC invalid parameters error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																		
-																																		// Break
-																																		break;
-																																}
-																																
-																																// Break
-																																break;
-																															
 																															// GRIN wallet
 																															case Consensus.GRIN_WALLET_TYPE:
 																															
@@ -1855,8 +1751,7 @@ class Api {
 																																					// Check wallet type
 																																					switch(Consensus.getWalletType()) {
 																																					
-																																						// MWC or GRIN wallet
-																																						case Consensus.MWC_WALLET_TYPE:
+																																						// GRIN wallet
 																																						case Consensus.GRIN_WALLET_TYPE:
 																																				
 																																							// Check if serialized slate is binary
@@ -2002,79 +1897,6 @@ class Api {
 																																						// Check wallet type
 																																						switch(Consensus.getWalletType()) {
 																																						
-																																							// MWC wallet
-																																							case Consensus.MWC_WALLET_TYPE:
-																																			
-																																								// Check receiver address length
-																																								switch(slate.getReceiverAddress()["length"]) {
-																																								
-																																									// Tor address length
-																																									case Tor.ADDRESS_LENGTH:
-																																									
-																																										// Return wallet building Tor payment proof
-																																										return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
-																																										
-																																											// Check if cancel didn't occur
-																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																										
-																																												// Resolve payment proof
-																																												resolve(paymentProof);
-																																											}
-																																											
-																																											// Otherwise
-																																											else {
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											}
-																																										
-																																										// Catch errors
-																																										}).catch(function(error) {
-																																										
-																																											// Reject JSON-RPC internal error error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																										});
-																																									
-																																									// MQS address length
-																																									case Mqs.ADDRESS_LENGTH:
-																																									
-																																										// Return wallet building MQS payment proof
-																																										return wallet.buildMqsPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
-																																										
-																																											// Check if cancel didn't occur
-																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																										
-																																												// Resolve payment proof
-																																												resolve(paymentProof);
-																																											}
-																																											
-																																											// Otherwise
-																																											else {
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											}
-																																										
-																																										// Catch errors
-																																										}).catch(function(error) {
-																																										
-																																											// Reject JSON-RPC internal error error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																										});
-																																									
-																																									// Default
-																																									default:
-																																									
-																																										// Reject JSON-RPC invalid parameters error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																										
-																																										// Break
-																																										break;
-																																								}
-																																								
-																																								// Break
-																																								break;
-																																							
 																																							// GRIN wallet
 																																							case Consensus.GRIN_WALLET_TYPE:
 																																							
@@ -2571,33 +2393,6 @@ class Api {
 																// Check wallet type
 																switch(Consensus.getWalletType()) {
 																
-																	// MWC wallet
-																	case Consensus.MWC_WALLET_TYPE:
-															
-																		// Return wallet getting Tor proof address
-																		return wallet.getTorProofAddress().then(function(proofAddress) {
-																		
-																			// Check if cancel didn't occur
-																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																		
-																				// Resolve proof address
-																				resolve(proofAddress);
-																			}
-					
-																			// Otherwise
-																			else {
-																			
-																				// Reject JSON-RPC internal error error response
-																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																			}
-																				
-																		// Catch errors
-																		}).catch(function(error) {
-																		
-																			// Reject JSON-RPC internal error error response
-																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																		});
-																	
 																	// GRIN wallet
 																	case Consensus.GRIN_WALLET_TYPE:
 																	
@@ -3351,63 +3146,13 @@ class Api {
 								// Trim url
 								url = url.trim();
 								
-								// Check wallet type
-								switch(Consensus.getWalletType()) {
 								
-									// MWC or GRIN wallet
-									case Consensus.MWC_WALLET_TYPE:
-									case Consensus.GRIN_WALLET_TYPE:
-									
-										// Clear send as MQS
-										var sendAsMqs = false;
-									
-										// Break
-										break;
-								}
-								
-								// Check if not sending as file or as MQS
-								if(sendAsFile === false && sendAsMqs === false) {
+								// Check if not sending as file
+								if(sendAsFile === false) {
 						
 									// Check wallet type
 									switch(Consensus.getWalletType()) {
 									
-										// MWC wallet
-										case Consensus.MWC_WALLET_TYPE:
-								
-											// Initialize error occurred
-											var errorOccurred = false;
-										
-											// Try
-											try {
-											
-												// Get receiver's Tor address from URL
-												Tor.getTorAddressFromUrl(url);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Set error occurred
-												errorOccurred = true;
-											}
-											
-											// Check if an error didn't occur
-											if(errorOccurred === false) {
-											
-												// Set receiver URL to the URL with a Tor protocol and top-level domain added if needed
-												var receiverUrl = ((Common.urlContainsProtocol(url) === false) ? Common.HTTP_PROTOCOL + "//" : "") + url + ((Common.urlContainsProtocol(url) === false && Common.urlContainsTopLevelDomain(url) === false) ? Tor.URL_TOP_LEVEL_DOMAIN : "");
-											}
-											
-											// Otherwise
-											else {
-											
-												// Set receiver URL to url
-												var receiverUrl = url;
-											}
-											
-											// break
-											break;
-										
 										// GRIN wallet
 										case Consensus.GRIN_WALLET_TYPE:
 										
@@ -3496,117 +3241,6 @@ class Api {
 													// Check wallet type
 													switch(Consensus.getWalletType()) {
 													
-														// MWC wallet
-														case Consensus.MWC_WALLET_TYPE:
-														
-															// Initialize error occurred
-															var errorOccurred = false;
-														
-															// Try
-															try {
-															
-																// Get receiver's public key from URL
-																var receiverPublicKey = Tor.torAddressToPublicKey(url);
-															}
-															
-															// Catch errors
-															catch(error) {
-															
-																// Set error occurred
-																errorOccurred = true;
-															}
-															
-															// Check if an error didn't occur
-															if(errorOccurred === false) {
-														
-																// Resolve the receiver's public key as a Tor address
-																resolve(Tor.publicKeyToTorAddress(receiverPublicKey));
-															}
-															
-															// Otherwise
-															else {
-															
-																// Clear error occurred
-																errorOccurred = false;
-															
-																// Try
-																try {
-																
-																	// Get receiver's public key from URL
-																	receiverPublicKey = Mqs.mqsAddressToPublicKey(url, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE);
-																}
-																
-																// Catch errors
-																catch(error) {
-																
-																	// Set error occurred
-																	errorOccurred = true;
-																}
-																
-																// Check if an error didn't occur
-																if(errorOccurred === false) {
-															
-																	// Resolve the receiver's public key as an MQS address
-																	resolve(Mqs.publicKeyToMqsAddress(receiverPublicKey, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE));
-																}
-																
-																// Otherwise
-																else {
-															
-																	// Set use proof address to if version three, three B, and Slatepack slates are supported
-																	var useProofAddress = compatibleSlateVersions.indexOf("V" + Slate.VERSION_THREE.toFixed()) !== Common.INDEX_NOT_FOUND || compatibleSlateVersions.indexOf("V" + Slate.VERSION_THREE.toFixed() + "B") !== Common.INDEX_NOT_FOUND || compatibleSlateVersions.indexOf(Slate.VERSION_SLATEPACK) !== Common.INDEX_NOT_FOUND;
-																	
-																	// Check if using proof address
-																	if(useProofAddress === true) {
-												
-																		// Return getting proof address
-																		return self.getProofAddress(receiverUrl, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, sendAsFile, cancelOccurred).then(function(receiverAddress) {
-																		
-																			// Check if cancel didn't occur
-																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																			
-																				// Resolve receiver address
-																				resolve(receiverAddress);
-																			}
-																			
-																			// Otherwise
-																			else {
-																			
-																				// Reject canceled error
-																				reject(Common.CANCELED_ERROR);
-																			}
-																			
-																		// Catch errors
-																		}).catch(function(error) {
-																		
-																			// Check if cancel didn't occur
-																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																			
-																				// Reject error
-																				reject(error);
-																			}
-																			
-																			// Otherwise
-																			else {
-																			
-																				// Reject canceled error
-																				reject(Common.CANCELED_ERROR);
-																			}
-																		});
-																	}
-																	
-																	// Otherwise
-																	else {
-																	
-																		// Resolve no proof address
-																		resolve(Api.NO_PROOF_ADDRESS);
-																	}
-																}
-															}
-															
-															// Break
-															break;
-														
 														// GRIN wallet
 														case Consensus.GRIN_WALLET_TYPE:
 														
@@ -3721,90 +3355,6 @@ class Api {
 																	// Check wallet type
 																	switch(Consensus.getWalletType()) {
 																	
-																		// MWC wallet
-																		case Consensus.MWC_WALLET_TYPE:
-																
-																			// Check if use Tor proof address
-																			if(useTorProofAddress === true) {
-																		
-																				// Return wallet getting Tor proof address
-																				return wallet.getTorProofAddress().then(function(senderAddress) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																				
-																						// resolve sender address
-																						resolve(senderAddress);
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				
-																				// Catch errors
-																				}).catch(function(error) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																						// Reject error
-																						reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				});
-																			}
-																			
-																			// Otherwise
-																			else {
-																			
-																				// Return wallet getting MQS proof address
-																				return wallet.getMqsProofAddress().then(function(senderAddress) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																				
-																						// resolve sender address
-																						resolve(senderAddress);
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				
-																				// Catch errors
-																				}).catch(function(error) {
-																				
-																					// Check if cancel didn't occur
-																					if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																					
-																						// Reject error
-																						reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																					}
-																					
-																					// Otherwise
-																					else {
-																					
-																						// Reject canceled error
-																						reject(Common.CANCELED_ERROR);
-																					}
-																				});
-																			}
-																			
-																			// Break
-																			break;
-																		
 																		// GRIN wallet
 																		case Consensus.GRIN_WALLET_TYPE:
 																		
@@ -3961,8 +3511,8 @@ class Api {
 																	return;
 																}
 																
-																// Check if not sending as file or as MQS and the slate's version isn't supported
-																if(sendAsFile === false && sendAsMqs === false && compatibleSlateVersions.indexOf((slate.getVersion() instanceof BigNumber === true) ? "V" + slate.getVersion().toFixed() : slate.getVersion()) === Common.INDEX_NOT_FOUND) {
+																// Check if not sending as file and the slate's version isn't supported
+																if(sendAsFile === false && compatibleSlateVersions.indexOf((slate.getVersion() instanceof BigNumber === true) ? "V" + slate.getVersion().toFixed() : slate.getVersion()) === Common.INDEX_NOT_FOUND) {
 																
 																	// Reject unsupported response
 																	reject(Message.createText(Language.getDefaultTranslation('Recipient doesn\'t support any available slate versions.')));
@@ -5611,12 +5161,6 @@ class Api {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Return default base fee
-					return new BigNumber(Consensus.VALUE_NUMBER_BASE).dividedToIntegerBy(1000).dividedToIntegerBy(1000);
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -5704,175 +5248,152 @@ class Api {
 				
 					// Check if not sending as file
 					if(sendAsFile === false) {
+				
 					
-						// Check wallet type
-						switch(Consensus.getWalletType()) {
+		
+						// Get proxy request
+						var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
 						
-							// MWC or GRIN wallet
-							case Consensus.MWC_WALLET_TYPE:
-							case Consensus.GRIN_WALLET_TYPE:
-							
-								// Clear send as MQS
-								var sendAsMqs = false;
-							
-								// Break
-								break;
-						}
+						// Upgrade URL if applicable
+						url = Common.upgradeApplicableInsecureUrl(url);
+				
+						// Return sending JSON-RPC request to check version
+						return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.CHECK_VERSION_METHOD, [], {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
 						
-						// Check if not sending to MQS address
-						if(sendAsMqs === false) {
-			
-							// Get proxy request
-							var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
-							
-							// Upgrade URL if applicable
-							url = Common.upgradeApplicableInsecureUrl(url);
-					
-							// Return sending JSON-RPC request to check version
-							return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.CHECK_VERSION_METHOD, [], {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
-							
-								// Check if cancel didn't occur
-								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-							
-									// Check if response contains a result
-									if(Object.isObject(response) === true && "Ok" in response === true) {
+							// Check if cancel didn't occur
+							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+						
+								// Check if response contains a result
+								if(Object.isObject(response) === true && "Ok" in response === true) {
+								
+									// Set response to its value
+									response = response["Ok"];
 									
-										// Set response to its value
-										response = response["Ok"];
-										
-										// Check if response's foreign API version isn't supported
-										if(Object.isObject(response) === false || "foreign_api_version" in response === false || (Common.isNumberString(response["foreign_api_version"]) === false && response["foreign_api_version"] instanceof BigNumber === false) || (new BigNumber(response["foreign_api_version"])).isInteger() === false || (new BigNumber(response["foreign_api_version"])).isLessThan(Api.FOREIGN_API_VERSION_ONE) === true) {
-										
-											// Reject unsupported response
-											reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-											
-											// Return
-											return;
-										}
-										
-										// Get foreign API version
-										var foreignApiVersion = new BigNumber(response["foreign_api_version"]);
-										
-										// Check if foreign API version isn't supported
-										if(foreignApiVersion.isEqualTo(Api.CURRENT_FOREIGN_API_VERSION) === false) {
-										
-											// Reject unsupported foreign API version
-											reject(Message.createText(Language.getDefaultTranslation('Recipient\'s foreign API version isn\'t supported.')));
-											
-											// Return
-											return;
-										}
-										
-										// Check if response's supported slate versions isn't supported
-										if(Object.isObject(response) === false || "supported_slate_versions" in response === false || Array.isArray(response["supported_slate_versions"]) === false || response["supported_slate_versions"].every(function(supportedSlateVersion) {
-										
-											// Return if supported slate version is a string
-											return typeof supportedSlateVersion === "string";
-											
-										}) === false) {
-										
-											// Reject unsupported response
-											reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-											
-											// Return
-											return;
-										}
-										
-										// Get supported slate versions
-										var supportedSlateVersions = response["supported_slate_versions"];
-										
-										// Initialize compatible slate versions
-										var compatibleSlateVersions = [];
-										
-										// Go through all supported slate versions
-										for(var i = 0; i < supportedSlateVersions["length"]; ++i) {
-										
-											// Get supported slate version
-											var supportedSlateVersion = supportedSlateVersions[i];
-											
-											// Check if supported slate version is compatible
-											if(Slate.SUPPORTED_VERSIONS.indexOf(supportedSlateVersion) !== Common.INDEX_NOT_FOUND) {
-											
-												// Append supported slate version to list of compatible slate versions
-												compatibleSlateVersions.push(supportedSlateVersion);
-											}
-										}
-										
-										// Check if there no supported slate versions are compatible
-										if(compatibleSlateVersions["length"] === 0) {
-										
-											// Reject unsupported slate versions
-											reject(Message.createText(Language.getDefaultTranslation('Recipient\'s slate versions aren\'t supported.')));
-											
-											// Return
-											return;
-										}
+									// Check if response's foreign API version isn't supported
+									if(Object.isObject(response) === false || "foreign_api_version" in response === false || (Common.isNumberString(response["foreign_api_version"]) === false && response["foreign_api_version"] instanceof BigNumber === false) || (new BigNumber(response["foreign_api_version"])).isInteger() === false || (new BigNumber(response["foreign_api_version"])).isLessThan(Api.FOREIGN_API_VERSION_ONE) === true) {
 									
-										// Resolve compatible slate versions
-										resolve(compatibleSlateVersions);
+										// Reject unsupported response
+										reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
+										
+										// Return
+										return;
+									}
+									
+									// Get foreign API version
+									var foreignApiVersion = new BigNumber(response["foreign_api_version"]);
+									
+									// Check if foreign API version isn't supported
+									if(foreignApiVersion.isEqualTo(Api.CURRENT_FOREIGN_API_VERSION) === false) {
+									
+										// Reject unsupported foreign API version
+										reject(Message.createText(Language.getDefaultTranslation('Recipient\'s foreign API version isn\'t supported.')));
+										
+										// Return
+										return;
+									}
+									
+									// Check if response's supported slate versions isn't supported
+									if(Object.isObject(response) === false || "supported_slate_versions" in response === false || Array.isArray(response["supported_slate_versions"]) === false || response["supported_slate_versions"].every(function(supportedSlateVersion) {
+									
+										// Return if supported slate version is a string
+										return typeof supportedSlateVersion === "string";
+										
+									}) === false) {
+									
+										// Reject unsupported response
+										reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
+										
+										// Return
+										return;
+									}
+									
+									// Get supported slate versions
+									var supportedSlateVersions = response["supported_slate_versions"];
+									
+									// Initialize compatible slate versions
+									var compatibleSlateVersions = [];
+									
+									// Go through all supported slate versions
+									for(var i = 0; i < supportedSlateVersions["length"]; ++i) {
+									
+										// Get supported slate version
+										var supportedSlateVersion = supportedSlateVersions[i];
+										
+										// Check if supported slate version is compatible
+										if(Slate.SUPPORTED_VERSIONS.indexOf(supportedSlateVersion) !== Common.INDEX_NOT_FOUND) {
+										
+											// Append supported slate version to list of compatible slate versions
+											compatibleSlateVersions.push(supportedSlateVersion);
+										}
+									}
+									
+									// Check if there no supported slate versions are compatible
+									if(compatibleSlateVersions["length"] === 0) {
+									
+										// Reject unsupported slate versions
+										reject(Message.createText(Language.getDefaultTranslation('Recipient\'s slate versions aren\'t supported.')));
+										
+										// Return
+										return;
 									}
 								
-									// Otherwise
-									else {
-									
-										// Reject invalid response
-										reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
-									}
+									// Resolve compatible slate versions
+									resolve(compatibleSlateVersions);
 								}
-						
+							
 								// Otherwise
 								else {
 								
-									// Reject canceled error
-									reject(Common.CANCELED_ERROR);
+									// Reject invalid response
+									reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 								}
+							}
+					
+							// Otherwise
+							else {
 							
-							// Catch errors
-							}).catch(function(responseStatusOrResponse) {
-							
-								// Check if cancel didn't occur
-								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-							
-									// Check if response status is provided
-									if(typeof responseStatusOrResponse === "number") {
-									
-										// Reject status as text
-										reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
-									}
-									
-									// Otherwise check if response contains an error message
-									else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
-									
-										// Get is raw data
-										var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
-									
-										// Reject the response's error message
-										reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
-									}
-									
-									// Otherwise
-									else {
-									
-										// Reject invalid response
-										reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
-									}
-								}
+								// Reject canceled error
+								reject(Common.CANCELED_ERROR);
+							}
 						
+						// Catch errors
+						}).catch(function(responseStatusOrResponse) {
+						
+							// Check if cancel didn't occur
+							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+						
+								// Check if response status is provided
+								if(typeof responseStatusOrResponse === "number") {
+								
+									// Reject status as text
+									reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
+								}
+								
+								// Otherwise check if response contains an error message
+								else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
+								
+									// Get is raw data
+									var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
+								
+									// Reject the response's error message
+									reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
+								}
+								
 								// Otherwise
 								else {
 								
-									// Reject canceled error
-									reject(Common.CANCELED_ERROR);
+									// Reject invalid response
+									reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 								}
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Resolve compatible slate versions
-							resolve([]);
-						}
+							}
+					
+							// Otherwise
+							else {
+							
+								// Reject canceled error
+								reject(Common.CANCELED_ERROR);
+							}
+						});
 					}
 					
 					// Otherwise
@@ -5906,249 +5427,161 @@ class Api {
 				
 					// Check if not sending as file
 					if(sendAsFile === false) {
+				
 					
-						// Check wallet type
-						switch(Consensus.getWalletType()) {
+		
+						// Get proxy request
+						var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
 						
-							// MWC or GRIN wallet
-							case Consensus.MWC_WALLET_TYPE:
-							case Consensus.GRIN_WALLET_TYPE:
-							
-								// Clear send as MQS
-								var sendAsMqs = false;
-							
-								// Break
-								break;
-						}
+						// Upgrade URL if applicable
+						url = Common.upgradeApplicableInsecureUrl(url);
+					
+						// Return sending JSON-RPC request to get proof address
+						return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.GET_PROOF_ADDRESS_METHOD, [], {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
 						
-						// Check if not sending to MQS address
-						if(sendAsMqs === false) {
-			
-							// Get proxy request
-							var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
-							
-							// Upgrade URL if applicable
-							url = Common.upgradeApplicableInsecureUrl(url);
+							// Check if cancel didn't occur
+							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 						
-							// Return sending JSON-RPC request to get proof address
-							return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.GET_PROOF_ADDRESS_METHOD, [], {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
-							
-								// Check if cancel didn't occur
-								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-							
-									// Check if response contains a result
-									if(Object.isObject(response) === true && "Ok" in response === true) {
+								// Check if response contains a result
+								if(Object.isObject(response) === true && "Ok" in response === true) {
+								
+									// Set response to its value
+									response = response["Ok"];
 									
-										// Set response to its value
-										response = response["Ok"];
+									// Check if response isn't supported
+									if(typeof response !== "string") {
+									
+										// Reject unsupported response
+										reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
 										
-										// Check if response isn't supported
-										if(typeof response !== "string") {
+										// Return
+										return;
+									}
+									
+									// Get proof address
+									var proofAddress = response.replace(Common.DOUBLE_QUOTE_PATTERN, "");
+									
+									// Check wallet type
+									switch(Consensus.getWalletType()) {
+									
+										// GRIN wallet
+										case Consensus.GRIN_WALLET_TYPE:
 										
-											// Reject unsupported response
-											reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
+											// Check proof address's length
+											switch(proofAddress["length"]) {
 											
-											// Return
-											return;
-										}
-										
-										// Get proof address
-										var proofAddress = response.replace(Common.DOUBLE_QUOTE_PATTERN, "");
-										
-										// Check wallet type
-										switch(Consensus.getWalletType()) {
-										
-											// MWC wallet
-											case Consensus.MWC_WALLET_TYPE:
-										
-												// Check proof address's length
-												switch(proofAddress["length"]) {
+												// Slatepack address length
+												case Slatepack.ADDRESS_LENGTH:
 												
-													// Tor address length
-													case Tor.ADDRESS_LENGTH:
+													// Try
+													try {
 													
-														// Try
-														try {
-														
-															// Get public key from proof address
-															Tor.torAddressToPublicKey(proofAddress);
-														}
-														
-														// Catch errors
-														catch(error) {
-														
-															// Reject unsupported response
-															reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-															
-															// Return
-															return;
-														}
+														// Get public key from proof address
+														Slatepack.slatepackAddressToPublicKey(proofAddress);
+													}
 													
-														// Break
-														break;
-													
-													// MQS address length
-													case Mqs.ADDRESS_LENGTH:
-													
-														// Try
-														try {
-														
-															// Get public key from proof address
-															Mqs.mqsAddressToPublicKey(proofAddress, isMainnet);
-														}
-														
-														// Catch errors
-														catch(error) {
-														
-															// Reject unsupported response
-															reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-															
-															// Return
-															return;
-														}
-													
-														// Break
-														break;
-													
-													// Default
-													default:
+													// Catch errors
+													catch(error) {
 													
 														// Reject unsupported response
 														reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
 														
 														// Return
 														return;
-												}
-											
-												// Break
-												break;
-											
-											// GRIN wallet
-											case Consensus.GRIN_WALLET_TYPE:
-											
-												// Check proof address's length
-												switch(proofAddress["length"]) {
+													}
 												
-													// Slatepack address length
-													case Slatepack.ADDRESS_LENGTH:
-													
-														// Try
-														try {
-														
-															// Get public key from proof address
-															Slatepack.slatepackAddressToPublicKey(proofAddress);
-														}
-														
-														// Catch errors
-														catch(error) {
-														
-															// Reject unsupported response
-															reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-															
-															// Return
-															return;
-														}
-													
-														// Break
-														break;
-													
-													// Default
-													default:
-													
-														// Reject unsupported response
-														reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-														
-														// Return
-														return;
-												}
+													// Break
+													break;
 												
-												// Break
-												break;
-										}
-									
-										// Resolve proof address
-										resolve(proofAddress);
+												// Default
+												default:
+												
+													// Reject unsupported response
+													reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
+													
+													// Return
+													return;
+											}
+											
+											// Break
+											break;
 									}
-									
-									// Otherwise
-									else {
-									
-										// Reject invalid response
-										reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
-									}
+								
+									// Resolve proof address
+									resolve(proofAddress);
 								}
 								
 								// Otherwise
 								else {
 								
-									// Reject canceled error
-									reject(Common.CANCELED_ERROR);
+									// Reject invalid response
+									reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 								}
+							}
 							
-							// Catch errors
-							}).catch(function(responseStatusOrResponse) {
+							// Otherwise
+							else {
 							
-								// Check if cancel didn't occur
-								if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-							
-									// Check if response status is provided
-									if(typeof responseStatusOrResponse === "number") {
-									
-										// Check if the status is ok or bad request
-										if(responseStatusOrResponse === Common.HTTP_OK_STATUS || responseStatusOrResponse === Common.HTTP_BAD_REQUEST_STATUS) {
-										
-											// Resolve no proof address
-											resolve(Api.NO_PROOF_ADDRESS);
-										}
-										
-										// Otherwise
-										else {
-									
-											// Reject status as text
-											reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
-										}
-									}
-									
-									// Otherwise check if response is a method not found error
-									else if(Object.isObject(responseStatusOrResponse) === true && "code" in responseStatusOrResponse && responseStatusOrResponse["code"] instanceof BigNumber === true && responseStatusOrResponse["code"].isEqualTo(JsonRpc.METHOD_NOT_FOUND_ERROR) === true) {
+								// Reject canceled error
+								reject(Common.CANCELED_ERROR);
+							}
+						
+						// Catch errors
+						}).catch(function(responseStatusOrResponse) {
+						
+							// Check if cancel didn't occur
+							if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+						
+								// Check if response status is provided
+								if(typeof responseStatusOrResponse === "number") {
+								
+									// Check if the status is ok or bad request
+									if(responseStatusOrResponse === Common.HTTP_OK_STATUS || responseStatusOrResponse === Common.HTTP_BAD_REQUEST_STATUS) {
 									
 										// Resolve no proof address
 										resolve(Api.NO_PROOF_ADDRESS);
 									}
 									
-									// Otherwise check if response contains an error message
-									else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
-									
-										// Get is raw data
-										var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
-										
-										// Reject the response's error message
-										reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
-									}
-									
 									// Otherwise
 									else {
-									
-										// Reject invalid response
-										reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
+								
+										// Reject status as text
+										reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
 									}
+								}
+								
+								// Otherwise check if response is a method not found error
+								else if(Object.isObject(responseStatusOrResponse) === true && "code" in responseStatusOrResponse && responseStatusOrResponse["code"] instanceof BigNumber === true && responseStatusOrResponse["code"].isEqualTo(JsonRpc.METHOD_NOT_FOUND_ERROR) === true) {
+								
+									// Resolve no proof address
+									resolve(Api.NO_PROOF_ADDRESS);
+								}
+								
+								// Otherwise check if response contains an error message
+								else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
+								
+									// Get is raw data
+									var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
+									
+									// Reject the response's error message
+									reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
 								}
 								
 								// Otherwise
 								else {
 								
-									// Reject canceled error
-									reject(Common.CANCELED_ERROR);
+									// Reject invalid response
+									reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 								}
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Resolve no proof address
-							resolve(Api.NO_PROOF_ADDRESS);
-						}
+							}
+							
+							// Otherwise
+							else {
+							
+								// Reject canceled error
+								reject(Common.CANCELED_ERROR);
+							}
+						});
 					}
 					
 					// Otherwise
@@ -6363,133 +5796,68 @@ class Api {
 							
 										// Check if not sending as file
 										if(sendAsFile === false) {
+									
 										
+								
+											// Get proxy request
+											var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
+											
+											// Upgrade URL if applicable
+											url = Common.upgradeApplicableInsecureUrl(url);
+											
+											// Set current slate send ID to the slate's ID
+											self.currentSlateSendId = slate.getId();
+											
 											// Check wallet type
 											switch(Consensus.getWalletType()) {
 											
-												// MWC or GRIN wallet
-												case Consensus.MWC_WALLET_TYPE:
+												// GRIN wallet
 												case Consensus.GRIN_WALLET_TYPE:
 												
-													// Clear send as MQS
-													var sendAsMqs = false;
+													// Set parameters
+													var parameters = [
+											
+														// Slate
+														encodedSlate,
+														
+														// Destination account name
+														null,
+														
+														// Message or destination
+														null
+													];
 												
 													// Break
 													break;
 											}
 											
-											// Check if not sending to MQS address
-											if(sendAsMqs === false) {
-									
-												// Get proxy request
-												var proxyRequest = Tor.isTorUrl(url) === true && Tor.isSupported() === false;
+											// Return sending JSON-RPC request to get slate response
+											return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.RECEIVE_TRANSACTION_METHOD, parameters, {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
+											
+												// Set current slate send ID to no current slate send ID
+												self.currentSlateSendId = Api.NO_CURRENT_SLATE_SEND_ID;
+											
+												// Check if cancel didn't occur
+												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
 												
-												// Upgrade URL if applicable
-												url = Common.upgradeApplicableInsecureUrl(url);
-												
-												// Set current slate send ID to the slate's ID
-												self.currentSlateSendId = slate.getId();
-												
-												// Check wallet type
-												switch(Consensus.getWalletType()) {
-												
-													// MWC or GRIN wallet
-													case Consensus.MWC_WALLET_TYPE:
-													case Consensus.GRIN_WALLET_TYPE:
+													// Check if response contains a result
+													if(Object.isObject(response) === true && "Ok" in response === true) {
 													
-														// Set parameters
-														var parameters = [
-												
-															// Slate
-															encodedSlate,
-															
-															// Destination account name
-															null,
-															
-															// Message or destination
-															null
-														];
-													
-														// Break
-														break;
-												}
-												
-												// Return sending JSON-RPC request to get slate response
-												return JsonRpc.sendRequest(((proxyRequest === true) ? self.torProxy.getAddress() : "") + Common.removeTrailingSlashes(url) + Api.FOREIGN_API_URL, Api.RECEIVE_TRANSACTION_METHOD, parameters, {}, JsonRpc.DEFAULT_NUMBER_OF_ATTEMPTS, cancelOccurred).then(function(response) {
-												
-													// Set current slate send ID to no current slate send ID
-													self.currentSlateSendId = Api.NO_CURRENT_SLATE_SEND_ID;
-												
-													// Check if cancel didn't occur
-													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-													
-														// Check if response contains a result
-														if(Object.isObject(response) === true && "Ok" in response === true) {
-														
-															// Resolve response's result
-															resolve(response["Ok"]);
-														}
-														
-														// Otherwise check if response contains an error message
-														else if(Object.isObject(response) === true && "Err" in response === true && Object.isObject(response["Err"]) === true) {
-														
-															// Check if error message is about the fee
-															if("Fee" in response["Err"] === true && typeof response["Err"]["Fee"] === "string" && response["Err"]["Fee"]["length"] !== 0) {
-														
-																// Get is raw data
-																var isRawData = Common.hasWhitespace(response["Err"]["Fee"]) === false;
-																
-																// Reject the response's error message
-																reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(response["Err"]["Fee"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
-															}
-															
-															// Otherwise
-															else {
-															
-																// Reject invalid response
-																reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
-															}
-														}
-													
-														// Otherwise
-														else {
-														
-															// Reject invalid response
-															reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
-														}
+														// Resolve response's result
+														resolve(response["Ok"]);
 													}
-												
-													// Otherwise
-													else {
 													
-														// Reject canceled error
-														reject(Common.CANCELED_ERROR);
-													}
-												
-												// Catch errors
-												}).catch(function(responseStatusOrResponse) {
-												
-													// Set current slate send ID to no current slate send ID
-													self.currentSlateSendId = Api.NO_CURRENT_SLATE_SEND_ID;
-												
-													// Check if cancel didn't occur
-													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-												
-														// Check if response status is provided
-														if(typeof responseStatusOrResponse === "number") {
-														
-															// Reject status as text
-															reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
-														}
-														
-														// Otherwise check if response contains an error message
-														else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
-														
+													// Otherwise check if response contains an error message
+													else if(Object.isObject(response) === true && "Err" in response === true && Object.isObject(response["Err"]) === true) {
+													
+														// Check if error message is about the fee
+														if("Fee" in response["Err"] === true && typeof response["Err"]["Fee"] === "string" && response["Err"]["Fee"]["length"] !== 0) {
+													
 															// Get is raw data
-															var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
+															var isRawData = Common.hasWhitespace(response["Err"]["Fee"]) === false;
 															
 															// Reject the response's error message
-															reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
+															reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(response["Err"]["Fee"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
 														}
 														
 														// Otherwise
@@ -6499,71 +5867,63 @@ class Api {
 															reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 														}
 													}
-													
-													// Otherwise
-													else {
-													
-														// Reject canceled error
-														reject(Common.CANCELED_ERROR);
-													}
-												});
-											}
-											
-											// Otherwise
-											else {
-											
-												// Create ephemeral secret key
-												var ephemeralSecretKey = new Uint8Array(Crypto.SECP256K1_SECRET_KEY_LENGTH);
-											
-												// While ephemeral secret key isn't a valid secret key
-												do {
-												
-													// Fill ephemeral secret key with random values
-													crypto.getRandomValues(ephemeralSecretKey);
-													
-												} while(Secp256k1Zkp.isValidSecretKey(ephemeralSecretKey) !== true);
-											
-												// Return sending MQS request to get slate response
-												return Mqs.sendRequest(url, encodedSlate, ephemeralSecretKey, isMainnet, cancelOccurred).then(function(response) {
-												
-													// Securely clear ephemeral secret key
-													ephemeralSecretKey.fill(0);
-												
-													// Check if cancel didn't occur
-													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-													
-														// Resolve response
-														resolve(response);
-													}
 												
 													// Otherwise
 													else {
 													
-														// Reject canceled error
-														reject(Common.CANCELED_ERROR);
+														// Reject invalid response
+														reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
+													}
+												}
+											
+												// Otherwise
+												else {
+												
+													// Reject canceled error
+													reject(Common.CANCELED_ERROR);
+												}
+											
+											// Catch errors
+											}).catch(function(responseStatusOrResponse) {
+											
+												// Set current slate send ID to no current slate send ID
+												self.currentSlateSendId = Api.NO_CURRENT_SLATE_SEND_ID;
+											
+												// Check if cancel didn't occur
+												if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+											
+													// Check if response status is provided
+													if(typeof responseStatusOrResponse === "number") {
+													
+														// Reject status as text
+														reject(self.statusToText(responseStatusOrResponse, url, proxyRequest));
 													}
 													
-												// Catch errors
-												}).catch(function(error) {
-												
-													// Securely clear ephemeral secret key
-													ephemeralSecretKey.fill(0);
-												
-													// Check if cancel didn't occur
-													if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
+													// Otherwise check if response contains an error message
+													else if(Object.isObject(responseStatusOrResponse) === true && "message" in responseStatusOrResponse === true && typeof responseStatusOrResponse["message"] === "string" && responseStatusOrResponse["message"]["length"] !== 0) {
 													
-														// Reject error
-														reject(error);
+														// Get is raw data
+														var isRawData = Common.hasWhitespace(responseStatusOrResponse["message"]) === false;
+														
+														// Reject the response's error message
+														reject(Message.createText(Language.getDefaultTranslation('The recipient responded with the following invalid response.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu" + ((isRawData === true) ? " rawData" : "") + "\">" + Message.createText(Language.escapeText(responseStatusOrResponse["message"])) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak());
 													}
 													
 													// Otherwise
 													else {
 													
-														// Reject canceled error
-														reject(Common.CANCELED_ERROR);
+														// Reject invalid response
+														reject(Message.createText(Language.getDefaultTranslation('Invalid response from the recipient.')));
 													}
-												});
-											}
+												}
+												
+												// Otherwise
+												else {
+												
+													// Reject canceled error
+													reject(Common.CANCELED_ERROR);
+												}
+											});
 										}
 										
 										// Otherwise
@@ -7131,15 +6491,6 @@ class Api {
 											// Check wallet type
 											switch(Consensus.getWalletType()) {
 											
-												// MWC wallet
-												case Consensus.MWC_WALLET_TYPE:
-										
-													// Set expecting Slatepack
-													var expectingSlatepack = slate.isCompact() === true;
-													
-													// break
-													break;
-												
 												// GRIN wallet
 												case Consensus.GRIN_WALLET_TYPE:
 												
@@ -7715,8 +7066,7 @@ class Api {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC or GRIN wallet
-				case Consensus.MWC_WALLET_TYPE:
+				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
 					// Return receive transaction parameters length

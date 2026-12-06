@@ -316,36 +316,6 @@ class Slate {
 					
 						// Set serialized slate's time to live cut off height
 						serializedSlate["ttl_cutoff_height"] = (this.getTimeToLiveCutOffHeight() !== Slate.NO_TIME_TO_LIVE_CUT_OFF_HEIGHT) ? this.getTimeToLiveCutOffHeight().toFixed() : Slate.NO_TIME_TO_LIVE_CUT_OFF_HEIGHT;
-						
-						// Check wallet type
-						switch(Consensus.getWalletType()) {
-						
-							// MWC wallet
-							case Consensus.MWC_WALLET_TYPE:
-							
-								// Set serialized slate's payment proof
-								serializedSlate["payment_proof"] = (this.hasPaymentProof() === true) ? {
-								
-									// Receiver address
-									"receiver_address": this.getReceiverAddress(),
-									
-									// Receiver signature
-									"receiver_signature": (this.getReceiverSignature() !== Slate.NO_RECEIVER_SIGNATURE) ? Common.toHexString(this.getReceiverSignature()) : null,
-									
-									// Sender address
-									"sender_address": this.getSenderAddress()
-								
-								} : Slate.NO_PAYMENT_PROOF;
-						
-								// Set serialized slate's coin type
-								serializedSlate["coin_type"] = Slate.COIN_TYPE;
-								
-								// Set serialized slate's network type
-								serializedSlate["network_type"] = Slate.getNetworkType(isMainnet);
-								
-								// Break
-								break;
-						}
 					}
 					
 					// Return serialized slate
@@ -2223,12 +2193,6 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return creating message from commit, sender address, and amount
-					return (new TextEncoder()).encode(Common.toHexString(commit) + senderAddress + amount.toFixed());
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 		
@@ -2253,25 +2217,6 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Return supported versions
-					return [
-					
-						// Version Slatepack
-						Slate.VERSION_SLATEPACK,
-						
-						// Version three B
-						"V" + Slate.VERSION_THREE.toFixed() + "B",
-						
-						// Version three
-						"V" + Slate.VERSION_THREE.toFixed(),
-											
-						// Version two
-						"V" + Slate.VERSION_TWO.toFixed()
-					];
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 		
@@ -2290,21 +2235,6 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Get body weight from the number of inputs, outputs, and kernels
-					var bodyWeight = new BigNumber(numberOfOutputs).multipliedBy(Slate.BODY_WEIGHT_OUTPUT_FACTOR).plus(Math.max(numberOfKernels, 1)).minus(numberOfInputs);
-					
-					// Check if body weight is less than the minimum body weight
-					if(bodyWeight.isLessThan(Slate.MINIMUM_BODY_WEIGHT) === true)
-					
-						// Set body weight to the minimum body weight
-						bodyWeight = new BigNumber(Slate.MINIMUM_BODY_WEIGHT);
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -2700,25 +2630,12 @@ class Slate {
 			return null;
 		}
 		
-		// No payment proof
-		static get NO_PAYMENT_PROOF() {
-		
-			// Return payment proof
-			return null;
-		}
-		
 		// Newest version
 		static get NEWEST_VERSION() {
 		
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Return newest version
-					return Slate.VERSION_SLATEPACK;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -2754,8 +2671,7 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC or GRIN wallet
-				case Consensus.MWC_WALLET_TYPE:
+				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
 					// Return maximum fee
@@ -3137,69 +3053,8 @@ class Slate {
 						
 						// Check if serialized slate provided a payment proof
 						if(serializedSlate["payment_proof"] !== null) {
-						
-							// Check wallet type
-							switch(Consensus.getWalletType()) {
 							
-								// MWC wallet
-								case Consensus.MWC_WALLET_TYPE:
-						
-									// Check receiver address's length
-									switch(serializedSlate["payment_proof"]["receiver_address"]["length"]) {
-									
-										// MQS address length
-										case Mqs.ADDRESS_LENGTH:
-										
-											// Try
-											try {
-											
-												// Get public key from receiver's MQS address
-												Mqs.mqsAddressToPublicKey(serializedSlate["payment_proof"]["receiver_address"], isMainnet);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Throw error
-												throw "Unsupported slate.";
-											}
-											
-											// Break
-											break;
-										
-										// Tor address length
-										case Tor.ADDRESS_LENGTH:
-										
-											// Try
-											try {
-											
-												// Get public key from receiver's Tor address
-												Tor.torAddressToPublicKey(serializedSlate["payment_proof"]["receiver_address"]);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Throw error
-												throw "Unsupported slate.";
-											}
-										
-											// Break
-											break;
-										
-										// Default
-										default:
-										
-											// Throw error
-											throw "Unsupported slate.";
-									}
-									
-									// Set receiver address to serialized slate's receiver address
-									this.receiverAddress = serializedSlate["payment_proof"]["receiver_address"];
-									
-									// Break
-									break;
-							}
+							// Nothing to check: a Grin wallet never parses a V3 slate (Slate.SUPPORTED_VERSIONS is V4 only)
 						}
 						
 						// Otherwise
@@ -3216,27 +3071,6 @@ class Slate {
 							throw "Unsupported slate.";
 						}
 						
-						// Check if serialized slate provided a payment proof and a serialized signature
-						if(serializedSlate["payment_proof"] !== null && serializedSlate["payment_proof"]["receiver_signature"] !== null) {
-						
-							// Check wallet type
-							switch(Consensus.getWalletType()) {
-							
-								// MWC wallet
-								case Consensus.MWC_WALLET_TYPE:
-								
-									// Check if payment proof's receiver signature isn't supported
-									if(Common.hexStringLength(serializedSlate["payment_proof"]["receiver_signature"]) > Crypto.MAXIMUM_MESSAGE_HASH_SIGNATURE_LENGTH && Common.hexStringLength(serializedSlate["payment_proof"]["receiver_signature"]) !== Crypto.ED25519_SIGNATURE_LENGTH) {
-									
-										// Throw error
-										throw "Unsupported slate.";
-									}
-									
-									// Break
-									break;
-							}
-						}
-						
 						// Set receiver signature to serialized slate's receiver signature
 						this.receiverSignature = (serializedSlate["payment_proof"] !== null && serializedSlate["payment_proof"]["receiver_signature"] !== null) ? Common.fromHexString(serializedSlate["payment_proof"]["receiver_signature"]) : Slate.NO_RECEIVER_SIGNATURE;
 						
@@ -3249,69 +3083,8 @@ class Slate {
 						
 						// Check if serialized slate provided a payment proof
 						if(serializedSlate["payment_proof"] !== null) {
-						
-							// Check wallet type
-							switch(Consensus.getWalletType()) {
 							
-								// MWC wallet
-								case Consensus.MWC_WALLET_TYPE:
-						
-									// Check sender address's length
-									switch(serializedSlate["payment_proof"]["sender_address"]["length"]) {
-									
-										// MQS address length
-										case Mqs.ADDRESS_LENGTH:
-										
-											// Try
-											try {
-											
-												// Get public key from sender's MQS address
-												Mqs.mqsAddressToPublicKey(serializedSlate["payment_proof"]["sender_address"], isMainnet);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Throw error
-												throw "Unsupported slate.";
-											}
-											
-											// Break
-											break;
-										
-										// Tor address length
-										case Tor.ADDRESS_LENGTH:
-										
-											// Try
-											try {
-											
-												// Get public key from sender's Tor address
-												Tor.torAddressToPublicKey(serializedSlate["payment_proof"]["sender_address"]);
-											}
-											
-											// Catch errors
-											catch(error) {
-											
-												// Throw error
-												throw "Unsupported slate.";
-											}
-										
-											// Break
-											break;
-										
-										// Default
-										default:
-										
-											// Throw error
-											throw "Unsupported slate.";
-									}
-									
-									// Set sender address to serialized slate's sender address
-									this.senderAddress = serializedSlate["payment_proof"]["sender_address"];
-									
-									// Break
-									break;
-							}
+							// Nothing to check: a Grin wallet never parses a V3 slate (Slate.SUPPORTED_VERSIONS is V4 only)
 						}
 						
 						// Otherwise
@@ -4728,44 +4501,6 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Check if version Slatepack is preferred or no version is preferred, and kernel features are plain
-					if((preferredVersions.indexOf(Slate.VERSION_SLATEPACK) !== Common.INDEX_NOT_FOUND || preferredVersions["length"] === 0) && this.getKernelFeatures() === SlateKernel.PLAIN_FEATURES) {
-					
-						// Return version Slatepack
-						return Slate.VERSION_SLATEPACK;
-					}
-				
-					// Otherwise check if time to live cut off height or payment proof is used
-					else if(this.getTimeToLiveCutOffHeight() !== Slate.NO_TIME_TO_LIVE_CUT_OFF_HEIGHT || this.hasPaymentProof() === true) {
-					
-						// Return version three
-						return Slate.VERSION_THREE;
-					}
-					
-					// Otherwise
-					else {
-					
-						// Check if version two isn't preferred
-						if(preferredVersions["length"] !== 0 && preferredVersions.indexOf("V" + Slate.VERSION_TWO.toFixed()) === Common.INDEX_NOT_FOUND) {
-						
-							// Return version three
-							return Slate.VERSION_THREE;
-						}
-						
-						// Otherwise
-						else {
-					
-							// Return version two
-							return Slate.VERSION_TWO;
-						}
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -4870,51 +4605,6 @@ class Slate {
 					// Check wallet type
 					switch(Consensus.getWalletType()) {
 					
-						// MWC wallet
-						case Consensus.MWC_WALLET_TYPE:
-					
-							// Check receiver address's length
-							switch(this.getReceiverAddress()["length"]) {
-							
-								// MQS address length
-								case Mqs.ADDRESS_LENGTH:
-								
-									// Get message hash
-									var messageHash = new Uint8Array(sha256.arrayBuffer(message));
-								
-									// Get receiver address's public key
-									var receiverAddressPublicKey = Mqs.mqsAddressToPublicKey(this.getReceiverAddress(), isMainnet);
-									
-									// Check if receiver signature doesn't verify the message hash
-									if(Secp256k1Zkp.verifyMessageHashSignature(this.getReceiverSignature(), messageHash, receiverAddressPublicKey) !== true) {
-									
-										// Return false
-										return false;
-									}
-									
-									// Break
-									break;
-								
-								// Tor address length
-								case Tor.ADDRESS_LENGTH:
-									
-									// Get receiver address's public key
-									var receiverAddressPublicKey = Tor.torAddressToPublicKey(this.getReceiverAddress());
-								
-									// Check if receiver signature doesn't verify the message
-									if(Ed25519.verify(message, this.getReceiverSignature(), receiverAddressPublicKey) !== true) {
-									
-										// Return false
-										return false;
-									}
-									
-									// Break
-									break;
-							}
-							
-							// Break
-							break;
-						
 						// GRIN wallet
 						case Consensus.GRIN_WALLET_TYPE:
 						
@@ -5779,65 +5469,6 @@ class Slate {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Check if a binary serialized slate is provided
-					if(serializedSlate instanceof Uint8Array === true) {
-					
-						// Return version Slatepack
-						return Slate.VERSION_SLATEPACK;
-					}
-					
-					// Otherwise check if serialized slate is an object
-					else if(Object.isObject(serializedSlate) === true) {
-					
-						// Check if serialized slate contains an invalid coin type
-						if("coin_type" in serializedSlate === true && serializedSlate["coin_type"] !== null && serializedSlate["coin_type"] !== Slate.COIN_TYPE) {
-						
-							// Return unknown version
-							return Slate.UNKNOWN_VERSION;
-						}
-						
-						// Otherwise check if serialized slate contains an invalid network type
-						else if("network_type" in serializedSlate === true && serializedSlate["network_type"] !== null && serializedSlate["network_type"] !== Slate.getNetworkType(isMainnet)) {
-						
-							// Return unknown version
-							return Slate.UNKNOWN_VERSION;
-						}
-					
-						// Otherwise check if serialized slate contains a version info structure
-						else if("version_info" in serializedSlate === true && Object.isObject(serializedSlate["version_info"]) === true && "version" in serializedSlate["version_info"] === true && (Common.isNumberString(serializedSlate["version_info"]["version"]) === true || serializedSlate["version_info"]["version"] instanceof BigNumber === true) && (new BigNumber(serializedSlate["version_info"]["version"])).isInteger() === true && (new BigNumber(serializedSlate["version_info"]["version"])).isPositive() === true) {
-						
-							// Return version info structure's version
-							return new BigNumber(serializedSlate["version_info"]["version"]);
-						}
-						
-						// Otherwise check if serialized slate contains a version
-						else if("version" in serializedSlate === true && (Common.isNumberString(serializedSlate["version"]) === true || serializedSlate["version"] instanceof BigNumber === true) && (new BigNumber(serializedSlate["version"])).isInteger() === true && (new BigNumber(serializedSlate["version"])).isPositive() === true) {
-						
-							// Return version one
-							return Slate.VERSION_ONE;
-						}
-						
-						// Otherwise
-						else {
-						
-							// Return unknown version
-							return Slate.UNKNOWN_VERSION;
-						}
-					}
-					
-					// Otherwise
-					else {
-					
-						// Return unknown version
-						return Slate.UNKNOWN_VERSION;
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -6143,39 +5774,11 @@ class Slate {
 			return (new Uint8Array(Crypto.COMMIT_LENGTH)).fill(0);
 		}
 		
-		// Body weight output factor
-		static get BODY_WEIGHT_OUTPUT_FACTOR() {
-		
-			// Return body weight output factor
-			return 4;
-		}
-		
-		// Minimum body weight
-		static get MINIMUM_BODY_WEIGHT() {
-		
-			// Return minimum body weight
-			return 1;
-		}
-		
 		// Default number of participants
 		static get DEFAULT_NUMBER_OF_PARTICIPANTS() {
 		
 			// Return default number of participants
 			return new BigNumber(2);
-		}
-		
-		// Coin type
-		static get COIN_TYPE() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return coin type
-					return "mwc";
-			}
 		}
 		
 		// Compact boolean length

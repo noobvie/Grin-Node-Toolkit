@@ -48,10 +48,10 @@ scripts/
        /opt/grin/accio-<net>/gateway-state/ is DURABLE STATE, not a cache: losing it
        changes the receiving address of every wallet that ever connected.
        De-branding was a 19-file overlay, now folded into src/ (the list is
-       web/052_accio/docs/changes-from-upstream.md). Never rename MWC_WALLET_TYPE
-       (it is a chain discriminator, not branding — the MWC paths still exist in
-       src/ and are to be DELETED, under the golden tests in
-       web/052_accio/test/golden/, never renamed). No PHP anywhere: the build is
+       web/052_accio/docs/changes-from-upstream.md). Non-Grin code is DELETED under
+       the golden tests in web/052_accio/test/golden/, never renamed to Grin (the
+       MWC wallet-type paths went 2026-12-05); GRIN_WALLET_TYPE must stay 1 — it is
+       stored in every wallet record. No PHP anywhere: the build is
        web/052_accio/build/build.js (Node, zero npm deps, `node --test build/test`);
        templates use `{{source.escape "arg"}}` and are LISTED in src/site.json (a
        "{{" in an unlisted .html/.js/.css fails the build). SRI hashes and ?N

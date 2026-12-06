@@ -927,12 +927,6 @@ class Language {
 														// Check wallet type
 														switch(Consensus.getWalletType()) {
 														
-															// MWC wallet
-															case Consensus.MWC_WALLET_TYPE:
-												
-																// Return currency symbol and encode it if specified
-																return (encodeHtml === false) ? Consensus.CURRENCY_NAME : ("<span class=\"mwc\">" + Common.htmlEncode(Consensus.CURRENCY_NAME) + "</span>");
-															
 															// GRIN wallet
 															case Consensus.GRIN_WALLET_TYPE:
 												

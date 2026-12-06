@@ -3303,12 +3303,6 @@ class Unlocked {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Return whale amount threshold
-					return 10000;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 		

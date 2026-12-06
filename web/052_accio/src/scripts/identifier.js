@@ -202,23 +202,6 @@ class Identifier {
 			// Increment next's last path to value
 			++next.paths[next.getDepth() - 1];
 			
-			// Check if height exists
-			if(height !== Identifier.NO_HEIGHT) {
-			
-				// Check wallet type
-				switch(Consensus.getWalletType()) {
-				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-				
-						// Set next's height path as the height limited by its maximum value
-						next.paths[Identifier.HEIGHT_PATH_INDEX] = Math.max(height.modulo(Identifier.MAXIMUM_HEIGHT + 1).toNumber(), 1);
-						
-						// Break
-						break;
-				}
-			}
-			
 			// Return next
 			return next;
 		}
@@ -256,53 +239,12 @@ class Identifier {
 				++child.depth;
 			}
 			
-			// Check if height exists
-			if(height !== Identifier.NO_HEIGHT) {
-			
-				// Check wallet type
-				switch(Consensus.getWalletType()) {
-				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-			
-						// Set child's height path as the height limited by its maximum value
-						child.paths[Identifier.HEIGHT_PATH_INDEX] = Math.max(height.modulo(Identifier.MAXIMUM_HEIGHT + 1).toNumber(), 1);
-						
-						// Break
-						break;
-				}
-			}
-			
 			// Return child
 			return child;
 		}
 		
 		// Get height
 		getHeight() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Get height from height path
-					var height = this.getPaths()[Identifier.HEIGHT_PATH_INDEX];
-					
-					// Check if height exists
-					if(height !== Consensus.FIRST_BLOCK_HEIGHT) {
-					
-						// Return height
-						return new BigNumber(height);
-					}
-					
-					// Otherwise
-					else {
-					
-						// Return no height
-						return Identifier.NO_HEIGHT;
-					}
-			}
 			
 			// Return no height
 			return Identifier.NO_HEIGHT;
@@ -313,19 +255,6 @@ class Identifier {
 		
 			// Create copy as a clone of self
 			var copy = this.clone();
-			
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-			
-					// Set copy's height path to not exist
-					copy.paths[Identifier.HEIGHT_PATH_INDEX] = Consensus.FIRST_BLOCK_HEIGHT;
-					
-					// Break
-					break;
-			}
 			
 			// Return copy
 			return copy;
@@ -420,13 +349,6 @@ class Identifier {
 		
 			// Return path hardened mask
 			return 0x80000000;
-		}
-		
-		// Height path index
-		static get HEIGHT_PATH_INDEX() {
-		
-			// Return height path index
-			return Identifier.MAX_DEPTH - 1;
 		}
 }
 

@@ -1534,63 +1534,13 @@ class SendPaymentSection extends Section {
 					// Base fee
 					var baseFee = (self.allowChangingBaseFee === true) ? (new BigNumber(self.getDisplay().find("input.baseFee").val())).multipliedBy(Consensus.VALUE_NUMBER_BASE) : Api.DEFAULT_BASE_FEE;
 					
-					// Check wallet type
-					switch(Consensus.getWalletType()) {
 					
-						// MWC or GRIN wallet
-						case Consensus.MWC_WALLET_TYPE:
-						case Consensus.GRIN_WALLET_TYPE:
-						
-							// Clear send as MQS
-							var sendAsMqs = false;
-						
-							// Break
-							break;
-					}
-					
-					// Check if not sending as file or as MQS
-					if(sendAsFile === false && sendAsMqs === false) {
+					// Check if not sending as file
+					if(sendAsFile === false) {
 					
 						// Check wallet type
 						switch(Consensus.getWalletType()) {
 						
-							// MWC wallet
-							case Consensus.MWC_WALLET_TYPE:
-					
-								// Initialize error occurred
-								var errorOccurred = false;
-							
-								// Try
-								try {
-								
-									// Get receiver's Tor address from recipient address
-									Tor.getTorAddressFromUrl(recipientAddress);
-								}
-								
-								// Catch errors
-								catch(error) {
-								
-									// Set error occurred
-									errorOccurred = true;
-								}
-								
-								// Check if an error didn't occur
-								if(errorOccurred === false) {
-								
-									// Set receiver URL to the recipient address with a Tor protocol and top-level domain added if needed
-									var receiverUrl = ((Common.urlContainsProtocol(recipientAddress) === false) ? Common.HTTP_PROTOCOL + "//" : "") + recipientAddress + ((Common.urlContainsProtocol(recipientAddress) === false && Common.urlContainsTopLevelDomain(recipientAddress) === false) ? Tor.URL_TOP_LEVEL_DOMAIN : "");
-								}
-								
-								// Otherwise
-								else {
-								
-									// Set receiver URL to recipient address
-									var receiverUrl = recipientAddress;
-								}
-								
-								// break
-								break;
-							
 							// GRIN wallet
 							case Consensus.GRIN_WALLET_TYPE:
 							
@@ -1671,8 +1621,8 @@ class SendPaymentSection extends Section {
 						return;
 					}
 					
-					// Check if not sending as file or as MQS
-					if(sendAsFile === false && sendAsMqs === false) {
+					// Check if not sending as file
+					if(sendAsFile === false) {
 					
 						// Check if wallet has an address suffix
 						if(wallet.getAddressSuffix() !== Wallet.NO_ADDRESS_SUFFIX) {

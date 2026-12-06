@@ -466,38 +466,6 @@ class Node {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-					
-						// Check if mainnet
-						if(isMainnet === true) {
-					
-							// Return addresses
-							return [
-							
-								// Addresses
-								"https://mwc713.mwc.mw",
-								"https://mwc7132.mwc.mw",
-								"https://mwc7133.mwc.mw",
-								"https://mwc7134.mwc.mw",
-								"https://mwc7135.mwc.mw"
-							];
-						}
-						
-						// Otherwise
-						else {
-						
-							// Return addresses
-							return [
-							
-								// Addresses
-								"https://mwc713.floonet.mwc.mw"
-							];
-						}
-						
-						// Break
-						break;
-					
 					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 					
@@ -1673,12 +1641,6 @@ class Node {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return minimum compatible node version
-					return "4.2.1";
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 			
@@ -2733,24 +2695,6 @@ class Node {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check if mainnet
-					if(isMainnet === true)
-				
-						// Return username
-						return "mwcmain";
-					
-					// Otherwise
-					else
-					
-						// Return address
-						return "mwcfloo";
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 			
@@ -2768,12 +2712,6 @@ class Node {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-					
-						// Return secret
-						return "11ne3EAUtOXVKwhxm84U";
-					
 					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 				

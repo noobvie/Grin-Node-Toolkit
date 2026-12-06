@@ -68,26 +68,6 @@ class Slatepack {
 		
 		// Is encrypted Slatepack
 		static isEncryptedSlatepack(slatepack) {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Get offset of Slatepack's header delimiter
-					var headerDelimiter = slatepack.indexOf(Slatepack.COMPONENT_SEPARATOR);
-					
-					// Check if header delmiter doesn't exist
-					if(headerDelimiter === Common.INDEX_NOT_FOUND) {
-					
-						// Return false
-						return false;
-					}
-					
-					// Return if Slatepack's header is an encrypted header
-					return Slatepack.ENCRYPTED_HEADER_PATTERN.test(slatepack.substring(0, headerDelimiter)) === true;
-			}
 			
 			// Return false
 			return false;
@@ -357,40 +337,6 @@ class Slatepack {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-				
-						// Check if Slatepack's header isn't an encrypted header
-						if(Slatepack.ENCRYPTED_HEADER_PATTERN.test(slatepack.substring(0, headerDelimiter)) === false) {
-						
-							// Check if Slatepack's header isn't a binary header
-							if(Slatepack.BINARY_HEADER_PATTERN.test(slatepack.substring(0, headerDelimiter)) === false) {
-							
-								// Reject error
-								reject("Unsupported Slatepack.");
-								
-								// Return
-								return;
-							}
-							
-							// Otherwise
-							else {
-							
-								// Clear encrypted
-								var encrypted = false;
-							}
-						}
-						
-						// Otherwise
-						else {
-						
-							// Set encrypted
-							var encrypted = true;
-						}
-						
-						// Break
-						break;
-					
 					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 					
@@ -437,32 +383,6 @@ class Slatepack {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-				
-						// Check if encrypted Slatepack's footer isn't an encrypted footer
-						if(encrypted === true && Slatepack.ENCRYPTED_FOOTER_PATTERN.test(slatepack.substring(payloadDelimiter + Slatepack.COMPONENT_SEPARATOR["length"], footerDelimiter)) === false) {
-						
-							// Reject error
-							reject("Unsupported Slatepack.");
-							
-							// Return
-							return;
-						}
-						
-						// Otherwise check if not encrypted Slatepack's footer isn't a binary footer
-						else if(encrypted === false && Slatepack.BINARY_FOOTER_PATTERN.test(slatepack.substring(payloadDelimiter + Slatepack.COMPONENT_SEPARATOR["length"], footerDelimiter)) === false) {
-						
-							// Reject error
-							reject("Unsupported Slatepack.");
-							
-							// Return
-							return;
-						}
-						
-						// Break
-						break;
-					
 					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 					
@@ -528,256 +448,6 @@ class Slatepack {
 				// Check wallet type
 				switch(Consensus.getWalletType()) {
 				
-					// MWC wallet
-					case Consensus.MWC_WALLET_TYPE:
-					
-						// Check if data's length is too short
-						if(data["length"] < data["BYTES_PER_ELEMENT"]) {
-						
-							// Reject error
-							reject("Unsupported Slatepack.");
-							
-							// Return
-							return;
-						}
-				
-						// Get version from data
-						var version = data[0];
-						
-						// Check if version isn't supported
-						if(version > Slatepack.VERSION) {
-						
-							// Reject error
-							reject("Unsupported Slatepack.");
-							
-							// Return
-							return;
-						}
-						
-						// Check if encrypted
-						if(encrypted === true) {
-						
-							// Check if secret key doesn't exist
-							if(providedSecretKey === Slatepack.NO_SECRET_KEY) {
-							
-								// Reject error
-								reject("Decrypting Slatepack failed.");
-								
-								// Return
-								return;
-							}
-						
-							// Check if data's length is too short
-							if(data["length"] < data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"]) {
-							
-								// Reject error
-								reject("Unsupported Slatepack.");
-								
-								// Return
-								return;
-							}
-						
-							// Get sender public key from data
-							var senderPublicKey = data.subarray(data["BYTES_PER_ELEMENT"], data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH);
-							
-							// Try
-							try {
-							
-								// Get Tor address from the sender public key
-								Tor.publicKeyToTorAddress(senderPublicKey);
-							}
-							
-							// Catch errors
-							catch(error) {
-							
-								// Reject error
-								reject("Invalid sender public key.");
-							
-								// Return
-								return;
-							}
-							
-							// Get receiver public key from data
-							var receiverPublicKey = data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH, data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH);
-							
-							// Try
-							try {
-							
-								// Get Tor address from the receiver public key
-								Tor.publicKeyToTorAddress(receiverPublicKey);
-							}
-							
-							// Catch errors
-							catch(error) {
-							
-								// Reject error
-								reject("Invalid receiver public key.");
-							
-								// Return
-								return;
-							}
-							
-							// Get expected receiver public key
-							var getExpectedReceiverPublicKey = function() {
-							
-								// Return promise
-								return new Promise(function(resolve, reject) {
-					
-									// Get secret key
-									var secretKey = providedSecretKey;
-							
-									// Check if getting expected receiver public key from secret key failed
-									var expectedReceiverPublicKey = Ed25519.publicKeyFromSecretKey(secretKey);
-									
-									if(expectedReceiverPublicKey === Ed25519.OPERATION_FAILED) {
-									
-										// Reject error
-										reject("Getting expected receiver public key from secret key failed.");
-										
-										// Return
-										return;
-									}
-									
-									// Resolve expected receiver public key
-									resolve(expectedReceiverPublicKey);
-								});
-							};
-							
-							// Return getting expected receiver public key
-							return getExpectedReceiverPublicKey().then(function(expectedReceiverPublicKey) {
-							
-								// Check if receiver public key doesn't match the expected receiver public key
-								if(Common.arraysAreEqual(receiverPublicKey, expectedReceiverPublicKey) === false) {
-								
-									// Reject error
-									reject("Invalid receiver public key.");
-								}
-								
-								// Otherwise
-								else {
-							
-									// Get nonce form data
-									var nonce = data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH, data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH);
-									
-									// Get length from data
-									var length = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH, data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"])))).toNumber();
-									
-									// Check if length isn't supported
-									if(length === 0 || length !== data["length"] - (data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"])) {
-									
-										// Reject error
-										reject("Unsupported Slatepack.");
-										
-										// Return
-										return;
-									}
-									
-									// Get encrypted slate from data
-									var encryptedSlate = data.subarray(data["BYTES_PER_ELEMENT"] + Crypto.ED25519_PUBLIC_KEY_LENGTH + Crypto.ED25519_PUBLIC_KEY_LENGTH + Slatepack.NONCE_LENGTH + Uint16Array["BYTES_PER_ELEMENT"]);
-								
-									// Get secret key
-									var secretKey = providedSecretKey;
-								
-									// Return decrypting the encrypted slate
-									return Slatepack.decrypt(secretKey, senderPublicKey, encryptedSlate, nonce).then(function(slate) {
-									
-										// Check if slate's length isn't supported
-										if(slate["length"] <= Uint32Array["BYTES_PER_ELEMENT"]) {
-										
-											// Reject error
-											reject("Unsupported Slatepack.");
-											
-											// Return
-											return;
-										}
-										
-										// Get expected checksum from slate
-										var expectedChecksum = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(slate.subarray(slate["length"] - Uint32Array["BYTES_PER_ELEMENT"])))).toNumber();
-										
-										// Remove expected checksum from slate
-										slate = slate.subarray(0, slate["length"] - Uint32Array["BYTES_PER_ELEMENT"]);
-										
-										// Calculate checksum
-										var checksum = CRC32.buf(Common.mergeArrays([
-										
-											// Version
-											new Uint8Array([version]),
-											
-											// Sender public key
-											senderPublicKey,
-											
-											// Receiver public key
-											receiverPublicKey,
-											
-											// Slate
-											slate
-										]));
-										
-										// Check if checksum doesn't match the expected checksum
-										if((new Uint32Array([checksum]))[0] !== expectedChecksum) {
-										
-											// Reject error
-											reject("Unsupported Slatepack.");
-											
-											// Return
-											return;
-										}
-										
-										// Resolve slate
-										resolve(slate);
-									
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Reject error
-										reject(error);
-									});
-								}
-								
-							// Catch errors
-							}).catch(function(error) {
-							
-								// Reject error
-								reject(error);
-							});
-						}
-						
-						// Otherwise
-						else {
-						
-							// Check if data's length is too short
-							if(data["length"] < data["BYTES_PER_ELEMENT"] + Uint16Array["BYTES_PER_ELEMENT"]) {
-							
-								// Reject error
-								reject("Unsupported Slatepack.");
-								
-								// Return
-								return;
-							}
-						
-							// Get length from data
-							var length = (new BigNumber(Common.HEX_PREFIX + Common.toHexString(data.subarray(data["BYTES_PER_ELEMENT"], data["BYTES_PER_ELEMENT"] + Uint16Array["BYTES_PER_ELEMENT"])))).toNumber();
-							
-							// Check if length isn't supported
-							if(length === 0 || length !== data["length"] - (data["BYTES_PER_ELEMENT"] + Uint16Array["BYTES_PER_ELEMENT"])) {
-							
-								// Reject error
-								reject("Unsupported Slatepack.");
-								
-								// Return
-								return;
-							}
-							
-							// Get slate from data
-							var slate = data.subarray(data["BYTES_PER_ELEMENT"] + Uint16Array["BYTES_PER_ELEMENT"]);
-							
-							// Resolve slate
-							resolve(slate);
-						}
-						
-						// Break
-						break;
-					
 					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
 					
@@ -1013,54 +683,6 @@ class Slatepack {
 					// Check wallet type
 					switch(Consensus.getWalletType()) {
 					
-						// MWC wallet
-						case Consensus.MWC_WALLET_TYPE:
-				
-							// Check if slate is too long
-							if(slate["length"] > Common.UINT16_MAX_VALUE) {
-							
-								// Reject error
-								reject("Slate is too long.");
-								
-								// Return
-								return;
-							}
-					
-							// Create payload
-							var payload = Common.mergeArrays([
-							
-								// Version
-								new Uint8Array([Slatepack.VERSION]),
-								
-								// Length
-								(new BigNumber(slate["length"])).toBytes(BigNumber.BIG_ENDIAN, Uint16Array["BYTES_PER_ELEMENT"]),
-								
-								// Slate
-								slate
-							]);
-						
-							// Encode the payload
-							var encodedPayload = Base58.encode(Common.mergeArrays([
-							
-								// Checksum
-								Base58.getChecksum(payload),
-								
-								// Payload
-								payload
-							]));
-							
-							// Format the encoded payload
-							encodedPayload = Slatepack.format(encodedPayload);
-							
-							// Add binary header and footer to the encoded payload
-							encodedPayload = Slatepack.BINARY_HEADER + encodedPayload + Slatepack.BINARY_FOOTER;
-							
-							// Resolve encoded payload
-							resolve(encodedPayload);
-							
-							// Break
-							break;
-						
 						// GRIN wallet
 						case Consensus.GRIN_WALLET_TYPE:
 						
@@ -1477,20 +1099,6 @@ class Slatepack {
 			return Slatepack.COMPONENT_SEPARATOR + " ENDSLATEPACK" + Slatepack.COMPONENT_SEPARATOR;
 		}
 		
-		// Binary header
-		static get BINARY_HEADER() {
-		
-			// Return binary header
-			return "BEGINSLATE_BIN" + Slatepack.COMPONENT_SEPARATOR + " ";
-		}
-		
-		// Binary footer
-		static get BINARY_FOOTER() {
-		
-			// Return binary footer
-			return Slatepack.COMPONENT_SEPARATOR + " ENDSLATE_BIN" + Slatepack.COMPONENT_SEPARATOR;
-		}
-		
 		// Encrypted header pattern
 		static get ENCRYPTED_HEADER_PATTERN() {
 		
@@ -1503,20 +1111,6 @@ class Slatepack {
 		
 			// Return encrypted footer pattern
 			return /^[>\n\r\t ]*ENDSLATEPACK[>\n\r\t ]*$/u;
-		}
-		
-		// Binary header pattern
-		static get BINARY_HEADER_PATTERN() {
-		
-			// Return binary header pattern
-			return /^[>\n\r\t ]*BEGINSLATE_BIN[>\n\r\t ]*$/u;
-		}
-		
-		// Binary footer pattern
-		static get BINARY_FOOTER_PATTERN() {
-		
-			// Return binary footer pattern
-			return /^[>\n\r\t ]*ENDSLATE_BIN[>\n\r\t ]*$/u;
 		}
 		
 		// Whitespace pattern

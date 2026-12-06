@@ -24,11 +24,9 @@ class Consensus {
 			//
 			// Nothing else is consulted, so local storage, the "Override Wallet
 			// Type" URL parameter and a stale saved value from an earlier visit
-			// can none of them select another chain. The wallet type is a
-			// consensus discriminator — HRP, emission, address type — so a
-			// caller that got MWC here would not merely look wrong, it would
-			// build transactions for a different chain. The MWC_WALLET_TYPE arms
-			// still in the tree are unreachable for that reason.
+			// can none of them change it. Every wallet and transaction record
+			// stores this value and the wallet loader selects records by it,
+			// so it must stay GRIN_WALLET_TYPE (1).
 			// Set consensus's wallet type, which web workers and anything
 			// reading the cached property still expect to be populated
 			Consensus.walletType = Consensus.GRIN_WALLET_TYPE;
@@ -114,25 +112,6 @@ class Consensus {
 							
 							// Break
 							break;
-						
-						// Floonet network
-						case Consensus.NETWORK_FLOONET_TEXT_VALUE:
-						
-							// Check wallet type
-							switch(Consensus.getWalletType()) {
-							
-								// MWC wallet
-								case Consensus.MWC_WALLET_TYPE:
-						
-									// Set network type to testnet network type
-									networkType = Consensus.TESTNET_NETWORK_TYPE;
-									
-									// Break
-									break;
-							}
-							
-							// Break
-							break;
 					}
 				}
 				
@@ -170,12 +149,6 @@ class Consensus {
 			// Check wallet type
 			switch(walletType) {
 			
-				// MWC wallet type
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return MWC wallet text value
-					return Consensus.WALLET_MWC_TEXT_VALUE;
-				
 				// GRIN wallet type
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -201,12 +174,6 @@ class Consensus {
 				
 					// Check wallet type
 					switch(Consensus.getWalletType()) {
-					
-						// MWC wallet
-						case Consensus.MWC_WALLET_TYPE:
-						
-							// Return floonet network text value
-							return Consensus.NETWORK_FLOONET_TEXT_VALUE;
 					
 						// GRIN wallet
 						case Consensus.GRIN_WALLET_TYPE:
@@ -253,26 +220,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Check if is mainnet
-					if(isMainnet === true) {
-					
-						// Return false
-						return false;
-					}
-					
-					// Otherwise
-					else {
-					
-						// TODO Support no recent duplicate kernels
-						return false;
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -357,8 +304,7 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC or GRIN wallet
-				case Consensus.MWC_WALLET_TYPE:
+				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 		
 					// Return value number base
@@ -371,12 +317,6 @@ class Consensus {
 		
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return currency name
-					return "MWC";
 			
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
@@ -413,18 +353,11 @@ class Consensus {
 			}
 		}
 		
-		// MWC wallet type
-		static get MWC_WALLET_TYPE() {
-		
-			// Return MWC wallet type
-			return 0;
-		}
-		
 		// GRIN wallet type
 		static get GRIN_WALLET_TYPE() {
 		
-			// Return GRIN wallet type
-			return Consensus.MWC_WALLET_TYPE + 1;
+			// Return GRIN wallet type, the value every stored wallet and transaction record carries
+			return 1;
 		}
 		
 		// Mainnet network type
@@ -447,8 +380,7 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC or GRIN wallet
-				case Consensus.MWC_WALLET_TYPE:
+				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 		
 					// Return legacy header version
@@ -490,28 +422,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return BIP44 coin type
-							return 593;
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return BIP44 coin type
-							return 1;
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -542,28 +452,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return explorer kernel excess URL
-							return "https://explorer.mwc.mw/#k";
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return explorer kernel excess URL
-							return "https://explorer.floonet.mwc.mw/#k";
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -594,28 +482,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return explorer output commitment URL
-							return "https://explorer.mwc.mw/#o";
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return explorer output commitment URL
-							return "https://explorer.floonet.mwc.mw/#o";
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -653,28 +519,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return BIP39 wallet starting height
-							return 1239928;
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return BIP39 wallet starting height
-							return 1115028;
-					}
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -707,96 +551,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check if height is the first block height
-					if(height.isEqualTo(Consensus.FIRST_BLOCK_HEIGHT) === true)
-					
-						// Return genesis block reward
-						return new BigNumber("10000000041800000");
-					
-					// Otherwise check if height is less than the second block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 2)) === true)
-					
-						// Return reward during the first epoch range
-						return new BigNumber(2380952380);
-					
-					// Otherwise check if height is less than the third block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 3)) === true)
-					
-						// Return reward during the second epoch range
-						return new BigNumber(600000000);
-					
-					// Otherwise check if height is less than the fourth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 4)) === true)
-					
-						// Return reward during the third epoch range
-						return new BigNumber(450000000);
-					
-					// Otherwise check if height is less than the fifth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 5)) === true)
-					
-						// Return reward during the fourth epoch range
-						return new BigNumber(300000000);
-					
-					// Otherwise check if height is less than the sixth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 6)) === true)
-					
-						// Return reward during the fifth epoch range
-						return new BigNumber(250000000);
-					
-					// Otherwise check if height is less than the seventh block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 7)) === true)
-					
-						// Return reward during the sixth epoch range
-						return new BigNumber(200000000);
-					
-					// Otherwise check if height is less than the eighth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 8)) === true)
-					
-						// Return reward during the seventh epoch range
-						return new BigNumber(150000000);
-					
-					// Otherwise check if height is less than the ninth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 9)) === true)
-					
-						// Return reward during the eighth epoch range
-						return new BigNumber(100000000);
-					
-					// Otherwise check if height is less than the tenth block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 10)) === true)
-					
-						// Return reward during the ninth epoch range
-						return new BigNumber(50000000);
-					
-					// Otherwise check if height is less than the eleventh block offset
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 11)) === true)
-					
-						// Return reward during the tenth epoch range
-						return new BigNumber(25000000);
-					
-					// Otherwise check if height is less than the eleventh block offset plus the eleventh epoch duration
-					else if(height.isLessThan(Consensus.getEpochBlockOffset(isMainnet, 11).plus(Consensus.getEpochDuration(isMainnet, 11))) === true)
-					
-						// Return reward during the eleventh epoch range
-						return new BigNumber(10000000);
-					
-					// Otherwise check if height is equal to the eleventh block offset plus the eleventh epoch duration
-					else if(height.isEqualTo(Consensus.getEpochBlockOffset(isMainnet, 11).plus(Consensus.getEpochDuration(isMainnet, 11))) === true)
-					
-						// Return reward during the twelfth epoch range
-						return new BigNumber(2211980);
-					
-					// Otherwise
-					else
-					
-						// Return zero
-						return new BigNumber(0);
-					
-					// Break
-					break;
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 				
@@ -805,153 +559,11 @@ class Consensus {
 			}
 		}
 		
-		// Get epoch duration
-		static getEpochDuration(isMainnet, epoch) {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Check epoch
-					switch(epoch) {
-					
-						// One
-						case 1:
-						
-							// Return duration of first epoch
-							return 0;
-					
-						// Two
-						case 2:
-						
-							// Return duration of second epoch
-							return (isMainnet === true) ? 120 * Consensus.BLOCK_HEIGHT_DAY : Consensus.BLOCK_HEIGHT_DAY;
-						
-						// Three
-						case 3:
-						
-							// Return duration of third epoch
-							return (isMainnet === true) ? 60 * Consensus.BLOCK_HEIGHT_DAY : Consensus.BLOCK_HEIGHT_DAY;
-						
-						// Four
-						case 4:
-						
-							// Return duration of fourth epoch
-							return 120 * Consensus.BLOCK_HEIGHT_DAY;
-						
-						// Five
-						case 5:
-						
-							// Return duration of fifth epoch
-							return 180 * Consensus.BLOCK_HEIGHT_DAY;
-						
-						// Six
-						case 6:
-						
-							// Return duration of sixth epoch
-							return 180 * Consensus.BLOCK_HEIGHT_DAY;
-						
-						// Seven
-						case 7:
-						
-							// Return duration of seventh epoch
-							return Consensus.BLOCK_HEIGHT_YEAR;
-						
-						// Eight
-						case 8:
-						
-							// Return duration of eighth epoch
-							return Consensus.BLOCK_HEIGHT_YEAR;
-						
-						// Nine
-						case 9:
-						
-							// Return duration of ninth epoch
-							return 6 * Consensus.BLOCK_HEIGHT_YEAR;
-						
-						// Tenth
-						case 10:
-						
-							// Return duration of tenth epoch
-							return 10 * Consensus.BLOCK_HEIGHT_YEAR;
-						
-						// Eleven
-						case 11:
-						
-							// Return duration of eleventh epoch
-							return 876349148;
-					}
-			}
-		}
-		
-		// Get epoch block offset
-		static getEpochBlockOffset(isMainnet, epoch) {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Set offset to the C31 hard fork height
-					var offset = Consensus.getC31HardForkHeight(isMainnet);
-					
-					// Check if past second epoch range
-					if(epoch >= 2)
-					
-						// Add initial block duration to offset
-						offset = offset.plus((isMainnet === true) ? Consensus.BLOCK_HEIGHT_WEEK : Consensus.BLOCK_HEIGHT_DAY);
-					
-					// Go through all remaining epoch ranges
-					for(var i = 3; i <= epoch; ++i)
-					
-						// Add epoch's block duration to offset
-						offset = offset.plus(Consensus.getEpochDuration(isMainnet, i - 1));
-					
-					// Return offset
-					return offset;
-			}
-		}
-		
-		// Get C31 hard fork height
-		static getC31HardForkHeight(isMainnet) {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-		
-					// Return C31 hard fork height
-					return (isMainnet === true) ? new BigNumber(202500) : new BigNumber(270000);
-			}
-		}
-		
 		// Get header version
 		static getHeaderVersion(isMainnet, height) {
 		
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
-			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Check if height is less than the C31 hard fork height
-					if(height.isLessThan(Consensus.getC31HardForkHeight(isMainnet)) === true)
-
-						// Return legacy header version
-						return Consensus.LEGACY_HEADER_VERSION;
-					
-					// Otherwise
-					else
-					
-						// Return second header version
-						return Consensus.LEGACY_HEADER_VERSION.plus(1);
-					
-					// Break
-					break;
 			
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
@@ -1102,13 +714,6 @@ class Consensus {
 			return Consensus.MAINNET_NETWORK_TYPE;
 		}
 		
-		// Wallet MWC text value
-		static get WALLET_MWC_TEXT_VALUE() {
-		
-			// Return wallet MWC text value
-			return (typeof Language !== "undefined") ? Language.getDefaultTranslation('MimbleWimble Coin') : "MimbleWimble Coin";
-		}
-		
 		// Wallet GRIN value
 		static get WALLET_GRIN_TEXT_VALUE() {
 		
@@ -1121,13 +726,6 @@ class Consensus {
 		
 			// Return network mainnet text value
 			return (typeof Language !== "undefined") ? Language.getDefaultTranslation('Mainnet') : "Mainnet";
-		}
-		
-		// Network floonet value
-		static get NETWORK_FLOONET_TEXT_VALUE() {
-		
-			// Return network floonet text value
-			return (typeof Language !== "undefined") ? Language.getDefaultTranslation('Floonet') : "Floonet";
 		}
 		
 		// Network testnet value

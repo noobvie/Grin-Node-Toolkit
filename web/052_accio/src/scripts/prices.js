@@ -691,12 +691,6 @@ class Prices {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC wallet
-				case Consensus.MWC_WALLET_TYPE:
-				
-					// Return API currency ID
-					return "mimblewimblecoin";
-				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
 			

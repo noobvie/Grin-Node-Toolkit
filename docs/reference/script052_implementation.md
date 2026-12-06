@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-05 — the Epic Cash code paths left `src/` (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`; see *Deletion passes*). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -25,7 +25,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 | | |
 |---|---|
-| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
+| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths 2026-12-05 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
 | Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
 | Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) are verifiable in `052_lib_vendor.sh`; their only write-up is memory `project_web_wallet_051_vs_055` |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
@@ -985,18 +985,19 @@ the 195.
 - **This pin has no minified files.** All 252 `$files` entries are `"Minified" => FALSE`, so
   `getResource()` never rewrites a patched path to a `.min` variant our overlay did not
   produce. Worth re-checking after any upstream bump — it would silently bypass every patch.
-- **The MWC glyph font is no longer fetched.** *(The files were deleted 2026-12-04; the `.mwc`/`.epic` CSS rules stay until the MWC/Epic code that emits those classes goes.)* `fonts/mwc/` holds the MimbleWimble Coin
+- **The MWC glyph font is no longer fetched.** *(The files were deleted 2026-12-04, the `.epic` CSS rule with the Epic code on 2026-12-05; the `.mwc` rule stays until the MWC code that emits that class goes.)* `fonts/mwc/` holds the MimbleWimble Coin
   currency symbol, and only `language.js`'s `case Consensus.MWC_WALLET_TYPE` renders it, so the
   `<link rel="preload">` and its stylesheet were two round trips on every visit for a glyph
   nothing can produce. Deleting the font *files* and the `.mwc` rule in `styles/common.css` is
   still the third deletion pass; this only stops fetching them.
 - **`Consensus.WALLET_MWC_TEXT_VALUE` and `WALLET_GRIN_TEXT_VALUE` now both evaluate to
   "Grin"** (both are `getDefaultTranslation` calls, and the map rewrites the first). Harmless:
-  the only place they are distinguished is the `switch` in the unreachable
-  `getWalletTypeUpstream()`. Do not "fix" it by special-casing the map.
-- **`getWalletTypeUpstream()` is upstream's resolution logic, kept verbatim and unreachable.**
-  Deleting it would turn a one-block diff into a 100-line rewrite and make the next upstream
-  change to that logic unreviewable.
+  the only place they were distinguished was the `switch` in `getWalletTypeUpstream()`, deleted
+  2026-12-05. Do not "fix" it by special-casing the map.
+- **`getWalletTypeUpstream()` — deleted 2026-12-05.** It was upstream's resolution logic, kept
+  verbatim and unreachable so the diff against upstream stayed one block. Upstream is no longer
+  tracked, nothing called it, and it was the one place Epic was more than a `case` arm (see
+  *Deletion passes*).
 - **The wallet-type `<option>` value must stay `"1"`.** It is `Consensus.GRIN_WALLET_TYPE`, a
   consensus discriminator, not a menu index.
 - **`privacy_policy.txt` is now ours and makes factual claims about the gateway** — that the
@@ -1078,9 +1079,9 @@ MQS is **already dead in Grin mode**:
   introduced.**
 - `isValidAddressWithHost()` catches that fault and returns `false`. It could only ever return
   `false`.
-- `sendRequest` has exactly **one** caller, in `api.js`, inside `case Consensus.EPIC_WALLET_TYPE`.
-  All five of those switches set `sendAsMqs = false` by hand in their MWC/GRIN arms. It is
-  unreachable, not merely unused.
+- `sendRequest` has exactly **one** caller, in `api.js`, behind `sendAsMqs === false`. Every arm
+  that sets `sendAsMqs` sets it to `false` (the Epic arms, the only ones that could set it
+  `true`, were deleted 2026-12-05). It is unreachable, not merely unused.
 
 ### What is deliberately kept, and why removing it would have been the real bug
 
@@ -1974,8 +1975,8 @@ Tetris `<section>` in `index.html`; `Application`'s six `logo` calls. The SVG wo
 **Pass 3 — non-Grin fonts: MWC + Epic done 2026-12-04.** `fonts/mwc/`, `fonts/epic/` (6 files,
 2 templates). **`fonts/btc` and `fonts/eth` stay:** they are the BTC/ETH price glyphs
 (`case Prices.BITCOIN_CURRENCY_NAME` / `ETHEREUM_CURRENCY_NAME` in `scripts/language.js`), live
-for as long as prices are. The `.mwc` / `.epic` rules in `styles/common.css` stay until the
-MWC/Epic code that emits those classes is deleted.
+for as long as prices are. The `.epic` rule in `styles/common.css` went with the Epic code
+(2026-12-05); the `.mwc` rule stays until the MWC code that emits that class is deleted.
 
 **Also deleted 2026-12-04:** the update check (`scripts/check_for_updates.js`,
 `styles/check_for_updates.css`, its notice bar and its always-hidden setting row), the
@@ -2041,6 +2042,38 @@ wallets — removed, and how to port them back" (last commit holding it: `1f138b
 - **Translations:** 69 keys out of each translated catalog (535 left, parity holds): 61 that
   lost their last reference, the 7 Ledger model names the transports passed as translatable
   arguments, and `Hardware wallet support`, which nothing referenced.
+
+**The Epic Cash paths: deleted 2026-12-05.** Accio only ever runs as a Grin wallet:
+`Consensus.getWalletType()` returns `GRIN_WALLET_TYPE` and consults nothing else, the slate worker
+loads the same `consensus.js`, the settings select offers only Grin, and the wallet loader reads
+records by `[getWalletType(), network]`, so a stored wallet's own type is Grin too. Every Epic
+arm was therefore unreachable, and every deletion is one a Grin wallet never executed.
+
+- **What went:** all 72 `case Consensus.EPIC_WALLET_TYPE` labels in 13 scripts (`consensus.js`,
+  `api.js`, `slate.js`, `node.js`, `send_payment_section.js`, `wallet_section.js`, `crypto.js`,
+  `language.js`, `output.js`, `prices.js`, `protocol_handler.js`, `transaction_section.js`,
+  `unlocked.js`) — Epic's node list, explorer URLs, `web+epic*` protocol names, `epic-cash` price
+  id, emission, header versions, fees and V2/V3 slate rules. An arm with its own body went whole;
+  an Epic label sharing a body with MWC or Grin (`case MWC: case EPIC:`) lost only the label, and
+  the group's comment its "or EPIC". No arm fell through into Epic's, so no other wallet type's
+  path changed. Thirteen `switch` statements had Epic as their only case and did nothing for Grin:
+  two in `send_payment_section.js` (Epic's `address*amount*message` QR form and `epic:` URL
+  prefix — the first with the `if` that guarded it and the local `valueProcessed` nothing else
+  read), and the bodies of 11 Epic-only `Consensus` members (`getFirstHardForkHeight`, the four
+  `FOUNDATION_LEVY*` getters, the six block-era getters), which went with them.
+- **Also:** `Consensus.EPIC_WALLET_TYPE` and `WALLET_EPIC_TEXT_VALUE`; the unreachable
+  `getWalletTypeUpstream()` with the two statics only it read (`DEFAULT_WALLET_TYPE`, which carried
+  an `ACCIO PATCH` marker, and `WALLET_TYPE_LOCAL_STORAGE_NAME` — an old "Wallet Type" item in a
+  browser's local storage is simply never read); the `.epic` rule in `styles/common.css`; a
+  build-time note in `index.html` that pointed at a note deleted with the fonts.
+- **Kept:** `getReward()`'s `switch` now holds only its `default` arm (no dev tax) — the arm Grin
+  always took, left as written. Every MWC arm is untouched; after this pass every arm that sets
+  `sendAsMqs` sets it to `false`, so the MQS send arms behind it are dead and go with MQS.
+- **Proof:** the diff against the tree before (`5d4c873`), `--diff-algorithm=minimal`, adds 22
+  lines and every one is a comment (12 group comments, `getWalletType()`'s, one bullet in
+  `mqs.js`'s header); the acorn token streams lose tokens and gain none, in every file. No
+  identifier is newly free and no `Class.member` lost its static. Golden GREEN; no translation key
+  lost its last reference (`Epic Cash` was never a catalog key).
 
 ## Acceptance runs owed (S2)
 

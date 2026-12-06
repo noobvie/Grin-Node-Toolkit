@@ -498,15 +498,6 @@ class Output {
 						
 						// Break
 						break;
-					
-					// EPIC wallet
-					case Consensus.EPIC_WALLET_TYPE:
-					
-						// Set perform legacy check
-						var performLegacyCheck = true;
-						
-						// Break
-						break;
 				}
 			
 				// Check if performing legacy check

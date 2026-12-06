@@ -22,133 +22,17 @@ class Consensus {
 
 			// ACCIO PATCH — Accio is a Grin wallet, and only a Grin wallet.
 			//
-			// Answered before ANY of the resolution below, so local storage,
-			// the "Override Wallet Type" URL parameter and a stale saved value
-			// from an earlier visit can none of them select another chain. The
-			// wallet type is a consensus discriminator — HRP, emission, address
-			// type — so a caller that gets MWC here does not merely look wrong,
-			// it builds transactions for a different chain.
-			//
-			// Note what this deliberately does NOT do: it does not rename or
-			// remove Consensus.MWC_WALLET_TYPE. Those code paths stay intact
-			// and simply become unreachable, so `git log <PIN>..upstream` stays
-			// readable and the Grin path can never be confused with a
-			// mislabelled MWC one. Deleting them is S9+, one subsystem at a
-			// time (design §"Naming policy" layer 3).
+			// Nothing else is consulted, so local storage, the "Override Wallet
+			// Type" URL parameter and a stale saved value from an earlier visit
+			// can none of them select another chain. The wallet type is a
+			// consensus discriminator — HRP, emission, address type — so a
+			// caller that got MWC here would not merely look wrong, it would
+			// build transactions for a different chain. The MWC_WALLET_TYPE arms
+			// still in the tree are unreachable for that reason.
 			// Set consensus's wallet type, which web workers and anything
 			// reading the cached property still expect to be populated
 			Consensus.walletType = Consensus.GRIN_WALLET_TYPE;
 
-			// Return consensus's wallet type
-			return Consensus.walletType;
-		}
-
-		// Upstream's wallet type resolution, kept verbatim but unreachable.
-		// Not deleted: keeping it here is what makes the diff against upstream
-		// one added block instead of a 100-line rewrite, so a future upstream
-		// change to this logic is still reviewable.
-		static getWalletTypeUpstream() {
-
-			// Check if consensus's wallet type doesn't exist and common exists
-			if(typeof Consensus.walletType === "undefined" && typeof Common !== "undefined") {
-			
-				// Check if not not a web worker and local storage is usable
-				if((typeof self === "undefined" || typeof WorkerGlobalScope === "undefined" || self instanceof WorkerGlobalScope === false) && typeof localStorage !== "undefined") {
-		
-					// Get the saved wallet type
-					var walletType = localStorage.getItem(Consensus.WALLET_TYPE_LOCAL_STORAGE_NAME);
-					
-					// Check if wallet type doesn't exist or isn't valid
-					if(walletType === Common.INVALID_LOCAL_STORAGE_ITEM || Number.isNaN(parseInt(walletType, Common.DECIMAL_NUMBER_BASE)) === true) {
-					
-						// Set wallet type to the default wallet type
-						walletType = Consensus.DEFAULT_WALLET_TYPE;
-					}
-					
-					// Otherwise
-					else {
-					
-						// Get wallet type in the correct format
-						walletType = parseInt(walletType, Common.DECIMAL_NUMBER_BASE);
-						
-						// Check if the wallet type doesn't exist
-						if(walletType < Consensus.MWC_WALLET_TYPE || walletType > Consensus.EPIC_WALLET_TYPE) {
-						
-							// Set wallet type to the default wallet type
-							walletType = Consensus.DEFAULT_WALLET_TYPE;
-						}
-					}
-				}
-				
-				// Otherwise
-				else {
-				
-					// Set wallet type to the default wallet type
-					var walletType = Consensus.DEFAULT_WALLET_TYPE;
-				}
-			
-				// Get URL parameters
-				var urlParameters = Common.getUrlParameters();
-			
-				// Check if override wallet type exists
-				if(Consensus.OVERRIDE_WALLET_TYPE_URL_PARAMETER_NAME in urlParameters === true) {
-				
-					// Check override wallet type
-					switch(urlParameters[Consensus.OVERRIDE_WALLET_TYPE_URL_PARAMETER_NAME]) {
-					
-						// MWC wallet
-						case Consensus.WALLET_MWC_TEXT_VALUE:
-						
-							// Set wallet type to MWC wallet type
-							walletType = Consensus.MWC_WALLET_TYPE;
-							
-							// Break
-							break;
-						
-						// GRIN wallet
-						case Consensus.WALLET_GRIN_TEXT_VALUE:
-						
-							// Set wallet type to GRIN wallet type
-							walletType = Consensus.GRIN_WALLET_TYPE;
-							
-							// Break
-							break;
-						
-						// EPIC wallet
-						case Consensus.WALLET_EPIC_TEXT_VALUE:
-						
-							// Set wallet type to EPIC wallet type
-							walletType = Consensus.EPIC_WALLET_TYPE;
-							
-							// Break
-							break;
-					}
-				}
-				
-				// Check if not not a web worker and local storage is usable
-				if((typeof self === "undefined" || typeof WorkerGlobalScope === "undefined" || self instanceof WorkerGlobalScope === false) && typeof localStorage !== "undefined") {
-				
-					// Check if saved wallet type needs to be updated
-					if(walletType.toFixed() !== localStorage.getItem(Consensus.WALLET_TYPE_LOCAL_STORAGE_NAME)) {
-					
-						// Try
-						try {
-					
-							// Save wallet type in local storage
-							localStorage.setItem(Consensus.WALLET_TYPE_LOCAL_STORAGE_NAME, walletType.toFixed());
-						}
-						
-						// Catch errors
-						catch(error) {
-						
-						}
-					}
-				}
-				
-				// Set consensus's wallet type
-				Consensus.walletType = walletType;
-			}
-			
 			// Return consensus's wallet type
 			return Consensus.walletType;
 		}
@@ -237,9 +121,8 @@ class Consensus {
 							// Check wallet type
 							switch(Consensus.getWalletType()) {
 							
-								// MWC or EPIC wallet
+								// MWC wallet
 								case Consensus.MWC_WALLET_TYPE:
-								case Consensus.EPIC_WALLET_TYPE:
 						
 									// Set network type to testnet network type
 									networkType = Consensus.TESTNET_NETWORK_TYPE;
@@ -298,12 +181,6 @@ class Consensus {
 				
 					// Return GRIN wallet text value
 					return Consensus.WALLET_GRIN_TEXT_VALUE;
-				
-				// EPIC wallet type
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Return EPIC wallet text value
-					return Consensus.WALLET_EPIC_TEXT_VALUE;
 			}
 		}
 		
@@ -325,9 +202,8 @@ class Consensus {
 					// Check wallet type
 					switch(Consensus.getWalletType()) {
 					
-						// MWC or EPIC wallet
+						// MWC wallet
 						case Consensus.MWC_WALLET_TYPE:
-						case Consensus.EPIC_WALLET_TYPE:
 						
 							// Return floonet network text value
 							return Consensus.NETWORK_FLOONET_TEXT_VALUE;
@@ -350,47 +226,6 @@ class Consensus {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Check if height is the first block height
-					if(height.isEqualTo(Consensus.FIRST_BLOCK_HEIGHT) === true) {
-					
-						// Set dev tax to zero
-						var devTax = new BigNumber(0);
-					}
-					
-					// Otherwise check if height is in the first levy era
-					else if(height.isLessThanOrEqualTo(Consensus.FOUNDATION_LEVY_ERA_ONE) === true) {
-					
-						// Set dev tax to a ratio of the reward
-						var devTax = reward.multipliedBy(Consensus.FOUNDATION_LEVY[0]).dividedToIntegerBy(Consensus.FOUNDATION_LEVY_RATIO);
-					}
-					
-					// Otherwise
-					else {
-					
-						// Get levy index based on the height
-						var levyIndex = height.minus(Consensus.FOUNDATION_LEVY_ERA_ONE).minus(1).dividedToIntegerBy(Consensus.FOUNDATION_LEVY_ERA_TWO).plus(1);
-						
-						// Check if levy index exists
-						if(levyIndex < Consensus.FOUNDATION_LEVY["length"]) {
-						
-							// Set dev tax to a ratio of the reward
-							var devTax = reward.multipliedBy(Consensus.FOUNDATION_LEVY[levyIndex]).dividedToIntegerBy(Consensus.FOUNDATION_LEVY_RATIO);
-						}
-						
-						// Otherwise
-						else {
-						
-							// Set dev tax to zero
-							var devTax = new BigNumber(0);
-						}
-					}
-					
-					// Break
-					break;
-				
 				// Default
 				default:
 				
@@ -457,12 +292,6 @@ class Consensus {
 					
 					// Break
 					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Return false
-					return false;
 			}
 		}
 		
@@ -534,12 +363,6 @@ class Consensus {
 		
 					// Return value number base
 					return 1E9;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return value number base
-					return 1E8;
 			}
 		}
 		
@@ -560,12 +383,6 @@ class Consensus {
 				
 					// Return currency name
 					return "GRIN";
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Return currency name
-					return "EPIC";
 			}
 		}
 		
@@ -610,13 +427,6 @@ class Consensus {
 			return Consensus.MWC_WALLET_TYPE + 1;
 		}
 		
-		// EPIC wallet type
-		static get EPIC_WALLET_TYPE() {
-		
-			// Return EPIC wallet type
-			return Consensus.GRIN_WALLET_TYPE + 1;
-		}
-		
 		// Mainnet network type
 		static get MAINNET_NETWORK_TYPE() {
 		
@@ -643,12 +453,6 @@ class Consensus {
 		
 					// Return legacy header version
 					return new BigNumber(1);
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return legacy header version
-					return new BigNumber(6);
 			}
 		}
 		
@@ -729,28 +533,6 @@ class Consensus {
 					
 					// Break
 					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return BIP44 coin type
-							return 23000;
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return BIP44 coin type
-							return 1;
-					}
-					
-					// Break
-					break;
 			}
 		}
 		
@@ -784,28 +566,6 @@ class Consensus {
 				
 				// GRIN wallet
 				case Consensus.GRIN_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return no explorer URL
-							return Consensus.NO_EXPLORER_URL;
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return no explorer URL
-							return Consensus.NO_EXPLORER_URL;
-					}
-					
-					// Break
-					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
 				
 					// Check network type
 					switch(Consensus.getNetworkType()) {
@@ -877,28 +637,6 @@ class Consensus {
 					
 					// Break
 					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return explorer output commitment URL
-							return "https://explorer.epiccash.com/blockdetail/";
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return no explorer URL
-							return Consensus.NO_EXPLORER_URL;
-					}
-					
-					// Break
-					break;
 			}
 		}
 		
@@ -954,28 +692,6 @@ class Consensus {
 						
 							// Return BIP39 wallet starting height
 							return 1195819;
-					}
-					
-					// Break
-					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-						
-							// Return BIP39 wallet starting height
-							return 1943415;
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return BIP39 wallet starting height
-							return 0;
 					}
 					
 					// Break
@@ -1086,79 +802,6 @@ class Consensus {
 				
 					// Return block reward
 					return new BigNumber("60000000000");
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check if is mainnet
-					if(isMainnet === true) {
-						
-						// Check if height is the first block era
-						if(height.isLessThanOrEqualTo(Consensus.FIRST_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the first block era
-							return new BigNumber("1600000000");
-						}
-						
-						// Otherwise check if height is the second block era
-						else if(height.isLessThanOrEqualTo(Consensus.SECOND_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the second block era
-							return new BigNumber("800000000");
-						}
-						
-						// Otherwise check if height is the third block era
-						else if(height.isLessThanOrEqualTo(Consensus.THIRD_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the third block era
-							return new BigNumber("400000000");
-						}
-						
-						// Otherwise check if height is the fourth block era
-						else if(height.isLessThanOrEqualTo(Consensus.FOURTH_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the fourth block era
-							return new BigNumber("200000000");
-						}
-						
-						// Otherwise check if height is the fifth block era
-						else if(height.isLessThanOrEqualTo(Consensus.FIFTH_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the fifth block era
-							return new BigNumber("100000000");
-						}
-						
-						// Otherwise
-						else {
-						
-							// Get height after fifth era
-							var heightAfterFifthEra = height.minus(Consensus.FIFTH_BLOCK_ERA_HEIGHT + 1);
-							
-							// Return reward during current era
-							return (new BigNumber("15625000")).dividedToIntegerBy((new BigNumber(2)).exponentiatedBy(heightAfterFifthEra.dividedToIntegerBy(Consensus.SIXTH_AND_UP_BLOCK_ERA_INTERVAL)));
-						}
-					}
-						
-					// Otherwise
-					else {
-						
-						// Check if height is the first block era
-						if(height.isLessThanOrEqualTo(Consensus.FIRST_BLOCK_ERA_HEIGHT) === true) {
-						
-							// Return reward during the first block era
-							return new BigNumber("1600000000");
-						}
-						
-						// Otherwise
-						else {
-						
-							// Return reward during the second block era
-							return new BigNumber("800000000");
-						}
-					}
-					
-					// Break
-					break;
 			}
 		}
 		
@@ -1365,38 +1008,6 @@ class Consensus {
 					
 					// Break
 					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check if height is less than the first hard fork height
-					if(height.isLessThan(Consensus.getFirstHardForkHeight(isMainnet)) === true)
-
-						// Return legacy header version
-						return Consensus.LEGACY_HEADER_VERSION;
-					
-					// Otherwise
-					else
-					
-						// Return second header version
-						return Consensus.LEGACY_HEADER_VERSION.plus(1);
-					
-					// Break
-					break;
-			}
-		}
-		
-		// Get first hard fork height
-		static getFirstHardForkHeight(isMainnet) {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return first hard fork height
-					return (isMainnet === true) ? new BigNumber(9000000) : new BigNumber(25800);
 			}
 		}
 		
@@ -1484,71 +1095,6 @@ class Consensus {
 			}
 		}
 		
-		// Foundation levy era one
-		static get FOUNDATION_LEVY_ERA_ONE() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return foundation levy era one
-					return 120 * Consensus.BLOCK_HEIGHT_DAY;
-			}
-		}
-		
-		// Foundation levy era two
-		static get FOUNDATION_LEVY_ERA_TWO() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return foundation levy era two
-					return 365 * Consensus.BLOCK_HEIGHT_DAY;
-			}
-		}
-		
-		// Foundation levy ratio
-		static get FOUNDATION_LEVY_RATIO() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return foundation levy ratio
-					return 10000;
-			}
-		}
-		
-		// Foundation levy
-		static get FOUNDATION_LEVY() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return foundation levy
-					return [888, 777, 666, 555, 444, 333, 222, 111, 111];
-			}
-		}
-		
-		// Default Wallet type
-		static get DEFAULT_WALLET_TYPE() {
-
-			// ACCIO PATCH — Grin, not MWC. getWalletType() above already makes
-			// this unreachable for its own resolution, but the constant is read
-			// elsewhere and a wrong value here would be a silent chain mismatch.
-			return Consensus.GRIN_WALLET_TYPE;
-		}
-		
 		// Default network type
 		static get DEFAULT_NETWORK_TYPE() {
 		
@@ -1568,13 +1114,6 @@ class Consensus {
 		
 			// Return wallet GRIN text value
 			return (typeof Language !== "undefined") ? Language.getDefaultTranslation('Grin') : "Grin";
-		}
-		
-		// Wallet EPIC value
-		static get WALLET_EPIC_TEXT_VALUE() {
-		
-			// Return wallet EPIC text value
-			return (typeof Language !== "undefined") ? Language.getDefaultTranslation('Epic Cash') : "Epic Cash";
 		}
 		
 		// Network mainnet value
@@ -1610,97 +1149,6 @@ class Consensus {
 		
 			// Return override network type URL parameter name
 			return "Override Network Type";
-		}
-		
-		// First block era height
-		static get FIRST_BLOCK_ERA_HEIGHT() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return first block era height
-					return 334 * Consensus.BLOCK_HEIGHT_DAY;
-			}
-		}
-		
-		// Second block era height
-		static get SECOND_BLOCK_ERA_HEIGHT() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return second block era height
-					return 470 * Consensus.BLOCK_HEIGHT_DAY + Consensus.FIRST_BLOCK_ERA_HEIGHT;
-			}
-		}
-		
-		// Third block era height
-		static get THIRD_BLOCK_ERA_HEIGHT() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return third block era height
-					return 601 * Consensus.BLOCK_HEIGHT_DAY + Consensus.SECOND_BLOCK_ERA_HEIGHT;
-			}
-		}
-		
-		// Fourth block era height
-		static get FOURTH_BLOCK_ERA_HEIGHT() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return fourth block era height
-					return 800 * Consensus.BLOCK_HEIGHT_DAY + Consensus.THIRD_BLOCK_ERA_HEIGHT;
-			}
-		}
-		
-		// Fifth block era height
-		static get FIFTH_BLOCK_ERA_HEIGHT() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return fifth block era height
-					return 1019 * Consensus.BLOCK_HEIGHT_DAY + Consensus.FOURTH_BLOCK_ERA_HEIGHT;
-			}
-		}
-		
-		// Sixth and up block era interval
-		static get SIXTH_AND_UP_BLOCK_ERA_INTERVAL() {
-		
-			// Check wallet type
-			switch(Consensus.getWalletType()) {
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return sixth and up block era interval
-					return 1460 * Consensus.BLOCK_HEIGHT_DAY;
-			}
-		}
-		
-		// Wallet type local storage name
-		static get WALLET_TYPE_LOCAL_STORAGE_NAME() {
-		
-			// Return wallet type local storage name
-			return "Wallet Type";
 		}
 		
 		// Network type local storage name

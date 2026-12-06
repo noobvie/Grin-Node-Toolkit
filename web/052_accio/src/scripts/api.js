@@ -748,46 +748,6 @@ class Api {
 																			
 																			// Break
 																			break;
-																			
-																		// EPIC wallet
-																		case Consensus.EPIC_WALLET_TYPE:
-																		
-																			// Get emoji text
-																			var emojiText = serializedSlateSlatepackOrEmojiText;
-																		
-																			// Try
-																			try {
-																			
-																				// Get slate from the emoji text
-																				var slate = JSONBigNumber.parse(Emoji.decode(emojiText));
-																			}
-																			
-																			// Catch errors
-																			catch(error) {
-																			
-																				// Reject JSON-RPC invalid parameters error response
-																				reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Decoding failed')));
-																				
-																				// Return
-																				return;
-																			}
-																			
-																			// Check if slate is a serialized slate
-																			if(Object.isObject(slate) === true) {
-																			
-																				// Resolve slate
-																				resolve(slate);
-																			}
-															
-																			// Otherwise
-																			else {
-																			
-																				// Reject JSON-RPC invalid parameters error response
-																				reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																			}
-																			
-																			// Break
-																			break;
 																	}
 																}
 																
@@ -1136,9 +1096,8 @@ class Api {
 																														// Check wallet type
 																														switch(Consensus.getWalletType()) {
 																														
-																															// MWC or EPIC wallet
+																															// MWC wallet
 																															case Consensus.MWC_WALLET_TYPE:
-																															case Consensus.EPIC_WALLET_TYPE:
 																													
 																																// Return getting Tor proof address
 																																return wallet.getTorProofAddress().then(function(proofAddress) {
@@ -1289,52 +1248,6 @@ class Api {
 																																	
 																																		// Return getting Slatepack proof address
 																																		return wallet.getSlatepackProofAddress().then(function(proofAddress) {
-																																		
-																																			// Check if cancel didn't occur
-																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																		
-																																				// Resolve proof address
-																																				resolve(proofAddress);
-																																			}
-																																			
-																																			// Otherwise
-																																			else {
-																																			
-																																				// Reject JSON-RPC internal error error response
-																																				reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																			}
-																																		
-																																		// Catch errors
-																																		}).catch(function(error) {
-																																		
-																																			// Reject JSON-RPC internal error error response
-																																			reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																		});
-																																	
-																																	// Default
-																																	default:
-																																	
-																																		// Reject JSON-RPC invalid parameters error response
-																																		reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																		
-																																		// Break
-																																		break;
-																																}
-																																
-																																// Break
-																																break;
-																															
-																															// EPIC wallet
-																															case Consensus.EPIC_WALLET_TYPE:
-																											
-																																// Check receiver address length
-																																switch(slate.getReceiverAddress()["length"]) {
-																																
-																																	// Tor address length
-																																	case Tor.ADDRESS_LENGTH:
-																																	
-																																		// Return getting Tor proof address
-																																		return wallet.getTorProofAddress().then(function(proofAddress) {
 																																		
 																																			// Check if cancel didn't occur
 																																			if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -2045,29 +1958,6 @@ class Api {
 																																							
 																																							// Break
 																																							break;
-																																						
-																																						// EPIC wallet
-																																						case Consensus.EPIC_WALLET_TYPE:
-																																						
-																																							// Check if a emoji text is provided
-																																							if(typeof data["params"][Api.RECEIVE_TRANSACTION_SLATE_PARAMETER_INDEX] === "string") {
-																																							
-																																								// Get emoji text from serialized slate
-																																								var emojiText = Emoji.encode(JSONBigNumber.stringify(serializedSlate));
-																																								
-																																								// Resolve emoji text
-																																								resolve(emojiText);
-																																							}
-																																							
-																																							// Otherwise
-																																							else {
-																																						
-																																								// Resolve the serialized slate
-																																								resolve(serializedSlate);
-																																							}
-																																							
-																																							// Break
-																																							break;
 																																					}
 																																				}
 																																				
@@ -2228,52 +2118,6 @@ class Api {
 																																										break;
 																																								}
 																																							
-																																								// Break
-																																								break;
-																																							
-																																							// EPIC wallet
-																																							case Consensus.EPIC_WALLET_TYPE:
-																																			
-																																								// Check receiver address length
-																																								switch(slate.getReceiverAddress()["length"]) {
-																																								
-																																									// Tor address length
-																																									case Tor.ADDRESS_LENGTH:
-																																									
-																																										// Return wallet building Tor payment proof
-																																										return wallet.buildTorPaymentProof(slate.getAmount(), excess, slate.getSenderAddress()).then(function(paymentProof) {
-																																										
-																																											// Check if cancel didn't occur
-																																											if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																																										
-																																												// Resolve payment proof
-																																												resolve(paymentProof);
-																																											}
-																																											
-																																											// Otherwise
-																																											else {
-																																											
-																																												// Reject JSON-RPC internal error error response
-																																												reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																											}
-																																										
-																																										// Catch errors
-																																										}).catch(function(error) {
-																																										
-																																											// Reject JSON-RPC internal error error response
-																																											reject(JsonRpc.createErrorResponse(JsonRpc.INTERNAL_ERROR_ERROR, data));
-																																										});
-																																									
-																																									// Default
-																																									default:
-																																									
-																																										// Reject JSON-RPC invalid parameters error response
-																																										reject(JsonRpc.createErrorResponse(JsonRpc.INVALID_PARAMETERS_ERROR, data, Language.getDefaultTranslation('Unsupported features')));
-																																										
-																																										// Break
-																																										break;
-																																								}
-																																								
 																																								// Break
 																																								break;
 																																						}
@@ -2727,9 +2571,8 @@ class Api {
 																// Check wallet type
 																switch(Consensus.getWalletType()) {
 																
-																	// MWC or EPIC wallet
+																	// MWC wallet
 																	case Consensus.MWC_WALLET_TYPE:
-																	case Consensus.EPIC_WALLET_TYPE:
 															
 																		// Return wallet getting Tor proof address
 																		return wallet.getTorProofAddress().then(function(proofAddress) {
@@ -3520,15 +3363,6 @@ class Api {
 									
 										// Break
 										break;
-								
-									// EPIC wallet
-									case Consensus.EPIC_WALLET_TYPE:
-									
-										// Set send as MQS to if the URL is an MQS address with host
-										var sendAsMqs = Mqs.isValidAddressWithHost(url, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE) === true;
-										
-										// Break
-										break;
 								}
 								
 								// Check if not sending as file or as MQS
@@ -3537,9 +3371,8 @@ class Api {
 									// Check wallet type
 									switch(Consensus.getWalletType()) {
 									
-										// MWC or EPIC wallet
+										// MWC wallet
 										case Consensus.MWC_WALLET_TYPE:
-										case Consensus.EPIC_WALLET_TYPE:
 								
 											// Initialize error occurred
 											var errorOccurred = false;
@@ -3842,89 +3675,6 @@ class Api {
 															
 															// Break
 															break;
-														
-														// EPIC wallet
-														case Consensus.EPIC_WALLET_TYPE:
-														
-															// Initialize error occurred
-															var errorOccurred = false;
-														
-															// Try
-															try {
-															
-																// Get receiver's public key from URL
-																var receiverPublicKey = Tor.torAddressToPublicKey(url);
-															}
-															
-															// Catch errors
-															catch(error) {
-															
-																// Set error occurred
-																errorOccurred = true;
-															}
-															
-															// Check if an error didn't occur
-															if(errorOccurred === false) {
-														
-																// Resolve the receiver's public key as a Tor address
-																resolve(Tor.publicKeyToTorAddress(receiverPublicKey));
-															}
-															
-															// Otherwise
-															else {
-															
-																// Set use proof address to if version three slates are supported
-																var useProofAddress = compatibleSlateVersions.indexOf("V" + Slate.VERSION_THREE.toFixed()) !== Common.INDEX_NOT_FOUND;
-																
-																// Check if using proof address
-																if(useProofAddress === true) {
-											
-																	// Return getting proof address
-																	return self.getProofAddress(receiverUrl, wallet.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, sendAsFile, cancelOccurred).then(function(receiverAddress) {
-																	
-																		// Check if cancel didn't occur
-																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																		
-																			// Resolve receiver address
-																			resolve(receiverAddress);
-																		}
-																		
-																		// Otherwise
-																		else {
-																		
-																			// Reject canceled error
-																			reject(Common.CANCELED_ERROR);
-																		}
-																		
-																	// Catch errors
-																	}).catch(function(error) {
-																	
-																		// Check if cancel didn't occur
-																		if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																		
-																			// Reject error
-																			reject(error);
-																		}
-																		
-																		// Otherwise
-																		else {
-																		
-																			// Reject canceled error
-																			reject(Common.CANCELED_ERROR);
-																		}
-																	});
-																}
-																
-																// Otherwise
-																else {
-																
-																	// Resolve no proof address
-																	resolve(Api.NO_PROOF_ADDRESS);
-																}
-															}
-															
-															// Break
-															break;
 													}
 												}
 												
@@ -4060,44 +3810,6 @@ class Api {
 																		
 																			// Return wallet getting Slatepack proof address
 																			return wallet.getSlatepackProofAddress().then(function(senderAddress) {
-																			
-																				// Check if cancel didn't occur
-																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																			
-																					// resolve sender address
-																					resolve(senderAddress);
-																				}
-																				
-																				// Otherwise
-																				else {
-																				
-																					// Reject canceled error
-																					reject(Common.CANCELED_ERROR);
-																				}
-																			
-																			// Catch errors
-																			}).catch(function(error) {
-																			
-																				// Check if cancel didn't occur
-																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-																				
-																					// Reject error
-																					reject(Message.createText(Language.getDefaultTranslation('Creating slate failed.')));
-																				}
-																				
-																				// Otherwise
-																				else {
-																				
-																					// Reject canceled error
-																					reject(Common.CANCELED_ERROR);
-																				}
-																			});
-																		
-																		// EPIC wallet
-																		case Consensus.EPIC_WALLET_TYPE:
-																
-																			// Return wallet getting Tor proof address
-																			return wallet.getTorProofAddress().then(function(senderAddress) {
 																			
 																				// Check if cancel didn't occur
 																				if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
@@ -5910,12 +5622,6 @@ class Api {
 				
 					// Return default base fee
 					return new BigNumber(Consensus.VALUE_NUMBER_BASE).dividedToIntegerBy(100).dividedToIntegerBy(20);
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-		
-					// Return default base fee
-					return new BigNumber(Consensus.VALUE_NUMBER_BASE).dividedToIntegerBy(1000);
 			}
 		}
 		
@@ -6009,15 +5715,6 @@ class Api {
 								// Clear send as MQS
 								var sendAsMqs = false;
 							
-								// Break
-								break;
-						
-							// EPIC wallet
-							case Consensus.EPIC_WALLET_TYPE:
-							
-								// Set send as MQS to if the URL is an MQS address with host
-								var sendAsMqs = Mqs.isValidAddressWithHost(url, isMainnet) === true;
-								
 								// Break
 								break;
 						}
@@ -6222,15 +5919,6 @@ class Api {
 							
 								// Break
 								break;
-						
-							// EPIC wallet
-							case Consensus.EPIC_WALLET_TYPE:
-							
-								// Set send as MQS to if the URL is an MQS address with host
-								var sendAsMqs = Mqs.isValidAddressWithHost(url, isMainnet) === true;
-								
-								// Break
-								break;
 						}
 						
 						// Check if not sending to MQS address
@@ -6374,48 +6062,6 @@ class Api {
 														return;
 												}
 												
-												// Break
-												break;
-											
-											// EPIC wallet
-											case Consensus.EPIC_WALLET_TYPE:
-										
-												// Check proof address's length
-												switch(proofAddress["length"]) {
-												
-													// Tor address length
-													case Tor.ADDRESS_LENGTH:
-													
-														// Try
-														try {
-														
-															// Get public key from proof address
-															Tor.torAddressToPublicKey(proofAddress);
-														}
-														
-														// Catch errors
-														catch(error) {
-														
-															// Reject unsupported response
-															reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-															
-															// Return
-															return;
-														}
-													
-														// Break
-														break;
-													
-													// Default
-													default:
-													
-														// Reject unsupported response
-														reject(Message.createText(Language.getDefaultTranslation('Unsupported response from the recipient.')));
-														
-														// Return
-														return;
-												}
-											
 												// Break
 												break;
 										}
@@ -6730,15 +6376,6 @@ class Api {
 												
 													// Break
 													break;
-											
-												// EPIC wallet
-												case Consensus.EPIC_WALLET_TYPE:
-												
-													// Set send as MQS to if the URL is an MQS address with host
-													var sendAsMqs = Mqs.isValidAddressWithHost(url, isMainnet) === true;
-													
-													// Break
-													break;
 											}
 											
 											// Check if not sending to MQS address
@@ -6773,28 +6410,6 @@ class Api {
 															null
 														];
 													
-														// Break
-														break;
-												
-													// EPIC wallet
-													case Consensus.EPIC_WALLET_TYPE:
-													
-														// Set parameters
-														var parameters = [
-												
-															// Slate
-															encodedSlate,
-															
-															// Destination account name
-															null,
-															
-															// Message
-															null,
-															
-															// Address from
-															null
-														];
-														
 														// Break
 														break;
 												}
@@ -7533,15 +7148,6 @@ class Api {
 													
 													// break
 													break;
-												
-												// EPIC wallet
-												case Consensus.EPIC_WALLET_TYPE:
-												
-													// Set expecting Slatepack
-													var expectingSlatepack = false;
-													
-													// Break
-													break;
 											}
 										
 											// Check if a Slatepack is received and it should have been
@@ -8115,12 +7721,6 @@ class Api {
 				
 					// Return receive transaction parameters length
 					return 3;
-			
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Return receive transaction parameters length
-					return 4;
 			}
 		}
 		

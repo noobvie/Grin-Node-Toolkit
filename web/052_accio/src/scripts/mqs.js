@@ -40,10 +40,9 @@ class Mqs {
 	//     throw; they now throw upstream's own strings instead of a TypeError.
 	//   • isValidAddressWithHost() catches that fault and returns false. It
 	//     could only ever return false; it now says so in one line.
-	//   • sendRequest() is called from exactly one place — api.js, inside
-	//     `case Consensus.EPIC_WALLET_TYPE`. Every MWC/GRIN arm of those five
-	//     switches sets `sendAsMqs = false` by hand. It is unreachable, not
-	//     merely unused.
+	//   • sendRequest() is called from exactly one place in api.js, behind
+	//     `sendAsMqs === false`, and every arm that sets `sendAsMqs` sets it to
+	//     false. It is unreachable, not merely unused.
 	//
 	// So every reachable call site sees the same outcome it saw before, at every
 	// one of the 36 references. What is gone is the transport behind them.

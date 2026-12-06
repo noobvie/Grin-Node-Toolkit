@@ -128,28 +128,6 @@ class ProtocolHandler {
 					
 					// Break
 					break;
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-				
-					// Check network type
-					switch(Consensus.getNetworkType()) {
-					
-						// Mainnet network
-						case Consensus.MAINNET_NETWORK_TYPE:
-		
-							// Return protocols prefix
-							return "web+epic";
-						
-						// Testnet network
-						case Consensus.TESTNET_NETWORK_TYPE:
-						
-							// Return protocols prefix
-							return "web+epicfloonet";
-					}
-					
-					// Break
-					break;
 			}
 		}
 		

@@ -25,7 +25,7 @@ no marker; the table records them instead.
 | `styles/accio.css` | ✅ | **added, not replaced.** "Orbital Dawn" — the Accio theme. Loaded last so it beats upstream's colours on source order; nothing in `styles/` is edited, so the upstream diff stays readable |
 | `scripts/about_section.js` | ✅ | our source-code and contact links |
 | ~~`scripts/check_for_updates.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with its stylesheet, notice bar and setting. It was: our repository; the standalone no longer checks |
-| `scripts/consensus.js` | ✅ | Grin forced as the wallet type, before any override |
+| `scripts/consensus.js` | ✅ | Grin is the wallet type and nothing else is consulted. Upstream's resolution (`getWalletTypeUpstream()`, with the `DEFAULT_WALLET_TYPE` patch and its marker) and every Epic arm were **deleted 2026-12-05** (rebuild P7); the MWC arms are still in the file, unreachable |
 | `scripts/language.js` | ✅ | client twin of the brand map |
 | ~~`scripts/logo.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with `tetris.js`, glMatrix, `models/`, `shaders/` and their stylesheets. It was: the 3D MWC mark never initialises |
 | `scripts/mqs.js` | ✅ | S9 pass 1 — the MQS transport reduced to its external surface |

@@ -553,9 +553,8 @@ class Crypto {
 							reject(error);
 						});
 					
-					// GRIN or EPIC wallet
+					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
-					case Consensus.EPIC_WALLET_TYPE:
 					
 						// Create child identifier
 						var childIdentifier = new Identifier().getChild();

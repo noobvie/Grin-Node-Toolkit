@@ -1565,9 +1565,8 @@ class WalletSection extends Section {
 						// Check wallet's type
 						switch(wallet.getWalletType()) {
 						
-							// MWC or EPIC wallet
+							// MWC wallet
 							case Consensus.MWC_WALLET_TYPE:
-							case Consensus.EPIC_WALLET_TYPE:
 					
 								// Return getting the wallet's Tor proof address
 								return wallet.getTorProofAddress().then(function(proofAddress) {
@@ -2175,28 +2174,6 @@ class WalletSection extends Section {
 									null
 								];
 							
-								// Break
-								break;
-						
-							// EPIC wallet
-							case Consensus.EPIC_WALLET_TYPE:
-							
-								// Set parameters
-								var parameters = [
-							
-									// Slate
-									slate,
-									
-									// Destination account name
-									null,
-									
-									// Message
-									null,
-									
-									// Address from
-									null
-								];
-								
 								// Break
 								break;
 						}

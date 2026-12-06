@@ -3303,9 +3303,8 @@ class Unlocked {
 			// Check wallet type
 			switch(Consensus.getWalletType()) {
 			
-				// MWC or EPIC wallet
+				// MWC wallet
 				case Consensus.MWC_WALLET_TYPE:
-				case Consensus.EPIC_WALLET_TYPE:
 		
 					// Return whale amount threshold
 					return 10000;

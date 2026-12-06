@@ -938,12 +938,6 @@ class Language {
 												
 																// Return currency symbol and encode it if specified
 																return (encodeHtml === false) ? Consensus.CURRENCY_NAME : ("<span class=\"grin\">" + Common.htmlEncode(Consensus.CURRENCY_NAME) + "</span>");
-															
-															// EPIC wallet
-															case Consensus.EPIC_WALLET_TYPE:
-												
-																// Return currency symbol and encode it if specified
-																return (encodeHtml === false) ? Consensus.CURRENCY_NAME : ("<span class=\"epic\">" + Common.htmlEncode(Consensus.CURRENCY_NAME) + "</span>");
 														}
 														
 														// Break

@@ -559,36 +559,6 @@ class Node {
 						
 						// Break
 						break;
-					
-					// EPIC wallet
-					case Consensus.EPIC_WALLET_TYPE:
-					
-						// Check if mainnet
-						if(isMainnet === true) {
-				
-							// Return addresses
-							return [
-							
-								// Addresses
-								"https://node.epiccash.com:3413",
-								"https://node.epicnet.us:3413"
-							];
-						}
-						
-						// Otherwise
-						else {
-						
-							// Return addresses
-							return [
-							
-								// Addresses
-								// TODO This node doesn't exist yet (https://github.com/EpicCash/epic/blob/master/servers/src/epic/seed.rs#L39)
-								"https://floonet.epiccash.com:13413"
-							];
-						}
-						
-						// Break
-						break;
 				}
 			}
 			
@@ -1714,12 +1684,6 @@ class Node {
 			
 					// Return minimum compatible node version
 					return "5.0.1";
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-			
-					// Return minimum compatible node version
-					return "3.3.2";
 			}
 		}
 		
@@ -2792,12 +2756,6 @@ class Node {
 			
 					// Return username
 					return "grin";
-				
-				// EPIC wallet
-				case Consensus.EPIC_WALLET_TYPE:
-			
-					// Return username
-					return "epic";
 			}
 		}
 		
@@ -2816,9 +2774,8 @@ class Node {
 						// Return secret
 						return "11ne3EAUtOXVKwhxm84U";
 					
-					// GRIN or EPIC wallet
+					// GRIN wallet
 					case Consensus.GRIN_WALLET_TYPE:
-					case Consensus.EPIC_WALLET_TYPE:
 				
 						// Return secret
 						return Node.NO_SECRET;

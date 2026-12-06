@@ -73,7 +73,10 @@ No change to this product may break these.
 - **Every `Slate` object is V4; the one other slate version in the tree is passed explicitly.** A
   new slate takes `minimumCompatibleVersion()` (V4), `reset()` sets V4, and `unserialize()` rejects
   any version outside `Slate.SUPPORTED_VERSIONS` (V4 only) before it branches; nothing outside
-  `slate.js` writes a slate's version, and the slate worker builds through the same constructor.
+  `slate.js` writes a slate's version. The slate worker parses through the same constructor;
+  `Common.unserializeObject` (every other worker message, both directions) bypasses the
+  constructor but only copies the fields of a slate the constructor built, so it carries V4 and
+  never sets a version — reviving a slate from anywhere else would need its own version check.
   So no V2/V3 or compact "Slatepack" slate format is left. But the component serializers also take
   a version argument, and one caller passes one: `Api.COINBASE_SLATE_VERSION` (V2), in the mining
   API's `build_coinbase` answer (behind the "Enable mining API" setting, not behind any wallet

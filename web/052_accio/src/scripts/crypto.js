@@ -732,13 +732,6 @@ class Crypto {
 			return 64;
 		}
 		
-		// Maximum message hash signature length
-		static get MAXIMUM_MESSAGE_HASH_SIGNATURE_LENGTH() {
-		
-			// Return maximum message hash signature length
-			return 72;
-		}
-		
 		// Nonce length
 		static get NONCE_LENGTH() {
 		

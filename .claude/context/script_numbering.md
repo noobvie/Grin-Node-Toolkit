@@ -80,7 +80,8 @@ scripts/
        don't patch: pass 1 kept Mqs's 5-symbol external surface because
        `Slate.compactProofAddress` switches on `Mqs.ADDRESS_LENGTH` on the slatepack
        ENCODE path, un-gated — deleting the file would ReferenceError on every send
-       with a payment proof. A removal must never change how a slate is READ.
+       with a payment proof. mqs.js went only when that compact format went (P8b,
+       2026-12-06). A removal must never change how a slate is READ.
        The overlay's departures from upstream still carry `ACCIO PATCH` markers in
        src/ (R8 found an unmarked one beaconing to api.github.com from the
        "offline" standalone — markers are why). ⚠ Branding: the catalogs are stored branded; scripts/language.js

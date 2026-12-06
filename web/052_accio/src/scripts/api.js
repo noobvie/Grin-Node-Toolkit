@@ -854,12 +854,6 @@ class Api {
 																			// Check if slate's sender address length
 																			switch(slate.getSenderAddress()["length"]) {
 																			
-																				// MQS address length
-																				case Mqs.ADDRESS_LENGTH:
-																					
-																					// Break
-																					break;
-																				
 																				// Tor address length
 																				case Tor.ADDRESS_LENGTH:
 																				
@@ -889,12 +883,6 @@ class Api {
 																			// Check if slate's receiver address length
 																			switch(slate.getReceiverAddress()["length"]) {
 																			
-																				// MQS address length
-																				case Mqs.ADDRESS_LENGTH:
-																				
-																					// Break
-																					break;
-																				
 																				// Tor address length
 																				case Tor.ADDRESS_LENGTH:
 																				
@@ -3345,9 +3333,6 @@ class Api {
 														
 															// Check if cancel didn't occur
 															if(cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) {
-															
-																// Set use Tor proof address to if version three B or Slatepack slates are supported
-																var useTorProofAddress = compatibleSlateVersions.indexOf("V" + Slate.VERSION_THREE.toFixed() + "B") !== Common.INDEX_NOT_FOUND || compatibleSlateVersions.indexOf(Slate.VERSION_SLATEPACK) !== Common.INDEX_NOT_FOUND;
 															
 																// Check if proof address is supported by the receiver
 																if(receiverAddress !== Api.NO_PROOF_ADDRESS) {

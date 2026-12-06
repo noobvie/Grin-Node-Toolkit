@@ -19,7 +19,6 @@ importScripts(".{{res.js "./scripts/bit_reader.js"}}");
 importScripts(".{{res.js "./scripts/bit_writer.js"}}");
 importScripts(".{{res.js "./scripts/crypto.js"}}");
 importScripts(".{{res.js "./scripts/tor.js"}}");
-importScripts(".{{res.js "./scripts/mqs.js"}}");
 importScripts(".{{res.js "./scripts/slatepack.js"}}");
 importScripts(".{{res.js "./scripts/uuid.js"}}");
 importScripts(".{{res.js "./scripts/hash.js"}}");

@@ -74,20 +74,6 @@ class SlateInput {
 			// Check slate's version
 			switch((slateVersion instanceof BigNumber === true) ? slateVersion.toFixed() : slateVersion) {
 			
-				// Version two and three
-				case Slate.VERSION_TWO.toFixed():
-				case Slate.VERSION_THREE.toFixed():
-		
-					// Return serialized slate input
-					return {
-					
-						// Features
-						"features": SlateInput.featuresToText(this.getFeatures()),
-						
-						// Commit
-						"commit": Common.toHexString(this.getCommit())
-					};
-				
 				// Version four
 				case Slate.VERSION_FOUR.toFixed():
 				
@@ -234,33 +220,6 @@ class SlateInput {
 			// Check slate's version
 			switch((slate.getVersion() instanceof BigNumber === true) ? slate.getVersion().toFixed() : slate.getVersion()) {
 			
-				// Version two and three
-				case Slate.VERSION_TWO.toFixed():
-				case Slate.VERSION_THREE.toFixed():
-		
-					// Check if serialized slate input's features isn't supported
-					if("features" in serializedSlateInput === false || SlateInput.textToFeatures(serializedSlateInput["features"]) === SlateInput.UNSUPPORTED_FEATURES) {
-					
-						// Throw error
-						throw "Unsupported input.";
-					}
-					
-					// Set features to serialized slate input's features
-					this.features = SlateInput.textToFeatures(serializedSlateInput["features"]);
-				
-					// Check if serialized slate input's commit isn't supported
-					if("commit" in serializedSlateInput === false || Common.isHexString(serializedSlateInput["commit"]) === false || Common.hexStringLength(serializedSlateInput["commit"]) !== Crypto.COMMIT_LENGTH || Secp256k1Zkp.isValidCommit(Common.fromHexString(serializedSlateInput["commit"])) !== true) {
-					
-						// Throw error
-						throw "Unsupported input.";
-					}
-					
-					// Set commit to serialized slate input's commit
-					this.commit = Common.fromHexString(serializedSlateInput["commit"]);
-					
-					// Break
-					break;
-				
 				// Version four
 				case Slate.VERSION_FOUR.toFixed():
 				
@@ -354,32 +313,6 @@ class SlateInput {
 				
 					// Return coinbase text
 					return "Coinbase";
-				
-				// Default
-				default:
-				
-					// Return unsupported features
-					return SlateInput.UNSUPPORTED_FEATURES;
-			}
-		}
-		
-		// Text to feature
-		static textToFeatures(text) {
-		
-			// Check text
-			switch(text) {
-			
-				// Plain text
-				case "Plain":
-				
-					// Return plain features
-					return SlateInput.PLAIN_FEATURES;
-				
-				// Coinbase text
-				case "Coinbase":
-				
-					// Return coinbase features
-					return SlateInput.COINBASE_FEATURES;
 				
 				// Default
 				default:

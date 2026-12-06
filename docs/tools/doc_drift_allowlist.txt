@@ -125,3 +125,6 @@ images/bluetooth.svg | deleted    | same group
 trezor.svg           | deleted    | short form of images/trezor.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)
 usb.svg              | deleted    | short form of images/usb.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)
 bluetooth.svg        | deleted    | short form of images/bluetooth.svg, deleted with the hardware wallet (2026-12-04, rebuild P6b)
+mqs.js               | deleted    | Accio's MQS stand-in, deleted with the compact slate format that read it (2026-12-06, rebuild P8b); script052 docs record why it was reduced first and deleted last
+scripts/mqs.js       | deleted    | same file, with its folder
+src/scripts/mqs.js   | deleted    | same file, from web/052_accio/

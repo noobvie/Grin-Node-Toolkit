@@ -2,7 +2,7 @@
 //
 // Injected by run.js after the page has booted, and evaluated in the page's
 // global scope, so it calls the wallet's own classes (Seed, Crypto, Identifier,
-// Slate, Slatepack, Tor, Mqs …) exactly as the app does. It owns no crypto: it
+// Slate, Slatepack, Tor …) exactly as the app does. It owns no crypto: it
 // only drives what the page loaded and records what came out.
 //
 // Output: one plain JSON object per network, compared key-by-key against
@@ -19,9 +19,9 @@
 // BIP-39 spec, so anyone can sweep them: they must never hold funds, and the
 // secret keys printed into the fixtures are secret to nobody.
 
-/* global Seed, Crypto, Identifier, Slate, SlateInput, SlateOutput, SlateParticipant,
-   Slatepack, Tor, Mqs, Consensus, Common, BigNumber, Secp256k1Zkp, Ed25519,
-   NewProofBuilder, BitWriter, BitReader, Wallet, Api, __goldenRng */
+/* global Seed, Crypto, Identifier, Slate, SlateInput, SlateOutput, SlateKernel, SlateParticipant,
+   Slatepack, Tor, Consensus, Common, BigNumber, Secp256k1Zkp, Ed25519,
+   NewProofBuilder, Wallet, Api, __goldenRng */
 
 (function() {
 	"use strict";
@@ -165,36 +165,57 @@
 			slatepack_other_network: await settle(async function() { return hex(Slatepack.slatepackAddressToPublicKey(otherHrp)); }),
 			tor_ok: await settle(async function() { return hex(Tor.torAddressToPublicKey(a0.tor)); }),
 			tor_bad_checksum: await settle(async function() { return hex(Tor.torAddressToPublicKey(flip(a0.tor))); }),
-			lengths: { tor: Tor.ADDRESS_LENGTH, mqs: Mqs.ADDRESS_LENGTH, slatepack: Slatepack.ADDRESS_LENGTH }
+			lengths: { tor: Tor.ADDRESS_LENGTH, slatepack: Slatepack.ADDRESS_LENGTH }
 		};
-		// Slate.compactProofAddress (the compact V2/V3 slate format) switches on
-		// address LENGTH. 52 is the MQS length: it must stay a rejection, and
-		// must never fall through to the 56-char Tor branch. The overlay's MQS
-		// reduction already makes every MQS address conversion throw, so no
-		// valid 52-char address can be built here — only the rejection exists.
-		var compact = function(addr) {
+		// The 52-char proof-address rule. 52 is the length of an MQS address
+		// (MimbleWimble Coin's transport); a slate format that picks a proof
+		// address's encoding by its LENGTH must reject it, never parse it as a
+		// 56-char Tor address. Accio has no such format: V4 is the only slate
+		// format a Grin wallet builds or reads, and it carries a proof address as
+		// its 32-byte public key (binary) or that key in hex (JSON). Writing one
+		// goes through Slatepack.slatepackAddressToPublicKey, and reading one can
+		// only give back a slatepack address. So a 52-char address (or a 56-char
+		// Tor one) must fail on write, in both forms and on either side, and a
+		// read must give slatepack lengths.
+		var v4S1 = async function(sender, receiver) {
+			__goldenRng.reseed("proof-address-v4");
+			var amt = big("1500000000"), inAmt = big("2000000000"), h = big(2500000);
+			var f = Slate.getRequiredFee(1, 2, 1, Api.DEFAULT_BASE_FEE);
+			var chgAmt = inAmt.minus(amt).minus(f);
+			var ids2 = keyIds(2, Identifier.NO_HEIGHT);
+			var s = new Slate(amt, isMainnet, f, h.plus(1), Slate.NO_LOCK_HEIGHT, Slate.NO_RELATIVE_HEIGHT, h.plus(1441), sender, receiver, []);
+			var inCommit = await Crypto.commit(xprvA, inAmt, ids2[0], Crypto.SWITCH_TYPE_REGULAR);
+			s = await Slate.addInputsAsynchronous(s, [new SlateInput(SlateInput.PLAIN_FEATURES, inCommit)]);
+			var chg = await buildOutput(xprvA, chgAmt, ids2[1]);
+			s = await Slate.addOutputsAsynchronous(s, [new SlateOutput(SlateOutput.PLAIN_FEATURES, chg.commit, chg.proof)]);
+			s.createOffset();
+			var sk = await s.applyOffset(await blindSum(xprvA, [{ amount: chgAmt, id: ids2[1] }], [{ amount: inAmt, id: ids2[0] }]));
+			await s.addParticipant(sk, Secp256k1Zkp.createSecretNonce(), SlateParticipant.NO_MESSAGE, isMainnet);
+			return s;
+		};
+		var v4Write = function(sender, receiver, binary) {
 			return settle(async function() {
-				var w = new BitWriter();
-				Slate.compactProofAddress(addr, isMainnet, w);
-				return hex(w.getBytes());
+				return slateBytes((await v4S1(sender, receiver)).serialize(isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL, binary)).binary ? "written" : "written (json)";
 			});
 		};
-		out.proof_address_compact = {
-			tor: await compact(a0.tor),
-			slatepack_length: await compact(a0.slatepack),
-			garbage_52: await compact("x".repeat(52)),
-			mqs_from_public_key: await settle(async function() {
-				return Mqs.publicKeyToMqsAddress(await Crypto.rootPublicKey(xprvA), isMainnet);
+		var spB = out.address_b0.slatepack, garbage52 = "x".repeat(52);
+		out.proof_address_v4 = {
+			receiver_52_binary: await v4Write(a0.slatepack, garbage52, true),
+			receiver_52_json: await v4Write(a0.slatepack, garbage52, false),
+			sender_52_binary: await v4Write(garbage52, spB, true),
+			sender_52_json: await v4Write(garbage52, spB, false),
+			receiver_tor_binary: await v4Write(a0.slatepack, out.address_b0.tor, true),
+			read_back: await settle(async function() {
+				var wire = (await v4S1(a0.slatepack, spB)).serialize(isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL, true);
+				var read = new Slate(wire, isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL);
+				return {
+					sender_length: read.getSenderAddress().length,
+					receiver_length: read.getReceiverAddress().length,
+					sender_equal: read.getSenderAddress() === a0.slatepack,
+					receiver_equal: read.getReceiverAddress() === spB
+				};
 			})
 		};
-		// Reading side: a compact proof address whose flag bit says "MQS" must
-		// be rejected, not parsed as anything else.
-		out.proof_address_uncompact_mqs_flag = await settle(async function() {
-			var w = new BitWriter();
-			w.setBits(1, 1);
-			Slate.compactPublicKey(await Crypto.rootPublicKey(xprvA), w);
-			return Slate.uncompactProofAddress(new BitReader(w.getBytes()), isMainnet);
-		});
 
 		// ── 6. S1 → S2 → S3, A pays B 1.5 GRIN, randomness pinned per step ─
 		var height = big(2500000);
@@ -336,6 +357,39 @@
 				};
 			});
 		}
+
+		// ── 9. Coinbase: the mining API's build_coinbase answer ─────────────
+		// api.js answers build_coinbase (behind the "Enable mining API" setting,
+		// not behind any wallet type) with output.serialize(COINBASE_SLATE_VERSION)
+		// and kernel.serialize(COINBASE_SLATE_VERSION). That version is V2, so the
+		// V2 arms of SlateOutput.serialize and SlateKernel.serialize are live even
+		// though every Slate object is V4. The coinbase is rebuilt here the way
+		// Wallet.buildCoinbase builds it, from Crypto and Secp256k1Zkp, for the
+		// block reward at a fixed height with no fees.
+		out.coinbase = await settle(async function() {
+			__goldenRng.reseed("coinbase");
+			var cbHeight = big(2500000);
+			var reward = Consensus.getReward(isMainnet, big(0), cbHeight);
+			var cbId = keyIds(1, Identifier.NO_HEIGHT)[0];
+			var cb = await buildOutput(xprvA, reward, cbId);
+			var excess = Secp256k1Zkp.pedersenCommitSum([cb.commit], [Crypto.commitAmount(reward)]);
+			if (excess === Secp256k1Zkp.OPERATION_FAILED) { throw "pedersenCommitSum failed"; }
+			var excessPublicKey = Secp256k1Zkp.pedersenCommitToPublicKey(excess);
+			if (excessPublicKey === Secp256k1Zkp.OPERATION_FAILED) { throw "pedersenCommitToPublicKey failed"; }
+			var secretKey = await blindSum(xprvA, [{ amount: reward, id: cbId }], []);
+			var excessSignature = Secp256k1Zkp.createSingleSignerSignature(SlateKernel.signatureMessage(SlateKernel.COINBASE_FEATURES), secretKey,
+				Secp256k1Zkp.NO_SECRET_NONCE, excessPublicKey, Secp256k1Zkp.NO_PUBLIC_NONCE, Secp256k1Zkp.NO_PUBLIC_NONCE_TOTAL);
+			if (excessSignature === Secp256k1Zkp.OPERATION_FAILED) { throw "createSingleSignerSignature failed"; }
+			var kernel = new SlateKernel(SlateKernel.COINBASE_FEATURES, big(0), Slate.NO_LOCK_HEIGHT, Slate.NO_RELATIVE_HEIGHT, excess, excessSignature);
+			var output = new SlateOutput(SlateOutput.COINBASE_FEATURES, cb.commit, cb.proof);
+			return {
+				slate_version: Api.COINBASE_SLATE_VERSION.toFixed(),
+				reward: reward.toFixed(),
+				key_id: hex(cbId.getValue()),
+				output: JSON.stringify(output.serialize(Api.COINBASE_SLATE_VERSION)),
+				kernel: JSON.stringify(kernel.serialize(Api.COINBASE_SLATE_VERSION))
+			};
+		});
 
 		return out;
 	};

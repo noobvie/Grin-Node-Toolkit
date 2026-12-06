@@ -28,7 +28,7 @@ no marker; the table records them instead.
 | `scripts/consensus.js` | ✅ | Grin is the wallet type and nothing else is consulted. Upstream's resolution (`getWalletTypeUpstream()`, with the `DEFAULT_WALLET_TYPE` patch and its marker) and every Epic arm were **deleted 2026-12-05** (rebuild P7), then every MWC arm and `MWC_WALLET_TYPE` itself (rebuild P8). `GRIN_WALLET_TYPE` is the literal `1` — stored in every wallet record, pinned by `build/test/wallet_type.test.js` |
 | `scripts/language.js` | ✅ | client twin of the brand map |
 | ~~`scripts/logo.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with `tetris.js`, glMatrix, `models/`, `shaders/` and their stylesheets. It was: the 3D MWC mark never initialises |
-| `scripts/mqs.js` | ✅ | the MQS transport deleted (S9 pass 1, then `sendRequest` / `isValidAddressWithHost` 2026-12-05, rebuild P8). Three members stay — `ADDRESS_LENGTH` (52, wire format) and two codecs that throw — for the V2/V3 and compact slate formats, which a Grin wallet cannot reach |
+| ~~`scripts/mqs.js`~~ | — | **deleted 2026-12-06** (rebuild P8b) with the V2/V3 and compact slate formats, the last code that read it. It was: the MQS transport cut to a stand-in (S9 pass 1, then `sendRequest` / `isValidAddressWithHost` 2026-12-05, rebuild P8), keeping `ADDRESS_LENGTH` (52, wire format) and two throwing codecs for the compact format |
 | `scripts/node.js` | ✅ | our node first in both failover lists |
 | `site.webmanifest` | ✅ | SVG icon, Grin-only protocol handlers |
 | `privacy_policy.txt` | ❌ *(plain text — a marker would be user-visible)* | rewritten end to end for Accio: self-custody, and what the `/tor/` and `/listen` rails relay |
@@ -120,8 +120,10 @@ records by it, so another value hides every wallet the browser already holds
 ⚠️ **Renaming another chain's code to Grin.** The MWC paths were **deleted**, not renamed
 (2026-12-05): MWC and Grin were different chains in this code (different HRPs, emission,
 address types), and a rename would have left a wallet silently running MWC consensus under a
-Grin label. Whatever non-Grin code is left (the V2/V3 and compact slate formats, `mqs.js`) goes
-the same way — deleted, one subsystem at a time, under the golden tests (`../test/golden/`).
+Grin label. The V2/V3 and compact slate formats and `mqs.js` went the same way (2026-12-06):
+deleted, one subsystem at a time, under the golden tests (`../test/golden/`). Only the V2
+serialize arms of `SlateOutput` / `SlateKernel` stay, because the mining API's `build_coinbase`
+answer uses them (golden probe 9). Any non-Grin code found later goes the same way.
 
 Deleting cannot introduce a cryptographic bug the way rewriting can. **Never rewrite the
 browser crypto** — that is 128k audited, shipping, hardware-wallet-compatible lines, and

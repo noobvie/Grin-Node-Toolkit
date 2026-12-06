@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-06 — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -25,21 +25,21 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 | | |
 |---|---|
-| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths and then the MWC wallet-type paths 2026-12-05 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
+| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths and then the MWC wallet-type paths 2026-12-05, the V2/V3 + compact slate formats and the rest of MQS 2026-12-06 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
 | Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
 | Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) are verifiable in `052_lib_vendor.sh`; their only write-up is memory `project_web_wallet_051_vs_055` |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
-| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03); **23 left in `src/`** (2026-12-05) after the 2026-12-04 deletions took five with them and the two 2026-12-05 passes three more. Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
+| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03); **22 left in `src/`** (2026-12-06) after the 2026-12-04 deletions took five with them, the two 2026-12-05 passes three more and the deletion of `mqs.js` one. Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | Server-side text is stored **already branded** in `src/i18n/<id>.json` (the build applies no phrase map). `scripts/language.js` still carries the 12-entry phrase map for strings that live in JS sources; it goes once those strings are edited directly. A new language must be branded before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
-| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **29 tests, 29 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-05). See *Site build (Node)* |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **29 tests, 29 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 226 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 201 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion) |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 225 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 200 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
@@ -70,6 +70,21 @@ No change to this product may break these.
 - **`Consensus.GRIN_WALLET_TYPE` is `1` and stays `1`** — every wallet and transaction record stores
   it and the loader selects records by it (`web/052_accio/build/test/wallet_type.test.js`). Non-Grin code is
   deleted, never renamed to Grin.
+- **Every `Slate` object is V4; the one other slate version in the tree is passed explicitly.** A
+  new slate takes `minimumCompatibleVersion()` (V4), `reset()` sets V4, and `unserialize()` rejects
+  any version outside `Slate.SUPPORTED_VERSIONS` (V4 only) before it branches; nothing outside
+  `slate.js` writes a slate's version, and the slate worker builds through the same constructor.
+  So no V2/V3 or compact "Slatepack" slate format is left. But the component serializers also take
+  a version argument, and one caller passes one: `Api.COINBASE_SLATE_VERSION` (V2), in the mining
+  API's `build_coinbase` answer (behind the "Enable mining API" setting, not behind any wallet
+  type). **The V2/V3 arms of `SlateOutput.serialize` and `SlateKernel.serialize` are therefore
+  live and stay**, pinned by golden probe 9 (`coinbase`); deleting either turns it RED.
+- **A proof address is never parsed by its length into another format.** V4 carries a proof
+  address as its 32-byte public key (binary) or that key in hex (JSON): writing one goes through
+  `Slatepack.slatepackAddressToPublicKey`, and reading one can only give back a slatepack address.
+  A 52-character address (the length of an MQS address) or a 56-character Tor address is rejected
+  on write, in both forms and on either side (golden `proof_address_v4`). Any future format that
+  picks a proof address's encoding by its length must reject every length it does not own.
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
 - **`TOR_SERVER_ADDRESS` is baked in at BUILD time** — minting an onion without a rebuild
@@ -1017,93 +1032,64 @@ update-check setting entirely. Kept anyway — it costs one overlay file and it 
 standalone artefact is ever built — but do not expect to see it do anything on the VPS, and
 note `noobvie/Grin-Node-Toolkit` has no releases, so `/releases/latest` would 404 if it ran.
 
-**Deliverable: one new overlay file, now `src/scripts/mqs.js`.** Upstream's is 1,361
-lines / 38,479 bytes; ours was 105 / 4,161, and is 55 / 1,610 since 2026-12-05 (below). Nothing else in the repo changed — the overlay
-machinery handles a new patch file on its own, including the SRI refresh.
+**MQS is no longer in the tree.** `src/scripts/mqs.js` was the overlay's one new file: a 105-line
+stand-in (4,161 bytes) for upstream's 1,361-line / 38,479-byte MQS client, written 2026-08-11, cut
+to 55 lines on 2026-12-05 and deleted on 2026-12-06 with the slate formats that still named it (see
+*Deletion passes*). What follows is why it was reduced first and deleted last, because the
+reasoning recurs.
 
-### What MQS is, and why it was first on the list
+### What MQS was
 
-MQS is MimbleWimble Coin's "message queue service" — a slate transport. `Mqs.sendRequest` opens a
-**WebSocket to a host named inside the recipient string**, subscribes to a queue keyed by a
-secp256k1 address, signs a challenge the server issues, and exchanges PBKDF2 + AES-GCM payloads.
-Accio receives over Tor and the gateway. None of that is ours to run, and an unreachable network
-client that dials an attacker-chosen host is exactly the sort of thing a self-custodial wallet
-should not be carrying around.
+MQS is MimbleWimble Coin's "message queue service", a slate transport. Upstream's `Mqs.sendRequest`
+opened a **WebSocket to a host named inside the recipient string**, subscribed to a queue keyed by
+a secp256k1 address, signed a challenge the server issued, and exchanged PBKDF2 + AES-GCM payloads.
+Accio receives over Tor and the gateway. None of that was ours to run, and an unreachable network
+client that dials an attacker-chosen host is exactly what a self-custodial wallet should not carry.
 
-### Why this is a reduction and not an `rm`, and why that is not a cop-out
+### Why it was a reduction in 2026-08, not an `rm`
 
-The design's order — "MQS then 3D logo/Tetris then non-Grin fonts (**all free**)" — is right
-about two of the three. MQS is not free, and the reason is worth recording because it will recur.
+While upstream was pinned, five `Mqs` symbols were referenced 36 times from five files the overlay
+did not patch (`api.js`, `slate.js`, `hardware_wallet.js`, `wallet.js`, `send_payment_section.js`;
+40,446 lines). Overlaying those files to remove the references would have made every review of
+upstream's changes a manual merge. And one reference was on the money path: `ADDRESS_LENGTH` alone
+had 16 of the 36, 8 of them in `slate.js`, where `Slate.compactProofAddress` switched on it.
+Deleting the file would have been `ReferenceError: Mqs is not defined` there.
 
-**Five symbols of the class are referenced from outside it, 36 times, across five files we do not
-patch:** `api.js` (17,419 lines), `slate.js` (6,763), `hardware_wallet.js` (8,501),
-`wallet.js` (4,226), `send_payment_section.js` (3,537) — 40,446 lines, 1.65 MB. Overlaying those
-to remove the references would turn every future `git log <PIN>..upstream` review into a manual
-merge — the precise cost the overlay design avoids.
+So the external surface stayed and everything behind it went. `ADDRESS_LENGTH` kept its value (52),
+the two address codecs threw, `isValidAddressWithHost` returned `false` and `sendRequest` rejected;
+the WebSocket client, the PBKDF2/AES-GCM `encrypt` / `decrypt`, `getAddressVersion` and 21 of 22
+constants were deleted. That changed no behaviour: upstream's MQS was already dead in Grin mode
+(`getAddressVersion()` had MWC and Epic arms only, so both codecs faulted before they could produce
+or accept an address). The stand-ins threw upstream's own strings instead of a `TypeError`, and no
+code branched on those strings.
 
-The references are **not** evenly spread, and the shape matters: `ADDRESS_LENGTH` alone accounts
-for 16 of the 36, and 8 of those 16 are in `slate.js`.
+### How it went
 
-Worse, one of the references is on the money path. `Slate.compactProofAddress` switches on
-`Mqs.ADDRESS_LENGTH` and is **not** wallet-type-gated: it runs on every payment-proof slate we
-*encode*. Delete the file and that becomes `ReferenceError: Mqs is not defined` on every send
-with a payment proof. A "free" cleanup that breaks sending is not a cleanup.
+- **2026-12-05, with the MWC wallet-type paths:** every `sendAsMqs` was `false` once the MWC arms
+  were gone, so the MQS send arms went with `Mqs.sendRequest`, their only caller.
+  `isValidAddressWithHost` had lost its last caller with the Epic arms.
+- **2026-12-06, with the V2/V3 and compact slate formats:** `ADDRESS_LENGTH` and the two codecs went
+  with their last readers. Those were `Slate.compactProofAddress` / `uncompactProofAddress` (the
+  compact "Slatepack" format), four proof-address length switches in the V3 and Slatepack branches
+  of `Slate.unserialize()`, and two `case Mqs.ADDRESS_LENGTH: break;` arms in `api.js`'s check of
+  an encrypted slatepack's proof addresses. A V4 slate's proof address always has the slatepack
+  length, so those two arms never matched. The file, its `site.json` entry, its `<script>` tag
+  and the slate worker's `importScripts` went together; `build/test/references.test.js` lists it
+  as deleted.
 
-So the external surface stays and everything behind it goes:
+### The rule it left
 
-| Kept (the 5 external symbols) | Deleted |
-|---|---|
-| `ADDRESS_LENGTH` → 52 | `sendRequest` — the WebSocket client, subscription protocol, challenge signing, reconnect loop |
-| `publicKeyToMqsAddress` → throws | `encrypt` / `decrypt` — PBKDF2-derived AES-GCM |
-| `mqsAddressToPublicKey` → throws | `getAddressVersion` — the MWC/EPIC version bytes |
-| `isValidAddressWithHost` → `false` | 21 of the 22 static getters — every constant only the above used |
-| `sendRequest` → rejects | |
+`ADDRESS_LENGTH` was **wire format, not branding.** The compact format picked a proof address's
+encoding by its *length*, with no `default`: drop the 52 case while that format existed, and a
+52-character proof address would have been written as no address at all instead of being rejected.
+That is a parsing change on the money path, wearing a deletion's clothes. The rule it set for every
+later pass: *removing a subsystem must not change how a slate is read, only what we do about one.*
+So the 52 rejection went only when the format that needed it went, and the outcome it guarded is
+restated for V4 under *Invariants* ("A proof address is never parsed by its length into another
+format"). The golden key `proof_address_v4` replaced the three keys that pinned the compact form
+(`proof_address_compact`, `proof_address_uncompact_mqs_flag`, `parse.lengths.mqs`).
 
-**2026-12-05: two of the five went.** Once the MWC wallet-type arms were deleted, the
-`sendAsMqs === false` tests folded to true (every assignment left was `false`) and the MQS `else`
-arms behind them went, with `Mqs.sendRequest`'s only caller; `isValidAddressWithHost` had lost its
-last caller with the Epic arms. Both members are deleted. `ADDRESS_LENGTH` and the two throwing
-codecs stay: their only users are the V2/V3 and compact "Slatepack" slate formats in `slate.js`
-(and a proof-address length check in `api.js`), which a Grin wallet cannot reach —
-`Slate.SUPPORTED_VERSIONS` is V4 only, `unserialize()` rejects any other version before it
-branches, and every slate the wallet builds is V4. Deleting them means deleting those formats,
-which is its own pass (see *Deletion passes*).
-
-### Why it changes no behaviour — provably, not by inspection
-
-`Consensus.getWalletType()` returns Grin unconditionally (the overlay's `consensus.js`), and upstream's
-MQS is **already dead in Grin mode**:
-
-- `getAddressVersion()` has `case` arms for MWC and EPIC **only**, so it returns `undefined` for
-  Grin. Both codecs then fault on `version["length"]` before they can produce or accept an
-  address. They could only ever throw. They now throw upstream's own error strings
-  (`"Invalid MQS address."`, `"Invalid public key."`) instead of a `TypeError`.
-
-  That last difference is real and worth stating precisely rather than waving away. Most call
-  sites `try`/`catch` and convert to a fixed message (`"Unsupported slate."`, `"Unsupported
-  response from the recipient."`) or sit in a promise chain that rejects. **Two do not:**
-  `Slate.compactProofAddress` and `Slate.uncompactProofAddress` have no local handler, so the
-  thrown value propagates. It still cannot change control flow — the string
-  `"Invalid MQS address."` appears **nowhere** in the tree outside `mqs.js`, so nothing branches
-  on it, and both upstream and the stub fail the same call. The only reachable difference is the
-  text of an error on a slate that is rejected either way. **No new user-visible string was
-  introduced.**
-- `isValidAddressWithHost()` caught that fault and returned `false`; it could only ever return
-  `false` (deleted 2026-12-05, unread).
-- `sendRequest` had exactly **one** caller, in `api.js`, behind `sendAsMqs === false`, and every
-  arm that set `sendAsMqs` set it to `false`. It was unreachable, not merely unused (deleted
-  2026-12-05 with that caller).
-
-### What is deliberately kept, and why removing it would have been the real bug
-
-`ADDRESS_LENGTH` is **wire format, not branding.** `slate.js` switches on a proof address's
-*length* to decide how to parse it, and `Slate.uncompactProofAddress` reads a leading bit meaning
-"this proof address is MQS". Drop the constant and a 52-character proof address stops being
-rejected and starts falling into the **Tor** branch instead — a parsing change on the money path,
-wearing a deletion's clothes. The rule this pass sets for every later one: *removing a subsystem
-must not change how a slate is read, only what we do about one.*
-
-### The MQS residual table
+### The MQS residual table (measured 2026-08-11, on the reduction)
 
 The file's case-insensitive `mwc` hit count is **unchanged at 2** — but the composition is the
 point, and it is the composition the residual table above measures:
@@ -2107,8 +2093,7 @@ wallet never takes a `case Consensus.MWC_WALLET_TYPE` arm, so every deletion is 
   `… && sendAsMqs === false` operands, the three `if(sendAsMqs === false)` wrappers (their kept
   block re-indented, whitespace only) and their MQS `else` arms — `Mqs.sendRequest`'s only caller
   among them — and the five dead `var sendAsMqs = false` stores went. `Mqs.sendRequest` and
-  `Mqs.isValidAddressWithHost` are deleted; what `mqs.js` keeps, and why, is under *The MQS
-  reduction* above.
+  `Mqs.isValidAddressWithHost` are deleted; the rest of `mqs.js` went in the next pass (below).
 - **Also, each with no reader left** (every reader at the base was inside an MWC arm):
   `Consensus.MWC_WALLET_TYPE`, `WALLET_MWC_TEXT_VALUE`, `NETWORK_FLOONET_TEXT_VALUE`; `Crypto`'s four
   `ADDRESS_KEY_*` constants; `Identifier.HEIGHT_PATH_INDEX`; `Slate.BODY_WEIGHT_OUTPUT_FACTOR`,
@@ -2123,17 +2108,61 @@ wallet never takes a `case Consensus.MWC_WALLET_TYPE` arm, so every deletion is 
   helpers whose last reader went are general code, not MWC's, and stay: `Common.removeSubdomain`,
   `removeTopLevelDomain`, `urlContainsTopLevelDomain` and the WASM wrapper's
   `Secp256k1Zkp.createMessageHashSignature` / `verifyMessageHashSignature`.
-- **Not in this pass:** the V2/V3 and compact "Slatepack" slate formats (about 2,050 lines of
-  `case Slate.VERSION_TWO` / `VERSION_THREE` / `VERSION_SLATEPACK` arms in `slate.js`,
-  `slate_participant.js`, `slate_kernel.js`, `slate_output.js`, `slate_input.js`). They branch on
-  the slate's version, not the wallet type, and a Grin wallet cannot reach them (V4 only, see
-  *The MQS reduction*), but the golden probes call `Slate.compactProofAddress` /
-  `uncompactProofAddress` directly, so deleting them changes the safety net itself. They and the
-  rest of `mqs.js` are the next deletion pass.
+- **Not in this pass:** the V2/V3 and compact "Slatepack" slate formats. They branch on the
+  slate's version, not the wallet type, and the golden probes called `Slate.compactProofAddress`
+  / `uncompactProofAddress` directly, so deleting them changed the safety net itself: the next
+  pass.
 - **Proof:** the diff against the tree before (`02256c2`), `--diff-algorithm=minimal`, adds only
   comments and lines that lost tokens; the acorn token streams lose 7,178 tokens in 91 runs and
   gain none, in every one of the 18 scripts. No identifier is newly free and no `Class.member`
   lost its static. Golden GREEN; no fixture moved.
+
+**The V2/V3 and compact "Slatepack" slate formats, and MQS: deleted 2026-12-06.** The invariant is
+the slate version, not the wallet type: every `Slate` object is V4 (see *Invariants*), so a switch
+on a slate's version never sees V2, V3 or `"SP"`. The exception is the explicit version
+`Api.COINBASE_SLATE_VERSION` (V2) that `build_coinbase` passes to `SlateOutput.serialize` and
+`SlateKernel.serialize`; in those two methods only the `"SP"` arm was dead.
+
+- **Golden first.** Before any edit, two probes were added and recorded on the untouched tree, both
+  GREEN there with no other value moved. Probe 9 (`coinbase`) rebuilds a coinbase the way
+  `Wallet.buildCoinbase` does and pins `output.serialize(Api.COINBASE_SLATE_VERSION)` and
+  `kernel.serialize(…)`. Deleting the V2 kernel arm turned it RED and changed no other key: the
+  net had not covered that path before. `proof_address_v4` pins the 52-character rule on the V4
+  path (see *The MQS reduction*).
+- **What went:** 16 `case` groups (1,836 lines with their comments) in five files: the V2/V3 and
+  `"SP"` arms of `Slate.serialize` / `unserialize`, `SlateInput`'s V2/V3 arms,
+  `SlateParticipant`'s V2/V3 and `"SP"` arms, `SlateOutput.unserialize`'s V2/V3 and `"SP"` arms,
+  `SlateKernel.unserialize`'s V2/V3 and `"SP"` arms, and the `"SP"` arm of `SlateOutput.serialize`
+  and `SlateKernel.serialize`. Every group was preceded by a case that cannot fall through, or by
+  none, and no live case fell into one. `isCompact()` lost its always-false
+  `this.getVersion() === Slate.VERSION_SLATEPACK ||` operand. `api.js`'s `send` lost the local
+  `useTorProofAddress`, unread since the MWC pass, whose initializer is two `Array.indexOf` calls
+  on an array. The encrypted-slatepack receive check lost its two `case Mqs.ADDRESS_LENGTH:`
+  arms, which never matched: a V4 slate's proof address always has the slatepack length.
+- **Also, each with no reader left** (every reader at the base was in deleted code or in the
+  replaced golden probes): `Slate.VERSION_ONE`, `VERSION_SLATEPACK`, `compactProofAddress`,
+  `uncompactProofAddress`, `compactPublicKey`, `uncompactPublicKey`, `compactUint64`,
+  `uncompactUint64` and nine `COMPACT_*` getters; `SlateInput.textToFeatures`,
+  `SlateOutput.textToFeatures`, `SlateOutput.COMPACT_PROOF_LENGTH_LENGTH`,
+  `SlateParticipant.COMPACT_COMPRESSED_MESSAGE_LENGTH_LENGTH`,
+  `Crypto.MAXIMUM_MESSAGE_HASH_SIGNATURE_LENGTH`; then `scripts/mqs.js` itself, with its
+  `site.json` entry, `<script>` tag and the slate worker's `importScripts` (225 files published).
+  No translation key lost its last reference.
+- **Kept:** the V2/V3 arms of `SlateOutput.serialize` and `SlateKernel.serialize` (live, above),
+  and with them `Slate.VERSION_TWO` / `VERSION_THREE`; each arm carries a two-line comment saying
+  why. `isEqualTo()`'s check that tolerates an original version of V2 against V3 is general code
+  and stays, unreachable for a Grin slate. `SlateKernel.unserialize()` is now a `switch` that only
+  throws: nothing constructs a kernel from a serialized one any more, but the constructor's two
+  parse branches still call it. `Slate.purposeToText` and the two `COMPACT_SLATE_PURPOSE_*`
+  values stay because V4 uses them. The SMAZ library (`scripts/SMAZ-0.0.31.js`) lost its only
+  reader, the compact format's message compression, and stays as a third-party file.
+- **Proof:** the diff against the tree before (`6f0b12a`), `--diff-algorithm=minimal`, adds six
+  lines in `src/`: the two comments above, and `isCompact()`'s operand fold with its comment. The
+  acorn token streams lose 8,119 tokens in 26 runs and gain none, in all eight edited scripts. An
+  independent cover check accounts for every deleted run as a whole AST node that meets a stated
+  safety predicate, and flags a test tree with a live arm deleted. No identifier is newly free,
+  no `Class.member` lost its static, no `var` lost its last reader. Golden GREEN on the final
+  tree; the fixtures moved only in §5 (above).
 
 ## Acceptance runs owed (S2)
 
@@ -2184,13 +2213,15 @@ php-mbstring php-intl`, then "Rebuild site" **twice**, then
 5. Re-run the send and the receive against the **rebranded** build, not just the pristine
    one — the patched `consensus.js` and `node.js` are both on the money path.
 
-**MQS reduction:**
+**MQS and the V2/V3/compact slate formats (deleted):**
 
-Two runs, the ones the design names: **a send and a receive after a rebuild.** Specifically —
-build the site, confirm `scripts/mqs.js` in the published tree is the stub and that the browser
-does not report an SRI failure on it (the one failure mode a wrong checksum here produces is a
-wallet that never boots), then send once and receive once. A payment **with a payment proof** is
-the run that matters, because that is the path `Slate.compactProofAddress` is on.
+Three runs after a rebuild. First, confirm `scripts/mqs.js` is **absent** from the published tree
+and the browser console shows no SRI failure or 404 on load (a stale `FILES` entry or
+`importScripts` would be a wallet, or a slate worker, that never boots). Then send once and
+receive once, each **with a payment proof**: that is the V4 proof-address path the deleted length
+switches sat beside. Last, ask the wallet's mining API for a `build_coinbase` answer — the one
+caller left of the V2 serialize arms (`Api.COINBASE_SLATE_VERSION`) — and confirm a miner accepts
+its output and kernel.
 
 **Build review:**
 

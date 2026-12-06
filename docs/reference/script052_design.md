@@ -953,7 +953,8 @@ audit covers the same Node+Tor+queue shape.
 
 > **Pass 1 (MQS) — ✅ CODE DONE 2026-08-11.** One new overlay file,
 > `src/scripts/mqs.js` (then the overlay's copy): 1,361 lines → 105. Full record in
-> `script052_implementation.md` §"S9 pass 1".
+> `script052_implementation.md` §"Overlay, branding and the MQS reduction". The file itself was deleted 2026-12-06, with the
+> compact slate format that still read `ADDRESS_LENGTH` (implementation doc, *Deletion passes*).
 >
 > **⚠ The gate below was not met and was knowingly crossed.** S7 is not green — nothing in Accio
 > has ever run on a VPS — so this pass's two acceptance runs went to S2 with all the others.

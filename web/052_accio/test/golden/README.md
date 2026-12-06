@@ -18,9 +18,10 @@ classes. For mainnet and testnet it records:
 | Addresses | address keys 0–2 → Ed25519 key, slatepack address, Tor address; a second seed's address |
 | Key ids | the first five ids as `Wallet.buildOutput` walks them, with and without a height (on Grin the height must not change them) |
 | Commitments | secret key + commitment for 3 amounts × 3 ids × 2 switch types; zero-blind commitment; two full range proofs |
-| Address parsing | valid / bad checksum / other network for slatepack and Tor; the 52-char (MQS-length) proof address is rejected on write and on read |
+| Address parsing | valid / bad checksum / other network for slatepack and Tor; a 52-char proof address (the length an MQS address had) is rejected when a V4 slate is written, binary and JSON, sender and receiver; a V4 slate read back gives slatepack-length proof addresses |
 | Slates | S1 → S2 → S3, A pays B 1.5 GRIN with a payment proof: S1 binary + JSON, S2 binary, the receiver's proof signature, S3 excess and transaction; the receiver's parse of S1 must re-serialise to the same bytes |
 | Slatepack | plain armour encode/decode round trip; the encrypted form (a known upstream gap, see below) |
+| Coinbase | the mining API's `build_coinbase` answer, rebuilt as `Wallet.buildCoinbase` does: reward, key id, and the output and kernel serialized at `Api.COINBASE_SLATE_VERSION` (V2) — the one caller left of the V2 serialize arms |
 | Interop | Accio builds an S1 to seed A; **grin-wallet v5.5.0** holding seed A answered it once (`fixtures/interop/`); Accio must read that foreign S2 and finalize it |
 
 Randomness (offsets, nonces, slate ids) comes from `crypto.getRandomValues`. `run.js` pins it to
@@ -89,9 +90,17 @@ the oracle does not move on 1 January.
 | 2026-12-04 | Node build, content versions | whitespace only: the arms the hardware-wallet deletion kept had stayed at their old depth, one or more tabs too deep; each moved to its new depth in `api.js`, `slate.js`, `slatepack.js`, `wallet.js`, `wallets.js`, `wallet_section.js`, `send_payment_section.js` (leading tabs only, acorn token streams identical). 19 files changed: those 7 (equal once leading tabs are stripped), and `index.html`, the 3 workers and the 8 error pages, whose bytes are identical once the FILES table, SRI hashes, checksums and versions are normalised. Still 226 published. Standalone `6d1f52a3…`. No fixture moved; golden GREEN on both (R6b) |
 | 2026-12-05 | Node build, content versions | the Epic Cash paths deleted: every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only `Consensus` members, the unreachable `getWalletTypeUpstream()` with the two statics only it read, the `.epic` CSS rule, one build-time note in `index.html`. Still 226 published, none added or removed. 27 files changed: the 14 edited scripts (`api.js`, `consensus.js`, `crypto.js`, `language.js`, `mqs.js`, `node.js`, `output.js`, `prices.js`, `protocol_handler.js`, `send_payment_section.js`, `slate.js`, `transaction_section.js`, `unlocked.js`, `wallet_section.js`), `index.html`, `common.css`, and the 3 workers and 8 error pages, whose bytes are identical once the FILES table, SRI hashes, checksums and versions are normalised. No translation key moved (`languages.js` unchanged). Standalone `ee3975c2…`. No fixture moved; golden GREEN on both (P7) |
 | 2026-12-05 | Node build, content versions | the MWC wallet-type paths deleted: every `case Consensus.MWC_WALLET_TYPE` arm and `MWC_WALLET_TYPE` itself (`GRIN_WALLET_TYPE` became the literal `1`, the value it always had), the MQS send path behind `sendAsMqs`, `Mqs.sendRequest` / `isValidAddressWithHost`, the members only MWC arms read, the `.mwc` CSS rule, one build-time note in `index.html`, and two translation keys (`Floonet`, `Message:`) out of each translated catalog. Still 226 published, none added or removed. 32 files changed: the 18 edited scripts (`api.js`, `consensus.js`, `crypto.js`, `identifier.js`, `language.js`, `mqs.js`, `node.js`, `output.js`, `prices.js`, `protocol_handler.js`, `send_payment_section.js`, `slate.js`, `slatepack.js`, `tor.js`, `transaction_section.js`, `unlocked.js`, `wallet.js`, `wallet_section.js`), `index.html`, `common.css`, `languages.js`, and the 3 workers and 8 error pages, whose bytes are identical once the FILES table, SRI hashes, checksums and versions are normalised. Standalone `20094409…`. No fixture moved; golden GREEN on both (P8) |
+| 2026-12-06 | Node build, content versions | the V2/V3 and compact "Slatepack" slate formats deleted wherever a Grin wallet cannot reach them (the V2 serialize arms of `SlateOutput` / `SlateKernel` stay, for `build_coinbase`), and `scripts/mqs.js` with them, so 226 → 225 published. 19 surviving files changed: the 8 edited scripts (`api.js`, `crypto.js`, `slate.js`, `slate_input.js`, `slate_kernel.js`, `slate_output.js`, `slate_participant.js`, `slate_worker.js`), `index.html`, and `output_worker.js`, `service_worker.js` and the 8 error pages, whose bytes are identical once the FILES table, SRI hashes, checksums and versions are normalised and the one `mqs.js` entry (plus its `<script>` tag / `importScripts` line) is dropped. No translation key moved. Standalone `b64c0a08…`, reproduced by a second snapshot. Fixtures moved, see below; golden GREEN on both (P8b) |
 
 The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
-overlay; that tree became `src/` the same day. No fixture has been re-recorded since.
+overlay; that tree became `src/` the same day.
+
+### Fixture history
+
+| Date | Why the fixtures moved |
+|---|---|
+| 2026-12-03 | first recording, on the untouched tree (P2) |
+| 2026-12-06 | the compact slate format was deleted (P8b), so the three keys that pinned it went: `proof_address_compact`, `proof_address_uncompact_mqs_flag`, and `parse.lengths.mqs` (52). Two keys came in, each recorded on the **untouched** tree first and unchanged by the deletion: `proof_address_v4` (the 52-char rejection restated for V4) and `coinbase` (probe 9). No other key moved, byte for byte, on either network |
 
 ## The interop fixture
 

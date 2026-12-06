@@ -432,11 +432,6 @@
             "cache": true,
             "sri": true
         },
-        "./scripts/mqs.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./scripts/slatepack.js": {
             "versioned": true,
             "cache": true,

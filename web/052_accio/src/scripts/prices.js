@@ -722,9 +722,10 @@ class Prices {
 		
 		// Settings enable price default value
 		static get SETTINGS_ENABLE_PRICE_DEFAULT_VALUE() {
-		
-			// Return settings enable price default value
-			return true;
+
+			// Off until the user turns it on: fetching prices asks a third party
+			// (CoinGecko) from the user's browser, which shows it their IP address
+			return false;
 		}
 		
 		// Settings update price interval minutes name

@@ -857,7 +857,7 @@ readable list; tampering with one vendored byte makes the integrity check fail t
 > as a file on the box; `log`/`diff`/`rev-list` all work fine against a bare repo.
 >
 > **(d) The patched-file cross-reference splits *replaced* from *added*.** One overlay file
-> (`MWC Wallet license.txt`) has no upstream counterpart, so it can never conflict and must not
+> (`MWC Wallet license.txt`, renamed `Upstream wallet license.txt` on 2026-12-06) has no upstream counterpart, so it can never conflict and must not
 > be counted as a conflict risk. It is a copy of upstream's root `LICENSE`, which is why that
 > path — along with `nginx.conf`, the spec S3/S4b replaced — is on a separate *watched* list.
 >

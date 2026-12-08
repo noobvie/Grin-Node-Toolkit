@@ -53,9 +53,10 @@ the spec our gateway replaces.
 
 `Copyright (c) 2022-2026 Nicolas Flamel`. MIT requires the notice be retained, however much
 else is deleted: it lives in `LICENSE-upstream.txt` and in the published
-`src/MWC Wallet license.txt`, which the upstream credit in `ATTRIBUTIONS`
-(`src/site.json`) links to from the About page. Renaming that published file
-changes the build output, so it happens together with other output changes, never on its own.
+`src/Upstream wallet license.txt` (named `MWC Wallet license.txt` until 2026-12-06, bytes
+unchanged), which the upstream credit in `ATTRIBUTIONS` (`src/site.json`) links to from the About
+page. The copyright line the pages print is this project's own, with upstream credited beside it:
+"© 2026 Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License."
 
 ## Upstream's other pieces — what replaced them
 

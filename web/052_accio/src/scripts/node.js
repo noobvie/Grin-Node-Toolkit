@@ -475,25 +475,26 @@ class Node {
 							// Return addresses
 							return [
 
-								// ACCIO PATCH — our own node first.
+								// Our own nodes first.
 								//
 								// Order is not cosmetic here: this list is the
 								// connect-and-failover order, so entry 0 is the
-								// node that serves almost every session. Ours is
-								// the one we can actually keep synced, and the
-								// one whose /v2/foreign we publish ourselves
-								// (Script 04). The rest are upstream's list,
+								// node that serves almost every session. Ours are
+								// the ones we can actually keep synced:
+								// api.grin.money (the /v2/foreign Script 04
+								// publishes), then api.grinnode.org, also the
+								// operator's. The rest are upstream's list,
 								// order preserved, kept as failover — a public
 								// wallet that can only reach ONE node is a
 								// wallet that is down whenever that node is.
 								"https://api.grin.money",
+								"https://api.grinnode.org",
 								"https://grincoin.org",
 								"https://api.grinily.com",
 								"https://api.onlygrins.com",
 								"https://main.gri.mw",
 								"https://mainnet.grinffindor.org",
 								"https://main.grin.raubritter.org",
-								"https://api.grinnode.org",
 								"https://main.us-ea.st",
 								"https://mainnet.grin-coffee.com",
 								"http://main.grin.raubnojdvgifadsht4axhsifo2fbcyvtfjspvegoesw4dfr2aajbtyad.onion",
@@ -508,8 +509,8 @@ class Node {
 							// Return addresses
 							return [
 							
-								// ACCIO PATCH — our own node first, same
-								// reasoning as the mainnet list above.
+								// Our own node first, same reasoning as the
+								// mainnet list above.
 								"https://testapi.grin.money",
 								"https://testnet.grincoin.org",
 								"https://testapi.grinily.com",

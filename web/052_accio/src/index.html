@@ -604,16 +604,6 @@
 			}
 		});
 		
-		// Check if is an extension or a mobile app
-		if((isExtension() === true && (typeof browser !== "undefined" || typeof chrome !== "undefined")) || isMobileApp() === true) {
-		
-			// Check extension or device locale code
-			switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
-			
-				{{frag.raw "title_cases_ext"}}				
-			}
-		}
-		
 		// Check if language is saved in local storage
 		var savedLanguage = (typeof localStorage !== "undefined") ? localStorage.getItem(LANGUAGE_LOCAL_STORAGE_NAME) : INVALID_LOCAL_STORAGE_ITEM;
 		
@@ -1481,9 +1471,9 @@
 	<meta class="translatable" name="msapplication-tooltip" data-text="{{dt.html "Accio"}}" content="{{t.html "Accio"}}">
 	<meta name="msapplication-starturl" content="{{server.html "origin"}}/">
 	<meta class="translatable" name="description" data-text="{{dt.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}" content="{{t.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}">
-	<meta class="translatable" name="author" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
+	<meta class="translatable" name="author" data-text="{{dt.html "Noobvie"}}" content="{{t.html "Noobvie"}}">
 	<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
-	<meta class="translatable" name="dcterms.rightsHolder" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
+	<meta class="translatable" name="dcterms.rightsHolder" data-text="{{dt.html "Noobvie"}}" content="{{t.html "Noobvie"}}">
 	
 	{{frag.raw "copyright_meta"}}<meta name="theme-color" content="{{const.html "THEME_COLOR"}}"><link rel="icon" type="image/svg+xml" href="{{res.html "./images/app_icons/app_icon.svg"}}">
 </head>
@@ -1531,16 +1521,6 @@
 								// Check if loading display text isn't empty
 								if(loadingDisplayText["innerHTML"]["length"] !== 0) {
 								
-									// Check if is an extension or a mobile app
-									if((isExtension() === true && (typeof browser !== "undefined" || typeof chrome !== "undefined")) || isMobileApp() === true) {
-									
-										// Check extension or device locale code
-										switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
-										
-											{{frag.raw "loading_cases_ext"}}											
-										}
-									}
-									
 									// Check if language is saved in local storage
 									var savedLanguage = (typeof localStorage !== "undefined") ? localStorage.getItem(LANGUAGE_LOCAL_STORAGE_NAME) : INVALID_LOCAL_STORAGE_ITEM;
 									
@@ -2440,7 +2420,7 @@
 			--><section class="cookieAcceptance hide noFocus"><!--
 				--><div class="cookieAcceptance"><!--
 					--><span></span><!--
-					--><p class="translatable" data-text="{{dt.html "This site uses cookies that are essential to its functionality. By using this site's services or clicking OK, you agree to this site's use of cookies."}}">{{t.html "This site uses cookies that are essential to its functionality. By using this site's services or clicking OK, you agree to this site's use of cookies."}}</p><!--
+					--><p class="translatable" data-text="{{dt.html "This site sets two cookies and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses, and __Host-Language stores your choice of language. Clicking OK is remembered in this browser's local storage, not in a cookie."}}">{{t.html "This site sets two cookies and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses, and __Host-Language stores your choice of language. Clicking OK is remembered in this browser's local storage, not in a cookie."}}</p><!--
 					--><button><!--
 						--><span class="translatable" data-text="{{dt.html "OK"}}">{{t.html "OK"}}</span><!--
 					--></button><!--

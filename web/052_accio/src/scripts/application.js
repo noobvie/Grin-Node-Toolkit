@@ -872,8 +872,8 @@ class Application {
 										// Check if node's address exists
 										if(self.node.getAddresses(Consensus.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE)[0]["length"] !== 0) {
 								
-											// Check if not an extension or mobile app and the page is connected to securely
-											if(Common.isExtension() === false && Common.isMobileApp() === false && (location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
+											// Check if the page is connected to securely
+											if((location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
 											
 												// Initialize error occurred
 												var errorOccurred = false;
@@ -1358,8 +1358,8 @@ class Application {
 										// Check if listener's address exists
 										if(self.listener.getAddress()["length"] !== 0) {
 								
-											// Check if not an extension or mobile app and the page is connected to securely
-											if(Common.isExtension() === false && Common.isMobileApp() === false && (location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
+											// Check if the page is connected to securely
+											if((location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
 											
 												// Initialize error occurred
 												var errorOccurred = false;
@@ -2604,7 +2604,7 @@ class Application {
 				var button = $(this);
 			
 				// Show message
-				self.message.show(Language.getDefaultTranslation('Delete All Wallets'), Message.createText(Language.getDefaultTranslation('Are you sure you want to delete all your wallets?')) + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('Each wallet can only be recovered by using its passphrase or hardware wallet once it\'s been deleted.')) + "</b>", false, function() {
+				self.message.show(Language.getDefaultTranslation('Delete All Wallets'), Message.createText(Language.getDefaultTranslation('Are you sure you want to delete all your wallets?')) + Message.createLineBreak() + "<b>" + Message.createText(Language.getDefaultTranslation('Each wallet can only be recovered by using its passphrase once it\'s been deleted.')) + "</b>", false, function() {
 				
 					// Save focus and blur
 					self.focus.save(true);
@@ -3550,15 +3550,8 @@ class Application {
 				// Otherwise
 				else {
 				
-					// Check if is an extension
-					if(Common.isExtension() === true) {
-					
-						// Set message
-						var message = Message.createText(Language.getDefaultTranslation('This extension won\'t run when it\'s embedded in a site.'));
-					}
-					
-					// Otherwise check if is an app
-					else if(Common.isApp() === true) {
+					// Check if is an app
+					if(Common.isApp() === true) {
 					
 						// Set message
 						var message = Message.createText(Language.getDefaultTranslation('This app won\'t run when it\'s embedded in a site.'));
@@ -3572,7 +3565,7 @@ class Application {
 					
 							[
 								// Text
-								Language.getDefaultTranslation('MWC Wallet'),
+								Language.getDefaultTranslation('Accio'),
 								
 								// URL
 								location["href"],
@@ -3970,19 +3963,8 @@ class Application {
 				// Catch errors
 				catch(error) {
 				
-					// Check if is a mobile app
-					if(Common.isMobileApp() === true) {
-					
-						// Set message
-						var message = Language.getDefaultTranslation('Your device isn\'t compatible.');
-					}
-					
-					// Otherwise
-					else {
-					
-						// Set message
-						var message = Language.getDefaultTranslation('Your browser isn\'t compatible. Update your browser to continue.');
-					}
+					// Set message
+					var message = Language.getDefaultTranslation('Your browser isn\'t compatible. Update your browser to continue.');
 					
 					// Show message and allow showing messages
 					self.message.show(Language.getDefaultTranslation('Error'), Message.createText(message), false, function() {
@@ -4315,19 +4297,8 @@ class Application {
 							}
 						});
 						
-						// Check if is an extesnion
-						if(Common.isExtension() === true) {
-						
-							// Set message
-							var message = Message.createText(Language.getDefaultTranslation('This extension won\'t function correctly if your browser is configured to block third-party cookies. Make sure that your browser is configured to allow third-party cookies before continuing.'));
-						}
-						
-						// Otherwise
-						else {
-						
-							// Set message
-							var message = Message.createText(Language.getDefaultTranslation('This site won\'t function correctly if your browser is configured to block third-party cookies. Make sure that your browser is configured to allow third-party cookies before continuing.'));
-						}
+						// Set message
+						var message = Message.createText(Language.getDefaultTranslation('This site won\'t function correctly if your browser is configured to block third-party cookies. Make sure that your browser is configured to allow third-party cookies before continuing.'));
 						
 						// Show message and allow showing messages
 						self.message.show(Language.getDefaultTranslation('Third-Party Cookies Information'), message, false, function() {
@@ -4422,15 +4393,8 @@ class Application {
 				// Catch errors
 				}).catch(function(error) {
 				
-					// Check if is an extesnion
-					if(Common.isExtension() === true) {
-					
-						// Set message
-						var message = Message.createText(Language.getDefaultTranslation('Failed to initialize dependencies.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Restart this extension to try again.'));
-					}
-					
-					// Otherwise check if is an app
-					else if(Common.isApp() === true) {
+					// Check if is an app
+					if(Common.isApp() === true) {
 					
 						// Set message
 						var message = Message.createText(Language.getDefaultTranslation('Failed to initialize dependencies.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Restart this app to try again.'));
@@ -4687,15 +4651,8 @@ class Application {
 					// Catch errors
 					catch(error) {
 					
-						// Check if is an extesnion
-						if(Common.isExtension() === true) {
-						
-							// Set message
-							var message = Message.createText(Language.getDefaultTranslation('Failed to determine the primary instance.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Restart this extension to try again.'));
-						}
-						
-						// Otherwise check if is an app
-						else if(Common.isApp() === true) {
+						// Check if is an app
+						if(Common.isApp() === true) {
 						
 							// Set message
 							var message = Message.createText(Language.getDefaultTranslation('Failed to determine the primary instance.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Restart this app to try again.'));
@@ -4738,15 +4695,8 @@ class Application {
 						// Otherwise
 						else {
 						
-							// Check if is an extension
-							if(Common.isExtension() === true) {
-							
-								// Set message
-								var message = Language.getDefaultTranslation('Only one instance of this extension can be open at once. Close all other instances to continue.');
-							}
-							
-							// Otherwise check if is an app
-							else if(Common.isApp() === true) {
+							// Check if is an app
+							if(Common.isApp() === true) {
 							
 								// Set message
 								var message = Language.getDefaultTranslation('Only one instance of this app can be open at once. Close all other instances to continue.');
@@ -4807,21 +4757,26 @@ class Application {
 		// Set verify source
 		setVerifySource() {
 		
+			// Get this deployment's own addresses: the official site a user is told to verify
+			// before typing a passphrase, so it must name this deployment and nobody else
+			var site = (typeof HTTPS_SERVER_ADDRESS !== "undefined") ? HTTPS_SERVER_ADDRESS : location["origin"];
+			var onion = (typeof TOR_SERVER_ADDRESS !== "undefined") ? TOR_SERVER_ADDRESS : site;
+			
 			// Check if is an app
 			if(Common.isApp() === true) {
 			
 				// Set message
-				var message = Language.getDefaultTranslation('Make sure that you installed this app for free from MWC Wallet\'s official site at %1$m');
+				var message = Language.getDefaultTranslation('Make sure that you installed this app for free from Accio\'s official site at %1$m');
 				
 				// Set message arguments
 				var messageArguments = [
 				
 					[
 						// Text
-						"https://mwcwallet.com",
+						site,
 						
 						// URL
-						"https://mwcwallet.com",
+						site,
 						
 						// Is external
 						true,
@@ -4836,17 +4791,17 @@ class Application {
 			else if(location["protocol"] === Common.FILE_PROTOCOL || location["protocol"] === Common.CONTENT_PROTOCOL) {
 			
 				// Set message
-				var message = Language.getDefaultTranslation('Make sure that you downloaded this file for free from MWC Wallet\'s official standalone releases at %1$m');
+				var message = Language.getDefaultTranslation('Make sure that you downloaded this file for free from Accio\'s official standalone releases at %1$m');
 				
 				// Set message arguments
 				var messageArguments = [
 				
 					[
 						// Text
-						"https://github.com/NicolasFlamel1/MWC-Wallet-Standalone/releases",
+						Language.SOURCE_CODE_URL + "/releases",
 						
 						// URL
-						"https://github.com/NicolasFlamel1/MWC-Wallet-Standalone/releases",
+						Language.SOURCE_CODE_URL + "/releases",
 						
 						// Is external
 						true,
@@ -4861,17 +4816,17 @@ class Application {
 			else {
 			
 				// Set message
-				var message = Language.getDefaultTranslation('Make sure that you\'re accessing MWC Wallet for free from its official site at %1$m');
+				var message = Language.getDefaultTranslation('Make sure that you\'re accessing Accio for free from its official site at %1$m');
 				
 				// Set message arguments
 				var messageArguments = [
 				
 					[
 						// Text
-						(Tor.isOnionService() === true) ? "http://mwcwalletmiq3gdkmfbqlytxunvlxyli4m6zrqozk7xjc353ewqb6bad.onion" : "https://mwcwallet.com",
+						(Tor.isOnionService() === true) ? onion : site,
 						
 						// URL
-						(Tor.isOnionService() === true) ? "http://mwcwalletmiq3gdkmfbqlytxunvlxyli4m6zrqozk7xjc353ewqb6bad.onion" : "https://mwcwallet.com",
+						(Tor.isOnionService() === true) ? onion : site,
 						
 						// Is external
 						true,

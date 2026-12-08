@@ -6938,8 +6938,8 @@ class Api {
 				// HTTP no response status
 				case Common.HTTP_NO_RESPONSE_STATUS:
 				
-					// Check if not an extension or mobile app and the page is connected to securely
-					if(Common.isExtension() === false && Common.isMobileApp() === false && (location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
+					// Check if the page is connected to securely
+					if((location["protocol"] === Common.HTTPS_PROTOCOL || Tor.isOnionService() === true)) {
 					
 						// Initialize error occurred
 						var errorOccurred = false;

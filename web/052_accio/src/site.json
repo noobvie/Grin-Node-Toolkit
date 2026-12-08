@@ -6,7 +6,7 @@
             "Updated default Grin nodes.",
             "Fixes loading site with Brave browser."
         ],
-        "COPYRIGHT_YEAR": 2022,
+        "COPYRIGHT_YEAR": 2026,
         "THEME_COLOR": "#0F1226",
         "BACKGROUND_COLOR": "#080A16",
         "DEFAULT_LANGUAGE": "en-US"
@@ -47,7 +47,7 @@
             "cache": true,
             "sri": false
         },
-        "./MWC Wallet license.txt": {
+        "./Upstream wallet license.txt": {
             "versioned": false,
             "cache": true,
             "sri": false
@@ -1231,7 +1231,7 @@
         },
         "MWC Wallet": {
             "URL": "https://github.com/NicolasFlamel1/mwcwallet.com",
-            "License Path": "./MWC Wallet license.txt",
+            "License Path": "./Upstream wallet license.txt",
             "License Type": "MIT License"
         },
         "Noto": {

@@ -9,8 +9,12 @@
 //   page  the error page being rendered (errors/pages.json), else undefined
 const fs = require("fs");
 const path = require("path");
-const { encodeString: html, escapeString: js, escapeData, sprintf0F } = require("./php_compat.js");
+const { encodeString: html, escapeString, escapeData, sprintf0F } = require("./php_compat.js");
 const { I18n } = require("./i18n.js");
+const { assertJsSafe } = require("./template.js");
+
+// The js escape for fragment strings, with the same refusal as a js tag (template.js).
+const js = (s, where) => escapeString(assertJsSafe(s, where));
 
 const num = I18n.number;
 const t = (ctx, text, args, lang) => ctx.i18n.translate(text, args || [], lang || ctx.lang);
@@ -22,23 +26,17 @@ const urlId = (id) => {
     return id;
 };
 
-// `case "<id>":`, plus `case "<extension locale code>":` when it differs.
-function cases(ctx, id, withExt) {
-    let s = 'case "' + js(id) + '":';
-    if (withExt) {
-        const ext = ctx.i18n.constant("Extension Locale Code", id);
-        if (ext !== "" && ext !== id) s += 'case "' + js(ext) + '":';
-    }
-    return s;
-}
-const perLanguage = (ctx, withExt, body) =>
-    ctx.i18n.order.map((id) => cases(ctx, id, withExt) + body(id) + "break;").join("");
+// One `case "<id>":` per language, in the catalogs' order.
+const perLanguage = (ctx, body) =>
+    ctx.i18n.order.map((id) => 'case "' + js(id, "language id") + '":' + body(id) + "break;").join("");
+// A translation printed inside a JS string, named by language and key if refused.
+const jsT = (ctx, key, args, id) => js(t(ctx, key, args, id), id + " " + JSON.stringify(key));
 
-const titleCase = (ctx) => (id) => 'document["title"] = "' + js(t(ctx, "Accio", [], id)) + '";';
-const loadingCase = (ctx) => (id) => 'loadingDisplayText["innerHTML"] = escapeHtml("' + js(t(ctx, "Loading…", [], id)) + '");';
-const pageTitleCase = (ctx) => (id) => 'document["title"] = "' + js(t(ctx, ctx.page.title, [num(ctx.page.title_argument)], id)) + '";';
-const pageErrorCase = (ctx) => (id) => 'messageDisplayHeader["innerHTML"] = escapeHtml("' + js(t(ctx, ctx.page.error, [num(ctx.page.error_argument)], id)) + '");';
-const messageText = (ctx, key, id) => 'messageDisplayText["innerHTML"] = escapeHtml("' + js(t(ctx, key, [], id)) + '");';
+const titleCase = (ctx) => (id) => 'document["title"] = "' + jsT(ctx, "Accio", [], id) + '";';
+const loadingCase = (ctx) => (id) => 'loadingDisplayText["innerHTML"] = escapeHtml("' + jsT(ctx, "Loading…", [], id) + '");';
+const pageTitleCase = (ctx) => (id) => 'document["title"] = "' + jsT(ctx, ctx.page.title, [num(ctx.page.title_argument)], id) + '";';
+const pageErrorCase = (ctx) => (id) => 'messageDisplayHeader["innerHTML"] = escapeHtml("' + jsT(ctx, ctx.page.error, [num(ctx.page.error_argument)], id) + '");';
+const messageText = (ctx, key, id) => 'messageDisplayText["innerHTML"] = escapeHtml("' + jsT(ctx, key, [], id) + '");';
 
 // The literal script between the PHP blocks of the maintenance branch, kept
 // byte for byte: an app and a site get different wording.
@@ -75,16 +73,11 @@ const F = {
         }).join("");
     },
 
-    title_cases_ext: (ctx) => perLanguage(ctx, true, titleCase(ctx)),
-    title_cases: (ctx) => perLanguage(ctx, false, titleCase(ctx)),
-    loading_cases_ext: (ctx) => perLanguage(ctx, true, loadingCase(ctx)),
-    loading_cases: (ctx) => perLanguage(ctx, false, loadingCase(ctx)),
-    page_title_cases_ext: (ctx) => perLanguage(ctx, true, pageTitleCase(ctx)),
-    page_title_cases: (ctx) => perLanguage(ctx, false, pageTitleCase(ctx)),
-    page_error_cases_ext: (ctx) => perLanguage(ctx, true, pageErrorCase(ctx)),
-    page_error_cases: (ctx) => perLanguage(ctx, false, pageErrorCase(ctx)),
-    page_message_cases_ext: (ctx) => perLanguage(ctx, true, pageMessageCase(ctx)),
-    page_message_cases: (ctx) => perLanguage(ctx, false, pageMessageCase(ctx)),
+    title_cases: (ctx) => perLanguage(ctx, titleCase(ctx)),
+    loading_cases: (ctx) => perLanguage(ctx, loadingCase(ctx)),
+    page_title_cases: (ctx) => perLanguage(ctx, pageTitleCase(ctx)),
+    page_error_cases: (ctx) => perLanguage(ctx, pageErrorCase(ctx)),
+    page_message_cases: (ctx) => perLanguage(ctx, pageMessageCase(ctx)),
 
     // <meta> copyright pair: "2022–<year>" once the build year is past the first year.
     copyright_meta(ctx) {
@@ -93,15 +86,15 @@ const F = {
         const nums = y.map(num);
         if (y.length === 2) {
             return '<meta class="translatable" name="dcterms.dateCopyrighted" data-text="' + html("%1$s–%2$s") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "%1$s–%2$s", nums)) + '">' +
-                '<meta class="translatable" name="dcterms.rights" data-text="' + html("© %1$s–%2$s Nicolas Flamel.") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "© %1$s–%2$s Nicolas Flamel.", nums)) + '">';
+                '<meta class="translatable" name="dcterms.rights" data-text="' + html("© %1$s–%2$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "© %1$s–%2$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.", nums)) + '">';
         }
         return '<meta class="translatable" name="dcterms.dateCopyrighted" data-text="' + html("%1$s") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "%1$s", nums)) + '">' +
-            '<meta class="translatable" name="dcterms.rights" data-text="' + html("© %1$s Nicolas Flamel.") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "© %1$s Nicolas Flamel.", nums)) + '">';
+            '<meta class="translatable" name="dcterms.rights" data-text="' + html("© %1$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.") + "\" data-arguments='" + args + "' content=\"" + html(t(ctx, "© %1$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.", nums)) + '">';
     },
 
     copyright_paragraph(ctx) {
         const y = years(ctx);
-        const key = y.length === 2 ? "© %1$s–%2$s Nicolas Flamel." : "© %1$s Nicolas Flamel.";
+        const key = y.length === 2 ? "© %1$s–%2$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License." : "© %1$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.";
         return '<p class="copyright translatable" data-text="' + html(key) + "\" data-arguments='" + escapeData(y.map(sprintf0F)) + "'>" + html(t(ctx, key, y.map(num))) + "</p>";
     },
 
@@ -132,7 +125,7 @@ const F = {
     },
 
     version_changes_js(ctx) {
-        return ctx.site.constants.VERSION_CHANGES.map((v) => '"' + js(v) + '",').join("");
+        return ctx.site.constants.VERSION_CHANGES.map((v) => '"' + js(v, "site.json constants.VERSION_CHANGES") + '",').join("");
     },
 
     contributors_list(ctx) {
@@ -147,8 +140,8 @@ const F = {
 
     // A JS expression: the fixed address when the build knows it, otherwise
     // whatever host the page was loaded from.
-    https_server_address: (ctx) => (ctx.server.https ? '"' + js("https://" + ctx.server.domain) + '"' : HOST_EXPR),
-    tor_server_address: (ctx) => (ctx.server.onion ? '"' + js("http://" + ctx.server.onion) + '"' : HOST_EXPR),
+    https_server_address: (ctx) => (ctx.server.https ? '"' + js("https://" + ctx.server.domain, "--domain") + '"' : HOST_EXPR),
+    tor_server_address: (ctx) => (ctx.server.onion ? '"' + js("http://" + ctx.server.onion, "--onion") + '"' : HOST_EXPR),
 
     // ── error pages (errors/_layout.html, one render per errors/pages.json entry)
     page_title_arguments: (ctx) => escapeData([sprintf0F(ctx.page.title_argument)]),

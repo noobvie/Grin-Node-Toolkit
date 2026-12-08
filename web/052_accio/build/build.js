@@ -106,6 +106,7 @@ const TEMPLATE_KINDS = /\.(html|js|css|xml|webmanifest)$/;
 
 function render(o, outDir, isStandalone) {
     const site = readJson(path.join(o.src, "site.json"));
+    template.assertConstantsJsSafe(site.constants);
     const pages = readJson(path.join(o.src, "errors/pages.json"));
     const i18n = i18nLib.load(o.src);
     // The error pages are rendered from errors/_layout.html, so they exist only in the output.

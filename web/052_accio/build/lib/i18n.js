@@ -1,10 +1,11 @@
 "use strict";
 // The translation catalogs (src/i18n/<id>.json) and the lookups the templates
-// need. The catalogs are stored ALREADY BRANDED, so a lookup applies no brand
-// map: a template names the branded key ("Accio", never "MWC Wallet").
+// need. The catalogs hold the final strings: a lookup rewrites nothing, and a
+// template names the key exactly as the catalogs spell it.
 const fs = require("fs");
 const path = require("path");
 const php = require("./php_compat.js");
+const { assertJsSafe } = require("./template.js");
 
 const DEFAULT_LANGUAGE = "en-US";
 // A text that is only a placeholder ("%1$s") is its own translation.
@@ -22,6 +23,18 @@ function assertNoIntegerKeys(obj, where) {
     }
 }
 
+// Every key and string of a catalog can reach a js escape (the boot scripts'
+// per-language cases, scripts/languages.js is JSON and safe by itself), so each
+// one is checked here, where the language and key can be named.
+function assertStringsJsSafe(obj, where) {
+    if (typeof obj === "string") { assertJsSafe(obj, where); return; }
+    if (obj === null || typeof obj !== "object") return;
+    for (const [k, v] of Object.entries(obj)) {
+        assertJsSafe(k, where + " key " + JSON.stringify(k));
+        assertStringsJsSafe(v, where + " " + JSON.stringify(k));
+    }
+}
+
 function load(srcDir) {
     const dir = path.join(srcDir, "i18n");
     const catalogs = {};
@@ -29,6 +42,7 @@ function load(srcDir) {
         const id = f.slice(0, -5);
         const c = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
         assertNoIntegerKeys(c, "i18n/" + f);
+        assertStringsJsSafe(c, id);
         if (!c.Constants || typeof c.Constants.Language !== "string") throw new Error("i18n/" + f + ": no Constants.Language");
         catalogs[id] = c;
     }

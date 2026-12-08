@@ -28,6 +28,7 @@ const REMOVED = [
     "scripts/protocol_buffers.js", "images/ledger.svg", "images/trezor.svg",
     "images/usb.svg", "images/usb license.txt", "images/bluetooth.svg", "images/bluetooth license.txt",
     "scripts/mqs.js",
+    "MWC Wallet license.txt",
 ];
 
 // Published files that can name other files. Licence texts and binaries are not scanned.

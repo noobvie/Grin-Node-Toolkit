@@ -1102,15 +1102,8 @@ class SettingsSection extends Section {
 					// Get wallet type
 					var walletType = parseInt(select.children(":selected").val(), Common.DECIMAL_NUMBER_BASE);
 					
-					// Check if is an extension
-					if(Common.isExtension() === true) {
-					
-						// Set message
-						var message = Language.getDefaultTranslation('This extension must reload for the new wallet type to be applied. Would you like to reload now?');
-					}
-					
-					// Otherwise check if is an app
-					else if(Common.isApp() === true) {
+					// Check if is an app
+					if(Common.isApp() === true) {
 					
 						// Set message
 						var message = Language.getDefaultTranslation('This app must reload for the new wallet type to be applied. Would you like to reload now?');
@@ -1197,15 +1190,8 @@ class SettingsSection extends Section {
 					// Get network type
 					var networkType = parseInt(select.children(":selected").val(), Common.DECIMAL_NUMBER_BASE);
 					
-					// Check if is an extension
-					if(Common.isExtension() === true) {
-					
-						// Set message
-						var message = Language.getDefaultTranslation('This extension must reload for the new network type to be applied. Would you like to reload now?');
-					}
-					
-					// Otherwise check if is an app
-					else if(Common.isApp() === true) {
+					// Check if is an app
+					if(Common.isApp() === true) {
 					
 						// Set message
 						var message = Language.getDefaultTranslation('This app must reload for the new network type to be applied. Would you like to reload now?');

@@ -28,7 +28,7 @@ class ProtocolHandler {
 						try {
 						
 							// Register protocol handler
-							navigator.registerProtocolHandler(protocol, ProtocolHandler.HANDLER_URL, Language.getTranslation('MWC Wallet'));
+							navigator.registerProtocolHandler(protocol, ProtocolHandler.HANDLER_URL, Language.getTranslation('Accio'));
 						}
 						
 						// Catch errors

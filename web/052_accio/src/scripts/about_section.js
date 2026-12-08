@@ -215,16 +215,12 @@ class AboutSection extends Section {
 			// Add release date to version information display
 			versionInformationDisplay.append("<p>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Release date:')) + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('(?<=:) ')) + Language.createTranslatableContainer("<span>", "%1$d", [versionReleaseTimestamp.toFixed()], "contextMenu") + "</p>");
 			
-			// ACCIO PATCH — our source, not upstream's.
-			//
-			// Upstream branched four ways here (extension / standalone /
-			// mobile app / site) because it publishes four artefacts from
-			// four repositories. Accio is one repository, so the branch
-			// collapses. Set explicitly rather than through the brand map in
-			// scripts/language.js, because one of the four URLs it replaced —
-			// https://github.com/NicolasFlamel1/mwcwallet.com — is also the
-			// target of the MWC Wallet credit in ATTRIBUTIONS, and a map
-			// cannot tell "this build's source" from "the work we forked".
+			// Our source, not upstream's. Upstream branched four ways here
+			// (extension / standalone / mobile app / site), one repository
+			// each; Accio is one repository, so this is one value. It is set
+			// explicitly and never by rewriting upstream's URL: upstream's site
+			// repository is also the link of the credit in ATTRIBUTIONS
+			// (src/site.json), which must keep pointing at the work we forked.
 			var sourceCode = Language.SOURCE_CODE_URL;
 			
 			// Add source code to version information display
@@ -258,15 +254,8 @@ class AboutSection extends Section {
 			// Get donate display
 			var donateDisplay = this.getDisplay().find("div.donate");
 			
-			// Check if is an extension
-			if(Common.isExtension() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('Donations are greatly appreciated and help fund the development of this extension.');
-			}
-			
-			// Otherwise check if is an app
-			else if(Common.isApp() === true) {
+			// Check if is an app
+			if(Common.isApp() === true) {
 			
 				// Set message
 				var message = Language.getDefaultTranslation('Donations are greatly appreciated and help fund the development of this app.');
@@ -296,14 +285,14 @@ class AboutSection extends Section {
 			if(currentYear > COPYRIGHT_YEAR) {
 			
 				// Get new copyright
-				var newCopyright = Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('© %1$s–%2$s Nicolas Flamel.'), [COPYRIGHT_YEAR.toFixed(), currentYear.toFixed()], "copyright");
+				var newCopyright = Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('© %1$s–%2$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.'), [COPYRIGHT_YEAR.toFixed(), currentYear.toFixed()], "copyright");
 			}
 			
 			// Otherwise
 			else {
 			
 				// Get new copyright
-				var newCopyright = Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('© %1$s Nicolas Flamel.'), [COPYRIGHT_YEAR.toFixed()], "copyright");
+				var newCopyright = Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('© %1$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.'), [COPYRIGHT_YEAR.toFixed()], "copyright");
 			}
 			
 			// Replace copyright with the new copyright
@@ -330,15 +319,8 @@ class AboutSection extends Section {
 			// Get disclaimer display
 			var disclaimerDisplay = this.getDisplay().find("div.disclaimer");
 			
-			// Check if is an extension
-			if(Common.isExtension() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('This extension is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with this extension or the use or other dealings in this extension.');
-			}
-			
-			// Otherwise check if is an app
-			else if(Common.isApp() === true) {
+			// Check if is an app
+			if(Common.isApp() === true) {
 			
 				// Set message
 				var message = Language.getDefaultTranslation('This app is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with this app or the use or other dealings in this app.');
@@ -361,36 +343,25 @@ class AboutSection extends Section {
 			// Get translation contributors display
 			var translationContributorsDisplay = this.getDisplay().find("div.translationContributors");
 			
-			// Check if is an extension
-			if(Common.isExtension() === true) {
+			// Check if is an app
+			if(Common.isApp() === true) {
 			
 				// Set message
-				var message = Language.getDefaultTranslation('The following people created the translations for this extension. You can email %1$m if you\'re interested in translating this extension into another language.');
-			}
-			
-			// Otherwise check if is an app
-			else if(Common.isApp() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('The following people created the translations for this app. You can email %1$m if you\'re interested in translating this app into another language.');
+				var message = Language.getDefaultTranslation('The following people created the translations for this app. You can open an issue at %1$m if you\'re interested in translating this app into another language.');
 			}
 			
 			// Otherwise
 			else {
 			
 				// Set message
-				var message = Language.getDefaultTranslation('The following people created the translations for this site. You can email %1$m if you\'re interested in translating this site into another language.');
+				var message = Language.getDefaultTranslation('The following people created the translations for this site. You can open an issue at %1$m if you\'re interested in translating this site into another language.');
 			}
 			
 			// Add translation contribution message to translation contributors display
 			translationContributorsDisplay.prepend(Language.createTranslatableContainer("<p>", message, [
 				[
-					// ACCIO PATCH — we have no translations mailbox, so the
-					// invitation points at our issue tracker instead. The
-					// sentence around it is rewritten to match by the
-					// "You can email %1$m" entry in Language.BRAND_SUBSTITUTIONS
-					// (English only; other languages keep their own wording
-					// around the same link).
+					// We have no translations mailbox, so the invitation
+					// points at our issue tracker, and the sentence says so.
 
 					// Text
 					Language.CONTACT_URL,
@@ -413,15 +384,8 @@ class AboutSection extends Section {
 			// Get attributions display
 			var attributionsDisplay = this.getDisplay().find("div.attributions");
 			
-			// Check if is an extension
-			if(Common.isExtension() === true) {
-			
-				// Set message
-				var message = Language.getDefaultTranslation('This extension utilizes code and assets from the following sources.');
-			}
-			
-			// Otherwise check if is an app
-			else if(Common.isApp() === true) {
+			// Check if is an app
+			if(Common.isApp() === true) {
 			
 				// Set message
 				var message = Language.getDefaultTranslation('This app utilizes code and assets from the following sources.');

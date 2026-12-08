@@ -1066,19 +1066,8 @@ class SendPaymentSection extends Section {
 								// Check if browser or device doesn't allow using a camera
 								if(error["name"] === "NotSupportedError" || (Common.isMobileApp() === true && MobileApp.deviceHasCameraCapabilities() === false)) {
 								
-									// Check if is a mobile app
-									if(Common.isMobileApp() === true) {
-									
-										// Show scan error
-										showScanError(Message.createText(Language.getDefaultTranslation('Your device doesn\'t allow using a camera.')));
-									}
-									
-									// Otherwise
-									else {
-									
-										// Show scan error
-										showScanError(Message.createText(Language.getDefaultTranslation('Your browser doesn\'t allow using a camera.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Update your browser to use this feature.')));
-									}
+									// Show scan error
+									showScanError(Message.createText(Language.getDefaultTranslation('Your browser doesn\'t allow using a camera.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Update your browser to use this feature.')));
 								}
 								
 								// Otherwise check if access to the camera was denied
@@ -1115,19 +1104,8 @@ class SendPaymentSection extends Section {
 					// Check if automatic lock isn't locking
 					if(self.getAutomaticLock().isLocking() === false) {
 					
-						// Check if is a mobile app
-						if(Common.isMobileApp() === true) {
-						
-							// Show scan error
-							showScanError(Message.createText(Language.getDefaultTranslation('Your device doesn\'t allow using a camera.')));
-						}
-						
-						// Otherwise
-						else {
-						
-							// Show scan error
-							showScanError(Message.createText(Language.getDefaultTranslation('Your browser doesn\'t allow using a camera.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Update your browser to use this feature.')));
-						}
+						// Show scan error
+						showScanError(Message.createText(Language.getDefaultTranslation('Your browser doesn\'t allow using a camera.')) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + Message.createText(Language.getDefaultTranslation('Update your browser to use this feature.')));
 					}
 				}
 			});

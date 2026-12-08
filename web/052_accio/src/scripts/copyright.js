@@ -34,7 +34,7 @@ class Copyright {
 				var newDateCopyright = $(Language.createTranslatableContainer("<meta>", Language.getDefaultTranslation('%1$s–%2$s'), [COPYRIGHT_YEAR.toFixed(), currentYear.toFixed()]));
 			
 				// Get new rights
-				var newRights = $(Language.createTranslatableContainer("<meta>", Language.getDefaultTranslation('© %1$s–%2$s Nicolas Flamel.'), [COPYRIGHT_YEAR.toFixed(), currentYear.toFixed()]));
+				var newRights = $(Language.createTranslatableContainer("<meta>", Language.getDefaultTranslation('© %1$s–%2$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.'), [COPYRIGHT_YEAR.toFixed(), currentYear.toFixed()]));
 			}
 			
 			// Otherwise
@@ -44,7 +44,7 @@ class Copyright {
 				var newDateCopyright = $(Language.createTranslatableContainer("<meta>", "%1$s", [COPYRIGHT_YEAR.toFixed()]));
 			
 				// Get new rights
-				var newRights = $(Language.createTranslatableContainer("<meta>", Language.getDefaultTranslation('© %1$s Nicolas Flamel.'), [COPYRIGHT_YEAR.toFixed()]));
+				var newRights = $(Language.createTranslatableContainer("<meta>", Language.getDefaultTranslation('© %1$s Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License.'), [COPYRIGHT_YEAR.toFixed()]));
 			}
 			
 			// Set new date copyright's name

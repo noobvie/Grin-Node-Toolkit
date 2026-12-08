@@ -152,16 +152,6 @@
 		document.createElement("aside");
 		document.createElement("section");
 		
-		// Check if is an extension or a mobile app
-		if((isExtension() === true && (typeof browser !== "undefined" || typeof chrome !== "undefined")) || isMobileApp() === true) {
-		
-			// Check extension or device locale code
-			switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
-			
-				{{frag.raw "page_title_cases_ext"}}				
-			}
-		}
-		
 		// Check if language is saved in local storage
 		var savedLanguage = (typeof localStorage !== "undefined") ? localStorage.getItem(LANGUAGE_LOCAL_STORAGE_NAME) : INVALID_LOCAL_STORAGE_ITEM;
 		
@@ -1008,9 +998,9 @@
 	<meta class="translatable" name="msapplication-tooltip" data-text="{{dt.html "Accio"}}" content="{{t.html "Accio"}}">
 	<meta name="msapplication-starturl" content="{{server.html "origin"}}/">
 	<meta class="translatable" name="description" data-text="{{dt.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}" content="{{t.html "Accio is a self-custodial web wallet that allows you to manage your Grin in your web browser."}}">
-	<meta class="translatable" name="author" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
+	<meta class="translatable" name="author" data-text="{{dt.html "Noobvie"}}" content="{{t.html "Noobvie"}}">
 	<link rel="schema.dcterms" href="http://purl.org/dc/terms/">
-	<meta class="translatable" name="dcterms.rightsHolder" data-text="{{dt.html "Nicolas Flamel"}}" content="{{t.html "Nicolas Flamel"}}">
+	<meta class="translatable" name="dcterms.rightsHolder" data-text="{{dt.html "Noobvie"}}" content="{{t.html "Noobvie"}}">
 	
 	{{frag.raw "copyright_meta"}}<meta name="theme-color" content="{{const.html "THEME_COLOR"}}"><link rel="icon" type="image/svg+xml" href=".{{res.html "./images/app_icons/app_icon.svg"}}">
 </head>
@@ -1063,16 +1053,6 @@
 							// Get message display header
 							var messageDisplayHeader = getElement(getElement(document, "aside", "message"), "h2", "translatable");
 							
-							// Check if is an extension or a mobile app
-							if((isExtension() === true && (typeof browser !== "undefined" || typeof chrome !== "undefined")) || isMobileApp() === true) {
-							
-								// Check extension or device locale code
-								switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
-								
-									{{frag.raw "page_error_cases_ext"}}									
-								}
-							}
-							
 							// Check if language is saved in local storage
 							var savedLanguage = (typeof localStorage !== "undefined") ? localStorage.getItem(LANGUAGE_LOCAL_STORAGE_NAME) : INVALID_LOCAL_STORAGE_ITEM;
 							
@@ -1100,16 +1080,6 @@
 									
 									// Get message display text
 									var messageDisplayText = getElement(getElement(getElement(document, "aside", "message"), "span", "text"), "span", "translatable");
-									
-									// Check if is an extension or a mobile app
-									if((isExtension() === true && (typeof browser !== "undefined" || typeof chrome !== "undefined")) || isMobileApp() === true) {
-									
-										// Check extension or device locale code
-										switch((isMobileApp() === true) ? MobileApp.getLanguage() : ((typeof browser !== "undefined") ? browser["i18n"].getUILanguage() : chrome["i18n"].getUILanguage())) {
-										
-											{{frag.raw "page_message_cases_ext"}}											
-										}
-									}
 									
 									// Check if language is saved in local storage
 									var savedLanguage = (typeof localStorage !== "undefined") ? localStorage.getItem(LANGUAGE_LOCAL_STORAGE_NAME) : INVALID_LOCAL_STORAGE_ITEM;
@@ -1159,8 +1129,7 @@
 	
 	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/common.css"}}" integrity="{{sri.html "./styles/common.css"}}"><!--
 	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/language.css"}}" integrity="{{sri.html "./styles/language.css"}}"><!--
-	-->{{!-- ACCIO PATCH — the ONLY change in this file: "Orbital Dawn" is
-	          linked last here too, so the eight error pages this template
+	-->{{!-- "Orbital Dawn" (styles/accio.css) is linked last here too, so the eight error pages this template
 	          renders are the same wallet. They carry their own copy of the
 	          ground, the spinner and the whole message dialog in the inline
 	          <style> above, and nginx serves 404 and — during maintenance —

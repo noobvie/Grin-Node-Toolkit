@@ -18,11 +18,33 @@ const SOURCES = new Set(["t", "dt", "res", "sri", "const", "lang", "server", "js
 // (validated at input, see build.js).
 const ESCAPES = {
     html: php.encodeString,
-    js: php.escapeString,
+    js: (v) => php.escapeString(assertJsSafe(v, "js escape")),
     data: php.escapeData,
     raw: (v) => String(v),
 };
 const RAW_OK = new Set(["json", "frag", "server"]);
+
+// What the js escape cannot make safe. It is PHP's escapeString, a backslash
+// before " and \ only, so a raw line break, U+2028 / U+2029 (line terminators
+// to older JS engines) or "</" (which ends an inline <script>) would break out of
+// the JS string it lands in. Such a value is refused, never escaped: every js tag
+// value here, the fragments' strings, and at load every catalog string
+// (i18n.js) and site.json constant (assertConstantsJsSafe), since any of those
+// can reach a js escape.
+const JS_UNSAFE = /[\n\r\u2028\u2029]|<\//;
+function assertJsSafe(value, where) {
+    const s = String(value);
+    const m = JS_UNSAFE.exec(s);
+    if (m) {
+        const what = m[0] === "</" ? '"</"' : "U+" + m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
+        throw new Error(where + ": " + what + " cannot be printed inside a JS string");
+    }
+    return s;
+}
+
+function assertConstantsJsSafe(constants) {
+    for (const [k, v] of Object.entries(constants)) if (typeof v === "string") assertJsSafe(v, "site.json constants." + k);
+}
 
 const TAG = /\{\{(?:!--([\s\S]*?)--\}\}|([a-z]+)\.([a-z]+) ("(?:[^"\\]|\\.)*")\}\})/g;
 
@@ -72,9 +94,13 @@ function render(parts, resolve, file) {
         if (v === undefined || v === null) {
             throw new Error(file + ":" + p.line + ": {{" + p.source + " " + JSON.stringify(p.arg) + "}} has no value");
         }
-        out += ESCAPES[p.escape](v);
+        try {
+            out += ESCAPES[p.escape](v);
+        } catch (e) {
+            throw new Error(file + ":" + p.line + ": {{" + p.source + "." + p.escape + " " + JSON.stringify(p.arg) + "}}: " + e.message);
+        }
     }
     return out;
 }
 
-module.exports = { parse, render, SOURCES };
+module.exports = { parse, render, SOURCES, assertJsSafe, assertConstantsJsSafe };

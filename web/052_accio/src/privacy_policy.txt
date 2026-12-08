@@ -1,4 +1,4 @@
-This privacy policy describes how Accio uses, shares, and stores personal information about its users. Accio is a self-custodial Grin wallet that runs in your web browser. Please note that this privacy policy doesn't apply to information collected through third-party websites and services that you may interact with through the use of Accio, including Grin nodes and the .onion addresses you send payments to.
+This privacy policy describes how Accio uses, shares, and stores personal information about its users. Accio is a self-custodial Grin wallet that runs in your web browser. Please note that this privacy policy doesn't apply to information collected through third-party websites and services that you may interact with through the use of Accio, including Grin nodes, the .onion addresses you send payments to, and the price service (CoinGecko) that your browser asks for exchange rates if you turn on prices in Settings — prices are off until you do.
 
 What Is Collected:
 Accio doesn't actively collect any personal information about its users. There is no account, no registration, and no email address.
@@ -17,7 +17,7 @@ Two features relay traffic on your browser's behalf, because a web page cannot o
 
   Sending to a .onion address routes the request through Accio's server to the Tor network. That server therefore sees the destination address and the request, and its web server access log records the destination as part of the request line. The relay itself does not store the request or the response.
 
-  Receiving a payment assigns your wallet an inbound URL on Accio's server and relays what arrives there down to your open browser tab. Grin payment data is carried as encrypted slatepacks that only your wallet can read, and the relay holds them only until your tab is done with them.
+  Receiving a payment assigns your wallet an inbound URL on Accio's server and relays what arrives there down to your open browser tab. A payment arrives as a Grin slate, which is not encrypted end to end: while relaying it the server can read its contents, including the amount and the payment-proof addresses, and it holds the slate only until your tab is done with it.
 
 Neither feature has access to your keys, and neither is required to hold Grin — only to move it over those two paths.
 
@@ -28,7 +28,7 @@ How Data Is Stored:
 Accio uses local storage and similar technologies to store personal information locally on a user's machine. Some of this stored information is encrypted using a password provided by the user.
 
 What Cookies Are Used:
-Accio only uses cookies that are essential to its functionality. These cookies are used to optimize resource loading, set preferences, and maintain a session with Accio's services.
+Accio sets two cookies and no others. accio_session lets Accio's payment gateway recognize your browser as the owner of its wallets' receiving addresses; it is sent only to the gateway, and it expires when the gateway's session does (90 days after its last use, unless the operator changed that). __Host-Language stores your choice of language. Whether you dismissed the cookie notice is kept in your browser's local storage, not in a cookie.
 
 Who Runs This:
 Accio is deployed from the Grin Node Toolkit at https://github.com/noobvie/Grin-Node-Toolkit and is a fork of MWC Wallet by Nicolas Flamel, used under the MIT License. Anyone can run their own instance; the operator of the instance you are reading this on is the party who holds the logs described above.

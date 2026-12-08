@@ -14,29 +14,36 @@ marker in a published file is a published byte, so markers leave together with o
 to the build output, not on their own. The R8 review is why markers existed: an unmarked
 `scripts/check_for_updates.js` with six rewritten URLs had never been read by anyone but its
 author. Formats with no comment syntax that stays out of the output (plain `.txt`, SVG) carry
-no marker; the table records them instead.
+no marker; the table records them instead. **Six markers are left** (2026-12-06: three in
+`index.html`, one each in `scripts/consensus.js`, `site.webmanifest` and `styles/accio.css`): the
+strings pass dropped the marker word from every block it rewrote, keeping the comment beside it,
+so a ❌ in the second column can also mean *marker dropped*, as that row says.
 
 | File | Marked inline | Why it is here |
 |---|---|---|
 | `backend/language.php` | ✅ | brand phrase map + branding of the translation table |
 | `backend/resources.php` | ✅ | SVG-only icon lists, the licence file entry, the upstream credit, the `$files` entry for the theme, and `THEME_COLOR` / `BACKGROUND_COLOR` |
 | `errors/template.php` | ✅ | one added line — the theme, so the eight error pages nginx serves are the same wallet |
-| `index.html` | ✅ | Grin-only wallet-type select, Donate removed, the theme linked last (the dead MWC/Epic font notes went with the fonts, 2026-12-04) |
+| `index.html` | ✅ | Grin-only wallet-type select, Donate removed, the theme linked last (the dead MWC/Epic font notes went with the fonts, 2026-12-04). Since 2026-12-06 also: the cookie banner names the two cookies, the boot script's extension locale block is gone, the copyright / `author` / `rightsHolder` metas name this project |
 | `styles/accio.css` | ✅ | **added, not replaced.** "Orbital Dawn" — the Accio theme. Loaded last so it beats upstream's colours on source order; nothing in `styles/` is edited, so the upstream diff stays readable |
-| `scripts/about_section.js` | ✅ | our source-code and contact links |
+| `scripts/about_section.js` | ❌ *(markers dropped 2026-12-06; the comments stay)* | our source-code and contact links; since 2026-12-06 the contact sentence is written as "open an issue" here, the copyright line names this project with upstream's credit, and the extension wording branches are folded |
 | ~~`scripts/check_for_updates.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with its stylesheet, notice bar and setting. It was: our repository; the standalone no longer checks |
 | `scripts/consensus.js` | ✅ | Grin is the wallet type and nothing else is consulted. Upstream's resolution (`getWalletTypeUpstream()`, with the `DEFAULT_WALLET_TYPE` patch and its marker) and every Epic arm were **deleted 2026-12-05** (rebuild P7), then every MWC arm and `MWC_WALLET_TYPE` itself (rebuild P8). `GRIN_WALLET_TYPE` is the literal `1` — stored in every wallet record, pinned by `build/test/wallet_type.test.js` |
-| `scripts/language.js` | ✅ | client twin of the brand map |
+| `scripts/language.js` | ❌ *(markers dropped 2026-12-06; the comments on `SOURCE_CODE_URL` / `CONTACT_URL` stay)* | the client twin of the brand map, **deleted 2026-12-06** with every literal it rewrote changed to its final text; what stays is `SOURCE_CODE_URL` and `CONTACT_URL` |
 | ~~`scripts/logo.js`~~ | — | **deleted 2026-12-04** (rebuild P6) with `tetris.js`, glMatrix, `models/`, `shaders/` and their stylesheets. It was: the 3D MWC mark never initialises |
 | ~~`scripts/mqs.js`~~ | — | **deleted 2026-12-06** (rebuild P8b) with the V2/V3 and compact slate formats, the last code that read it. It was: the MQS transport cut to a stand-in (S9 pass 1, then `sendRequest` / `isValidAddressWithHost` 2026-12-05, rebuild P8), keeping `ADDRESS_LENGTH` (52, wire format) and two throwing codecs for the compact format |
-| `scripts/node.js` | ✅ | our node first in both failover lists |
+| `scripts/node.js` | ❌ *(markers dropped 2026-12-06; the comments stay)* | our nodes first in both failover lists — `api.grin.money`, then (mainnet, 2026-12-06) `api.grinnode.org` |
 | `site.webmanifest` | ✅ | SVG icon, Grin-only protocol handlers |
-| `privacy_policy.txt` | ❌ *(plain text — a marker would be user-visible)* | rewritten end to end for Accio: self-custody, and what the `/tor/` and `/listen` rails relay |
+| `privacy_policy.txt` | ❌ *(plain text — a marker would be user-visible)* | rewritten end to end for Accio: self-custody, and what the `/tor/` and `/listen` rails relay. 2026-12-06: names the two cookies, says a relayed slate is readable by the server, and names CoinGecko as the third party asked once prices are turned on |
 | `images/logo_big.svg` | ❌ *(SVG)* | **Duo** wordmark: the face pair + evenly-spaced `ACCIO` lettering, replacing the MWC one |
 | `images/logo_small.svg` | ❌ *(SVG)* | **Duo** pair, white on transparent |
 | `images/app_icons/app_icon.svg` | ❌ *(SVG)* | **Duo** favicon / PWA icon — two ringed discs, see below |
 | `images/mask_images/mask_image.svg` | ❌ *(SVG)* | Safari pinned-tab mask — **Duo** pair, alpha only |
-| `MWC Wallet license.txt` | ❌ *(licence text — must stay verbatim)* | **added, not replaced.** Byte-identical to upstream's `LICENSE` (now `../LICENSE-upstream.txt`); it is what the upstream credit in `ATTRIBUTIONS` links to, and MIT requires it be retained |
+| `favicon.ico` | ❌ *(binary)* | **replaced 2026-12-06**: the **Duo** mark at 16, 32 and 48 px (PNG entries rasterised from `app_icon.svg`), instead of upstream's bowtie |
+| `scripts/application.js`, `copyright.js`, `protocol_handler.js`, `unlocked.js`, `account_section.js`, `settings_section.js`, `send_payment_section.js`, `cookie_acceptance.js`, `api.js` | ❌ *(not overlay files; edited in place 2026-12-06)* | the strings pass: literals the brand map used to rewrite now carry their final text (`setVerifySource()` names this deployment's own addresses), dead extension / mobile-app wording branches folded to the site arm, the copyright and author lines, the Recover origin radio reads "Grin wallet" / "BIP39 wallet", the Delete All Wallets warning names no device |
+| `scripts/prices.js` | ❌ *(not an overlay file)* | **prices are opt-in** since 2026-12-06 (`SETTINGS_ENABLE_PRICE_DEFAULT_VALUE` is `false`): fetching them shows CoinGecko the user's IP address |
+| `errors/_layout.html`, `site.json`, `i18n/*.json` | ❌ *(already counted under the PHP rows above)* | 2026-12-06: the boot scripts' extension locale blocks gone, the copyright lines, `COPYRIGHT_YEAR` 2026, the licence path; seven extension-only keys out of the catalogs, nine keys renamed or re-translated (each new translation listed for review in the community beta) |
+| `Upstream wallet license.txt` | ❌ *(licence text — must stay verbatim)* | **added, not replaced.** Named `MWC Wallet license.txt` until 2026-12-06 (renamed, bytes unchanged). Byte-identical to upstream's `LICENSE` (now `../LICENSE-upstream.txt`); it is what the upstream credit in `ATTRIBUTIONS` links to, and MIT requires it be retained |
 
 ## The mark is a pair ("Duo"), and the pairing is a security property
 

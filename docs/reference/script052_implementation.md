@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-06 — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -31,11 +31,11 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
-| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03); **22 left in `src/`** (2026-12-06) after the 2026-12-04 deletions took five with them, the two 2026-12-05 passes three more and the deletion of `mqs.js` one. Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
+| Overlay | **Folded into `src/` 2026-12-03** (file table: `web/052_accio/docs/changes-from-upstream.md`). As it stood: `patches/public_html/` — **19 files / 656 kB** (17 replace a vendored file, 2 add one; 678,170 bytes measured 2026-08-24, after the Duo marks of 2026-08-17 — it was 671,637 on 2026-08-16, and only the four SVGs changed between), **49 `ACCIO PATCH` markers, 34 of them in the published file set** (the PHP files carrying the rest were deleted with PHP on 2026-12-03); **7 left in `src/`** (2026-12-06) after the 2026-12-04 deletions took five with them, the two 2026-12-05 passes three more, the deletion of `mqs.js` one and the strings pass fifteen (the brand map's own, and the marker word dropped wherever that pass rewrote a block). Search for that string, not for a diff — and see `web/052_accio/docs/changes-from-upstream.md` for the five files whose format cannot carry an inline marker, which the table there covers instead |
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
-| Branding | Server-side text is stored **already branded** in `src/i18n/<id>.json` (the build applies no phrase map). `scripts/language.js` still carries the 12-entry phrase map for strings that live in JS sources; it goes once those strings are edited directly. A new language must be branded before it ships: three of the six translators did not keep the English word order, which left 27 strings unbranded until 2026-08-12 |
-| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **29 tests, 29 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
+| Branding | **No phrase map anywhere since 2026-12-06.** Every string is final where it is written: `src/i18n/<id>.json`, the JS sources and the templates. A translation key is the English text, so changing an English string renames a key — see *What replaced the brand map* |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **34 tests, 34 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
@@ -88,6 +88,15 @@ No change to this product may break these.
   A 52-character address (the length of an MQS address) or a 56-character Tor address is rejected
   on write, in both forms and on either side (golden `proof_address_v4`). Any future format that
   picks a proof address's encoding by its length must reject every length it does not own.
+- **A translation key is its English text.** `Language.getDefaultTranslation('…')`, `{{dt.* "…"}}` and
+  `{{t.* "…"}}` look a string up by its English wording, so editing that wording renames the key:
+  every call site (including `build/lib/fragments.js`) and the five translated catalogs move
+  together, or the string silently falls back to English in every other language. Nothing
+  rewrites a key at runtime any more.
+- **Prices are off until the user turns them on** (`Prices.SETTINGS_ENABLE_PRICE_DEFAULT_VALUE` is
+  `false`): fetching them asks CoinGecko from the user's browser, which shows it their IP address.
+  Golden prints the hosts the page tried: on mainnet that list is only the fixture onion
+  (printed, not asserted — read it after a change that touches prices or settings).
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
 - **`TOR_SERVER_ADDRESS` is baked in at BUILD time** — minting an onion without a rebuild
@@ -123,6 +132,13 @@ changed only `?N` / `"Version"` numbers in 23 rendered files — the standalone 
 unchanged. Golden GREEN hosted + standalone, mainnet + testnet, after that re-record.
 
 **Deleting a file** from `src/` means deleting its `site.json` → `files` entry (and its `templates` entry, if any) in the same change — the build fails on an entry with no file — and every tag or string that names it. `build/test/references.test.js` builds the site and fails if any relative reference in a published `.html`/`.js`/`.css`/`.xml`/`.webmanifest` (quoted `./`/`../` paths, `url()`, the JSON FILES table) resolves to no published file, if a `site.json` entry or an attribution's licence path is unpublished, or if a published file names one of the files the rebuild deleted (its `REMOVED` list — add to it when deleting).
+
+**A string the `js` escape prints can never contain a raw line break (LF, CR), U+2028, U+2029 or
+`</`.** The escape is PHP's `escapeString` — a backslash before `"` and `\` only, kept for byte
+identity — so any of those would end the JS string or the inline `<script>` it lands in. The build
+refuses rather than escapes: every catalog key and string at load, naming the language and key
+(`build/lib/i18n.js`), every `site.json` constant, every `js` tag value (with its file and line,
+`build/lib/template.js`) and every fragment string. `build/test/js_safe.test.js` covers each path.
 
 The onion check in `build.js` is shape-only (`[a-z2-7]+.onion`); the 56-character v3 rule is
 enforced where the address is minted and served (`052_lib_nginx.sh`, `052_lib_gateway.sh`).
@@ -246,7 +262,8 @@ wallet. Asserted by test: after a check run, no upstream filename exists anywher
 scratch directory.
 
 **The overlay cross-reference splits *replaced* from *added*.** `patches/public_html/` has 16
-files but only **15** shadow a vendored file. `MWC Wallet license.txt` is upstream's root
+files but only **15** shadow a vendored file. `MWC Wallet license.txt` (renamed `Upstream wallet license.txt`
+2026-12-06) is upstream's root
 `LICENSE` copied under `public_html` so the About credit has a link target inside the served
 root — it has no upstream counterpart, so upstream can never "change" it and it must not be
 counted as conflict risk. It surfaced as a failing assertion, not by reading: the first version
@@ -858,7 +875,31 @@ deviation from upstream carries the marker `ACCIO PATCH` followed by its reasoni
 "ACCIO PATCH" web/052_accio/src/` is the index of what the overlay changed. The rest of this
 section is the as-built record from when it was an overlay.
 
+### What replaced the brand map (2026-12-06)
+
+The map below is gone: its PHP half went with PHP on 2026-12-03 (the catalogs were converted
+already branded), its JS half — `brandText`, `brandArgument(s)`, the phrase list and the link
+table in `scripts/language.js` — on 2026-12-06. What took its place is nothing at runtime: every
+string is written in its final form.
+
+- **JS literals were rewritten to exactly what the map turned them into** — 8 of them
+  (`'MWC Wallet'` → `'Accio'` in `application.js` and the protocol handler's title, the three
+  verify-source sentences, the three translation-contact sentences). Proved mechanically: for
+  every string literal in every `.js` under `src/`, the new value equals the old map applied to
+  the old value; every template key and every catalog key was already a fixed point of the map.
+- **The anti-phishing line names this deployment directly.** `Application.setVerifySource()`
+  reads `HTTPS_SERVER_ADDRESS` / `TOR_SERVER_ADDRESS` (falling back to `location.origin`, as the
+  link table did) and, for a page opened from a file, `Language.SOURCE_CODE_URL + "/releases"`.
+  With no link table there is no whole-value rewriting of arguments either, so a user's own
+  text can no longer be rewritten by accident.
+- **The About source link stays an explicit value** (`Language.SOURCE_CODE_URL`), never derived
+  from upstream's URL: that URL is also the link of the credit in `ATTRIBUTIONS`.
+- **Changing a string = renaming a key** (see *Invariants*). A new language must be written
+  with the product names already in place: nothing will brand it later.
+
 ### Two files rebrand the whole app
+
+*(History: how the map worked and why it existed, 2026-08-10 → 2026-12-06.)*
 
 The obvious reading of "Accio branding" is a whole-file overlay of everything that says MWC:
 `index.html`, `site.webmanifest`, `errors/template.php`, the eight `errors/*.html`, the five
@@ -911,11 +952,16 @@ that the official site is `mwcwallet.com`.
 
 ### The credit, and the trap it set
 
-`ATTRIBUTIONS["MWC Wallet"]` in `backend/resources.php`, linking upstream's repo and
-`./MWC Wallet license.txt` (a byte-identical copy of `vendor/upstream-wallet/LICENSE`,
+`ATTRIBUTIONS["MWC Wallet"]` (now in `src/site.json`), linking upstream's repo and
+`./Upstream wallet license.txt` (named `MWC Wallet license.txt` until 2026-12-06; a byte-identical copy of `vendor/upstream-wallet/LICENSE`,
 sha256 `bbc8b96c…`, matching PROVENANCE). Rendered by `about_section.js` in the app's own
-idiom, next to jQuery and BLAKE2b. Upstream's copyright line in the About section
-("© 2022–… Nicolas Flamel.") stays verbatim — that is the licence condition, not a courtesy.
+idiom, next to jQuery and BLAKE2b. The licence condition is the MIT notice itself, carried
+verbatim by that file. **The copyright line** (About, page footer, the `dcterms.rights` meta,
+the error pages) is since 2026-12-06 this project's own with the credit beside it —
+"© 2026 Noobvie. Includes code © 2022–2026 Nicolas Flamel, MIT License." — and the `author` /
+`dcterms.rightsHolder` metas say Noobvie (the holder in the repository's `LICENSE`).
+`COPYRIGHT_YEAR` is 2026, the year this project's own work began; upstream's years are fixed
+text. Until then the pages printed "© 2022–2026 Nicolas Flamel." as if it were this site's.
 
 **The trap:** the first draft put `https://github.com/NicolasFlamel1/mwcwallet.com` in
 `brandLinks` as "the source-code URL", which would have rewritten *the credit's own link to
@@ -941,6 +987,9 @@ set.
   `APP_ICONS` entries and hardcodes `"type": "image/png"`, so a one-part SVG entry produced
   `"icons": []` — **a manifest with no icons is a PWA that will not offer to install.**
 - The PNG *files* stay in the tree, unreferenced (~100 KB); deleting them is a later deletion pass.
+  They are still upstream's mark and still published, and so is `apple-touch-icon.png`, which iOS
+  fetches by default. **`favicon.ico` is the Accio mark since 2026-12-06** — 16, 32 and 48 px PNG
+  entries rasterised from `images/app_icons/app_icon.svg` with headless Chromium.
 - **The one real loss is the iOS home-screen touch icon**, which has no SVG form. Recipe to
   add it later, no code change required: rasterise `images/app_icons/app_icon.svg` at
   57/76/114/120/144/152/167/180 px (`rsvg-convert -w N -h N`), drop the PNGs into
@@ -972,8 +1021,9 @@ is one `<h3>` and one `<li>` with the operator's Grin address — an operator de
 `…/Grin-Node-Toolkit/issues` and a third map entry rewrites the sentence around it
 (`"You can email %1$m"` → `"You can open an issue at %1$m"`). Only the **English** phrasing
 matches; the other five languages keep their own wording around a link that now goes to
-GitHub. **If the operator wants a real address before launch, this is the one line to change** —
-and doing so removes the sentence-rewrite entry too.
+GitHub. **If the operator wants a real address before launch, this is the one line to change.**
+*(Since 2026-12-06 the English sentence is written that way in `about_section.js`, and the five
+translations say "open an issue" too, instead of upstream's "email".)*
 
 ### Residual `mwc` in the published tree — the honest table
 
@@ -988,8 +1038,8 @@ Measured over the files that ship byte-for-byte (excluding `*.php`, `backend/`, 
 | Count | Category | Disposition |
 |---|---|---|
 | 195 | Layer-3 identifiers — `Consensus.MWC_WALLET_TYPE`, MWC node URLs, `explorer.mwc.mw`, `web+mwc`, `"mwcmain"`, the `.mwc` CSS class | **Deleted 2026-12-05** with the MWC wallet-type paths — **0** left in `src/` (see *Deletion passes*). The `mwc` hits that remain are the rows below, the build-time notes in `index.html` / `site.webmanifest`, and the brand map's phrases, which go with the brand map (D13) |
-| 25 | Our own `ACCIO PATCH` comments and the brand map itself | intended |
-| 16 | Source literals inside `getDefaultTranslation('… MWC Wallet …')` | rewritten at runtime; a user sees "Accio" |
+| 25 | Our own `ACCIO PATCH` comments and the brand map itself | the brand map **deleted 2026-12-06**; the comments that remain name no `mwc` |
+| 16 | Source literals inside `getDefaultTranslation('… MWC Wallet …')` | **0 since 2026-12-06** — rewritten to the branded text the map produced |
 | 8 | Firefox / Chrome / Edge / Opera add-on store URLs in `application.js` | dormant — reachable only from inside a browser extension, which we do not ship. **Deleted 2026-12-04** with the mobile-app release link |
 | 1 | The byte sequence `mwc` inside `font_awesome-5.15.4.woff2` | coincidence |
 | 1 | `privacy_policy.txt`'s credit sentence | **intended** |
@@ -1952,7 +2002,7 @@ the tree and still listed in `$files` (`FAVICONS` is empty, so nothing links to 
 with an explicit `<link rel="icon">` never falls back to `/favicon.ico` — but a direct fetch of
 that path still serves the bowtie). And `fonts/mwc/` is no longer linked from `index.html` yet
 remains in `$files`, so the service worker still precaches it. Both are file-deletion work,
-which is deletion-pass work; neither is user-visible. *(`fonts/mwc/` deleted 2026-12-04; `favicon.ico` is still there.)*
+which is deletion-pass work; neither is user-visible. *(`fonts/mwc/` deleted 2026-12-04; `favicon.ico` replaced by the Accio mark 2026-12-06. `apple-touch-icon.png` and the unreferenced PNG sets are still upstream's.)*
 
 Two knowingly accepted: `--acc-faint` on a panel is 3.6:1, used only for placeholders and
 disabled controls (WCAG exempts disabled, placeholders are advisory); and the toggle switch
@@ -1988,8 +2038,12 @@ stays), and the add-on store / mobile-app release links in `Application.setVerif
 **Not a leaf, kept: `scripts/extension.js`.** Its name says browser extension, but
 `Extension.initialize()` is also what processes `?Request=Start Transaction&Recipient
 Address=…` — the URL the kept `web+grin` protocol handler opens (`ProtocolHandler.HANDLER_URL`).
-The dead extension-only branches elsewhere (`Common.isExtension()` wording variants in
-`about_section.js`, `application.js`, `cookie_acceptance.js`) are still in the tree.
+The dead extension-only *wording* branches elsewhere were folded to their site arm on 2026-12-06
+(`about_section.js`, `application.js`, `settings_section.js`, `send_payment_section.js`, the
+cookie banner's condition, one `api.js` condition and its two `application.js` twins, and the
+boot scripts' extension locale blocks in `index.html` / `errors/_layout.html` with the five
+`*_cases_ext` fragments); seven translation keys lost their last reader and left the catalogs. The
+`isExtension()` / `isMobileApp()` readers left are logic, not wording.
 
 **The hardware wallet (Ledger / Trezor): deleted 2026-12-04, by decision D4** — a working Grin
 feature deferred, not dead code. How to bring it back is in `script052_design.md` § "Hardware
@@ -2334,8 +2388,13 @@ not have made. As ever: **nothing here has run on a VPS.**
   confirmed. English proves nothing here — English was never broken.
 - **Open the standalone artefact with the network tab recording.** It must make no request to
   `api.github.com`, or to anything else it was not asked to.
+- **Read the cookie banner and the privacy policy** against the deployed gateway: two cookies
+  (`accio_session`, `Path=/listen`, and `__Host-Language`), the gateway's real session lifetime,
+  and the relay sentence (a slate is readable by the server while it relays it).
+- **Fresh profile on mainnet: no request to `api.coingecko.com`** until *Display prices* is turned
+  on in Settings, and prices appear once it is.
 - Confirm the About page still renders the upstream credit with its licence link, and that
-  `MWC Wallet license.txt` resolves from the served root — it has a space in its filename and is
+  `Upstream wallet license.txt` resolves from the served root — it has a space in its filename and is
   reached through an `<a href>`, which is upstream's own pattern but has never been loaded.
 
 **Theme:**

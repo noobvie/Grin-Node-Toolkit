@@ -1,9 +1,7 @@
 {
-	{{!-- ACCIO PATCH — the two strings below are deliberately left as
-	         upstream wrote them. They are translation KEYS, and brandText() in
-	         backend/language.php rewrites every key and value on the way out,
-	         so these render as "Accio" and "A Grin wallet." Editing them here
-	         would break the lookup and lose the six translations. --}}	"name": "{{t.js "Accio"}}",
+	{{!-- The two strings below are translation keys, rendered in en-US (the
+	         build renders one language). Renaming one renames the key in every
+	         catalog. --}}	"name": "{{t.js "Accio"}}",
 	"description": "{{t.js "A Grin wallet."}}",
 	"background_color": "{{const.js "BACKGROUND_COLOR"}}",
 	"theme_color": "{{const.js "THEME_COLOR"}}",

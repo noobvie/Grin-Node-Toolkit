@@ -90,7 +90,7 @@ class StartupImagesCreator {
 		// Logo file location
 		static get LOGO_FILE_LOCATION() {
 		
-			// Return vertex shader file location
+			// Return logo file location
 			return "./images/logo_small.svg";
 		}
 		

@@ -190,6 +190,7 @@ grinscan_configure() {
         *) warn "Invalid choice."; sleep 1; return ;;
     esac
 
+    local ga4_shared=""   # GA4 ID chosen for the previous network in this run
     for net in "${networks[@]}"; do
         echo ""
         echo -e "  ${BOLD}Configuring ${CYAN}${net}${RESET}…"
@@ -245,19 +246,32 @@ grinscan_configure() {
             warn "Owner secret not found at ${owner_secret_path} — skipping connectivity check."
         fi
 
-        # GA4 (mainnet only)
-        local ga4_id=""
-        if [[ "$net" == "mainnet" ]]; then
-            echo -ne "  GA4 Measurement ID (leave blank to disable, e.g. G-XXXXXXXXXX): "
-            read -r ga4_input
-            if [[ -n "$ga4_input" ]]; then
-                if [[ "$ga4_input" =~ ^G- ]]; then
-                    ga4_id="$ga4_input"
-                else
-                    warn "GA4 ID must start with 'G-' — analytics disabled."
-                fi
-            fi
+        # GA4 — one property can serve both networks, so the ID entered for one network
+        # (or already in either network's config.json) is offered as the Enter default.
+        local ga4_id="" ga4_default="$ga4_shared"
+        local other_short; other_short=$( [[ "$net_short" == "test" ]] && echo "main" || echo "test" )
+        local cfg
+        for cfg in "$config_path" "${GRINSCAN_DIR}/${other_short}/config.json"; do
+            [[ -n "$ga4_default" ]] && break
+            ga4_default=$(sed -n 's/.*"ga4_measurement_id": *"\(G-[A-Z0-9]*\)".*/\1/p' "$cfg" 2>/dev/null || true)
+        done
+        if [[ -n "$ga4_default" ]]; then
+            echo -ne "  GA4 Measurement ID [Enter = ${ga4_default}, '-' to disable]: "
+        else
+            echo -ne "  GA4 Measurement ID (leave blank to disable, e.g. G-0GDL0FJ54N): "
         fi
+        read -r ga4_input
+        ga4_input="${ga4_input^^}"
+        if [[ -z "$ga4_input" ]]; then
+            ga4_id="$ga4_default"
+        elif [[ "$ga4_input" == "-" ]]; then
+            ga4_id=""
+        elif [[ "$ga4_input" =~ ^G-[A-Z0-9]+$ ]]; then
+            ga4_id="$ga4_input"
+        else
+            warn "Not a GA4 Measurement ID (expected G-XXXXXXXXXX) — analytics disabled for ${net}."
+        fi
+        ga4_shared="$ga4_id"
 
         # Sibling URL — the OTHER network's public URL for the network switcher
         local sib_label; sib_label=$( [[ "$net" == "testnet" ]] && echo "mainnet" || echo "testnet" )

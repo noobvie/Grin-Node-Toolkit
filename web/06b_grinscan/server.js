@@ -1076,7 +1076,10 @@ app.get('/events', (req, res) => {
 app.get('/js/analytics.js', (_req, res) => {
   res.setHeader('Content-Type', 'application/javascript');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  const id = config.network === 'mainnet' ? (config.ga4_measurement_id || '') : '';
+  // Same rule on both networks; the format check keeps a hand-edited config from
+  // breaking out of the JS string literal below.
+  const raw = String(config.ga4_measurement_id || '').trim();
+  const id = /^G-[A-Z0-9]+$/.test(raw) ? raw : '';
   if (!id) return res.send('/* GrinScan analytics disabled */');
   res.send(`(function(){
   var id='${id}';

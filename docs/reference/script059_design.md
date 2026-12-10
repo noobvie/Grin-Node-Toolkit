@@ -724,19 +724,19 @@
     │                                                                   │
     │    Mainnet nodes:                                                  │
     │      1) api.grin.money          ● online / ○ offline              │
-    │      2) api.grinily.com         ● online / ○ offline              │
-    │      3) api.grinnode.org        ● online / ○ offline              │
-    │      4) main.gri.mw             ● online / ○ offline              │
-    │      5) grincoin.org            ● online / ○ offline              │
-    │      6) Local node 127.0.0.1:3413  ● running / ○ not running      │
+    │      2) api.grinnode.org        ● online / ○ offline              │
+    │      3) main.gri.mw             ● online / ○ offline              │
+    │      4) grincoin.org            ● online / ○ offline              │
+    │      5) Local node 127.0.0.1:3413  ● running / ○ not running      │
     │      0) Back                                                       │
     │                                                                   │
     │    Testnet nodes:                                                  │
-    │      [TODO — testnet remote node list to be confirmed later]       │
-    │      ?) Local node 127.0.0.1:13413  ● running / ○ not running     │
-    │      0) Back                                                       │
-    │    NOTE: testnet node list may differ from mainnet — placeholder   │
-    │    until confirmed. Local node always included as last option.     │
+    │      1) testapi.grin.money      ● online / ○ offline              │
+    │      2) testnet.grincoin.org    ● online / ○ offline              │
+    │      3) test.gri.mw             ● online / ○ offline              │
+    │      4) Local node 127.0.0.1:13413  ● running / ○ not running     │
+    │      0) Back                                                      │
+    │    The local node is always the last option.                      │
     │                                                                   │
     │    Selecting an offline node warns but does not block.            │
     │    Node URL stored — written to grin-wallet.toml in Step 2b.      │

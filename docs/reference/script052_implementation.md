@@ -95,8 +95,9 @@ No change to this product may break these.
   rewrites a key at runtime any more.
 - **Prices are off until the user turns them on** (`Prices.SETTINGS_ENABLE_PRICE_DEFAULT_VALUE` is
   `false`): fetching them asks CoinGecko from the user's browser, which shows it their IP address.
-  Golden prints the hosts the page tried: on mainnet that list is only the fixture onion
-  (printed, not asserted — read it after a change that touches prices or settings).
+  Golden fails if a freshly booted page tries any host but the site's own onion
+  (`outboundChecks` in `test/golden/run.js`, the onion taken from `oracle/inputs.env`), so a
+  change that turns prices back on by default turns it RED.
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
 - **`TOR_SERVER_ADDRESS` is baked in at BUILD time** — minting an onion without a rebuild

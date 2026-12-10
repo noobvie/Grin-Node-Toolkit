@@ -31,6 +31,7 @@ EVENTS = {
     "listing.caution":        "caution_set",
     "listing.auto_caution":   "caution_set",
     "listing.caution_clear":  "caution_cleared",
+    "listing.auto_caution_clear": "caution_cleared",
     "listing.verify":         "verified",
     "listing.unverify":       "unverified",
     "community.verify":       "verified",

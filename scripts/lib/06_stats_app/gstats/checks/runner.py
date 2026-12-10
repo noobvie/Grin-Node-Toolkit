@@ -118,6 +118,7 @@ def after_store(conn, svc, probe, info, now, item=None, shipped=None):
         if info:
             if item is not None and item.get("entry") is not None:
                 ownership.expiry(conn, item, info, now=now, shipped=shipped)
+                ownership.renewal(conn, item, info, now=now, shipped=shipped)
             ownership.manual_date_due(conn, info["domain"], info, now=now)
     except Exception as exc:
         print(f"[WARN] change checks failed for {svc['url']}: {exc}", file=sys.stderr)

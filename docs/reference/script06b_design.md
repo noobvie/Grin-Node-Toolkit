@@ -208,9 +208,9 @@ Out of scope for Phase 1:
   - blocks_cache: how many recent blocks to keep in SQLite (rolling window)
   - poll_interval_ms: how often the background job fetches new blocks
   - web_dir: path to the static frontend files
-  - ga4_measurement_id: Google Analytics 4 ID (e.g. "G-XXXXXXXXXX").
-                        Empty string = analytics disabled. Always empty on
-                        testnet instances — set only in mainnet config.json.
+  - ga4_measurement_id: Google Analytics 4 ID (e.g. "G-0GDL0FJ54N").
+                        Empty string = analytics disabled. Honoured on both
+                        networks; the same ID may be used for testnet and mainnet.
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -273,9 +273,9 @@ Out of scope for Phase 1:
   GET     /block.html               serve public/block.html
   GET     /info.html                serve public/info.html
   GET     /js/analytics.js         GA4 snippet (dynamic) — see section 28.
-                                   Returns real gtag snippet on mainnet when
+                                   Returns real gtag snippet (either network) when
                                    ga4_measurement_id is set; returns an empty
-                                   comment on testnet or when ID is blank.
+                                   comment when the ID is blank or malformed.
   GET     /css/*  /js/*             static files (analytics.js served before
                                    this catch-all so the route takes priority)
 
@@ -543,7 +543,7 @@ Out of scope for Phase 1:
            If unreachable: print "⚠ Node not reachable — continue anyway? [Y/n]"
            Abort on N; proceed on Y (node may not be running yet)
        - Write /opt/grin/grinscan/{test|main}/config.json
-    3. Prompt for GA4 Measurement ID (mainnet only — see section 28)
+    3. Prompt for GA4 Measurement ID (both networks — see section 28)
     4. Confirm written paths
 
   grinscan_start():
@@ -1315,7 +1315,8 @@ Out of scope for Phase 1:
   Goal:
     Allow the node operator to see page-view traffic on their public GrinScan
     instance without duplicating any tracking code across HTML files.
-    Testnet instances must never send data to GA4 — they are dev/test only.
+    Testnet and mainnet are tracked alike; one GA4 property may serve both
+    (filter by hostname in GA4 to split them).
 
   Approach — single dynamic route, no static file:
     server.js registers GET /js/analytics.js BEFORE the express.static()
@@ -1327,7 +1328,7 @@ Out of scope for Phase 1:
       app.get('/js/analytics.js', (req, res) => {
         res.setHeader('Content-Type', 'application/javascript');
         res.setHeader('Cache-Control', 'public, max-age=3600');
-        if (!GA4_ID || config.network !== 'mainnet') {
+        if (!GA4_ID) {
           return res.send('/* GrinScan analytics disabled */');
         }
         res.send(`
@@ -1344,7 +1345,7 @@ Out of scope for Phase 1:
   HTML snippet (identical on index.html, block.html, info.html):
     Place immediately before </head>:
 
-      <!-- Analytics — served as a no-op on testnet or when ID is unset -->
+      <!-- Analytics — served as a no-op when the ID is unset -->
       <script async src="https://www.googletagmanager.com/gtag/js?id=__GA4_ID__"></script>
       <script src="/js/analytics.js"></script>
 
@@ -1379,7 +1380,8 @@ Out of scope for Phase 1:
     app.get('/js/analytics.js', (req, res) => {
       res.setHeader('Content-Type', 'application/javascript');
       res.setHeader('Cache-Control', 'public, max-age=3600');
-      const id = (config.network === 'mainnet') ? (config.ga4_measurement_id || '') : '';
+      const raw = String(config.ga4_measurement_id || '').trim();
+      const id = /^G-[A-Z0-9]+$/.test(raw) ? raw : '';   // keeps a bad value out of the JS string
       if (!id) return res.send('/* GrinScan analytics disabled */');
       res.send(`(function(){
         var id='${id}';
@@ -1395,17 +1397,18 @@ Out of scope for Phase 1:
       })();`);
     });
 
-  config.json (mainnet example):
-    "ga4_measurement_id": "G-XXXXXXXXXX"   ← operator fills in their real ID
-
-  config.json (testnet — always leave blank):
-    "ga4_measurement_id": ""
+  config.json (either network):
+    "ga4_measurement_id": "G-0GDL0FJ54N"   ← operator fills in their real ID
+    "ga4_measurement_id": ""               ← analytics disabled
 
   grinscan_configure() bash function:
-    After writing config.json, prompt:
-      "Enter GA4 Measurement ID for mainnet (leave blank to disable analytics): "
-    Only prompt when configuring mainnet. Testnet config always writes "".
-    Validate format: must start with "G-" or be empty.
+    Prompts for every network configured:
+      "GA4 Measurement ID (leave blank to disable, e.g. G-0GDL0FJ54N): "
+    When an ID is already known it is offered as the Enter default:
+      "GA4 Measurement ID [Enter = G-0GDL0FJ54N, '-' to disable]: "
+    The default is, in order: the ID entered for the other network in the same
+    run ("Both"), this network's existing config.json, the other network's.
+    Input is upper-cased; it must match ^G-[A-Z0-9]+$, else analytics is off.
 
   Privacy notes:
     - GA4 uses cookies. If the operator is in the EU or serves EU users,
@@ -1414,14 +1417,14 @@ Out of scope for Phase 1:
     - The measurement ID is operator-supplied and never hardcoded in the toolkit.
 
   Verification:
-    [ ] GET /js/analytics.js on testnet returns "/* GrinScan analytics disabled */"
-    [ ] GET /js/analytics.js on mainnet with empty ID also returns disabled comment
-    [ ] GET /js/analytics.js on mainnet with valid ID returns gtag IIFE
+    [ ] GET /js/analytics.js with empty or malformed ID returns "/* GrinScan analytics disabled */"
+    [ ] GET /js/analytics.js with valid ID returns gtag IIFE on testnet AND mainnet
     [ ] Route registered before express.static() so it takes priority
     [ ] All three HTML pages include exactly one <script src="/js/analytics.js">
     [ ] No measurement ID appears in any HTML file
-    [ ] grinscan_configure() prompts for GA4 ID only on mainnet
-    [ ] ID validation rejects strings not starting with "G-"
+    [ ] grinscan_configure() prompts for GA4 ID on both networks; "Both" offers the
+        first network's ID as the second's Enter default
+    [ ] ID validation rejects anything not matching ^G-[A-Z0-9]+$
     [ ] Cache-Control: max-age=3600 header present on all analytics.js responses
 
 ────────────────────────────────────────────────────────────────────────────────

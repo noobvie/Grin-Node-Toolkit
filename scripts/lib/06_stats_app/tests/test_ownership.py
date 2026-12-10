@@ -252,6 +252,58 @@ class ExpiryTest(Base):
         self.assertTrue(ownership.expiry(self.conn, item, info, now=NOW))
         self.assertEqual(self.caution(row["url_key"]), ownership.AUTO_CAUTION)
 
+    def lapse_then_renew(self, registered, source="rdap", later=NOW + DAY):
+        """The domain lapses (caution set), then a later live lookup reports it
+        paid for another year with `registered` as its registration date."""
+        self.whois(NOW - DAY, "rdap", NOW)
+        self.assertEqual(self.check(probe("t")), ["expired"])
+        self.conn.execute(
+            "INSERT OR REPLACE INTO dns_seed_whois(host, expiry_ts, registered_ts, fetched_ts,"
+            " source, live_ts) VALUES ('example.org', ?, ?, ?, ?, ?)",
+            (later + 365 * DAY, registered, later, source, later if source != "manual" else None))
+        return self.check(probe("t"), now=later)
+
+    def test_a_renewal_by_the_same_registration_removes_the_caution(self):
+        self.assertEqual(self.lapse_then_renew(NOW - 900 * DAY), ["renewed"])
+        self.assertIsNone(self.caution())
+        actions = [r[0] for r in self.conn.execute("SELECT action FROM eco_audit ORDER BY id")]
+        self.assertEqual(actions, ["listing.auto_caution", "listing.auto_caution_clear"])
+        self.assertEqual(self.check(probe("t"), now=NOW + 2 * DAY), [])  # once
+
+    def test_a_registration_after_the_lapse_keeps_the_caution(self):
+        self.assertEqual(self.lapse_then_renew(NOW + DAY // 2), ["reregistered"])
+        self.assertEqual(self.caution(), ownership.AUTO_CAUTION)
+
+    def test_an_unknown_registration_date_keeps_the_caution(self):
+        self.assertEqual(self.lapse_then_renew(None), ["reregistered"])
+        self.assertEqual(self.caution(), ownership.AUTO_CAUTION)
+
+    def test_a_whois_renewal_keeps_the_caution(self):
+        self.assertEqual(self.lapse_then_renew(NOW - 900 * DAY, source="whois"), [])
+        self.assertEqual(self.caution(), ownership.AUTO_CAUTION)
+
+    def test_a_caution_the_operator_rewrote_is_never_removed(self):
+        self.whois(NOW - DAY, "rdap", NOW)
+        self.check(probe("t"))
+        store.set_override(self.conn, SITE, {"caution": "Sold, ask first."}, "admin:t",
+                           shipped=self.shipped)
+        self.conn.execute(
+            "UPDATE dns_seed_whois SET expiry_ts = ?, registered_ts = ?, live_ts = ?",
+            (NOW + 366 * DAY, NOW - 900 * DAY, NOW + DAY))
+        self.assertEqual(self.check(probe("t"), now=NOW + DAY), [])
+        self.assertEqual(self.caution(), "Sold, ask first.")
+
+    def test_a_local_listing_gets_its_own_value_back(self):
+        row = store.add_local(self.conn, "Local", "https://local.example.org", "Wallet",
+                              "admin:t", shipped_dir=self.sb.bin)
+        lapsed = {"expiry_ts": NOW - DAY, "source": "rdap", "live_ts": NOW,
+                  "registered_ts": NOW - 900 * DAY, "domain": "example.org"}
+        self.assertTrue(ownership.expiry(self.conn, self.item(row["url_key"]), lapsed, now=NOW))
+        renewed = dict(lapsed, expiry_ts=NOW + 365 * DAY, live_ts=NOW + DAY)
+        self.assertTrue(ownership.renewal(self.conn, self.item(row["url_key"]), renewed,
+                                          now=NOW + DAY))
+        self.assertIsNone(self.caution(row["url_key"]))
+
     def test_a_near_manual_date_is_raised_once_per_date(self):
         info = {"expiry_ts": NOW + 10 * DAY, "source": "manual"}
         self.assertIsNotNone(ownership.manual_date_due(self.conn, "gri.mw", info, now=NOW))

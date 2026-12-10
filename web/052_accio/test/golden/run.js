@@ -19,7 +19,8 @@
 // Isolation: the static server binds 127.0.0.1 on an ephemeral port; the
 // browser resolves every other host name to NOTFOUND, so the wallet's own
 // node, price and update traffic dies inside the browser instead of reaching
-// the internet. Attempts are counted and printed. The browser profile is a
+// the internet. Attempts are printed, and any host but the site's own onion
+// fails the run (outboundChecks). The browser profile is a
 // fresh temp dir, deleted on exit, and the browser's whole process tree is
 // killed on every exit path.
 'use strict';
@@ -361,6 +362,17 @@ function externalChecks(net, values) {
 	return fails;
 }
 
+// The only host a freshly booted page may try is its own onion (Tor detection
+// fetches it), taken from the oracle's build inputs. Anything else is a request
+// a fresh profile makes on its own, e.g. prices, which are off until the user
+// turns them on.
+function outboundChecks(external) {
+	const env = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8');
+	const m = env.match(/^SNAP_ONION=(\S+)$/m);
+	if (!m) throw new Error('oracle/inputs.env has no SNAP_ONION');
+	return external.filter((h) => h !== m[1]).map((h) => `outbound: a fresh profile tried ${h}; only the site's own onion is expected`);
+}
+
 // ── main ────────────────────────────────────────────────────────────────────
 async function main() {
 	const a = parseArgs(process.argv.slice(2));
@@ -411,7 +423,7 @@ async function main() {
 			console.log(`\n[${net}] booted in ${(r.bootMs / 1000).toFixed(1)} s; blocked outbound hosts: ${r.external.length ? r.external.join(', ') : 'none'}`);
 			if (misses().size) console.log(`[${net}] 404s: ${[...misses()].join(', ')}`);
 			if (r.exceptions.length) console.log(`[${net}] page exceptions (informational): ${r.exceptions.slice(0, 3).join(' | ')}`);
-			const extFails = externalChecks(net, r.values);
+			const extFails = externalChecks(net, r.values).concat(outboundChecks(r.external));
 			if (a.write) {
 				if (fs.existsSync(fx) && !a.force) throw new Error(`${fx} exists — re-recording needs --force, and a reason`);
 				if (extFails.length) throw new Error(`refusing to record fixtures that disagree with the outside world:\n  ${extFails.join('\n  ')}`);

@@ -2,7 +2,9 @@
 its domain lapse. Each raises one system item in the admin inbox
 (gstats.alerts, deduplicated); none of them changes the page by itself except a
 domain expiry seen by a live lookup, which also sets the caution
-AUTO_CAUTION on the listing (audited like any change, removable by the admin).
+AUTO_CAUTION on the listing (audited like any change, removable by the admin),
+and the renewal of that domain under the same registration, which takes it off
+again (renewal()).
 A certificate issuer change is recorded but raises nothing by itself.
 
 What counts, and what deliberately does not:
@@ -160,8 +162,9 @@ def expiry(conn, item, info, now=None, shipped=None):
         new = alerts.raise_once(
             conn, "expired", item["key"], str(info["expiry_ts"]),
             f"{entry['name']}: a live registry lookup says {domain.registrable_domain(host)} "
-            "expired. The listing now shows the caution “" + AUTO_CAUTION + "”; remove it "
-            "once the domain is renewed or the listing is dealt with."
+            "expired. The listing now shows the caution “" + AUTO_CAUTION + "”. It comes "
+            "off by itself once a live lookup shows the domain renewed under the same "
+            "registration; remove it sooner if the listing is dealt with."
             + issuer_note(conn, item["key"], now),
             listing_key=item["key"], meta={"url": entry["url"], "source": info["source"]},
             now=now, in_tx=True)
@@ -174,6 +177,66 @@ def expiry(conn, item, info, now=None, shipped=None):
             store.set_override(conn, entry["url"], {"caution": AUTO_CAUTION}, "system:checker",
                                action="listing.auto_caution", shipped=shipped, now=now,
                                in_tx=True)
+    return True
+
+
+def renewal(conn, item, info, now=None, shipped=None):
+    """Take AUTO_CAUTION off again once a live RDAP lookup shows the lapsed
+    domain renewed by the same registration: an expiry after the lapsed date and
+    a registration date at or before it. A registration date after the lapse, or
+    none at all, may be a new registrant who caught the dropped domain, so the
+    caution stays and the inbox says why. Only the checker's own caution is
+    removed, never one the operator wrote or edited, and the listing gets back
+    the caution value it had before (audited, undoable). Returns True when the
+    caution was removed."""
+    now = int(now if now is not None else time.time())
+    entry = item["entry"]
+    if entry.get("caution") != AUTO_CAUTION:
+        return False
+    # RDAP only: the whois fallback reads no registration date, so the date in
+    # the cache would be a hand-typed one that proves nothing about the lapse.
+    if not (info.get("source") == "rdap" and info.get("live_ts") is not None
+            and info.get("expiry_ts") is not None and info["expiry_ts"] > info["live_ts"]):
+        return False
+    lapse = conn.execute("SELECT MAX(CAST(signature AS INTEGER)) FROM eco_alert"
+                         " WHERE kind = 'expired' AND subject = ?", (item["key"],)).fetchone()[0]
+    if lapse is None or info["expiry_ts"] <= lapse:
+        return False
+    host = (urllib.parse.urlparse(entry["url"]).hostname or "").lower()
+    reg = domain.registrable_domain(host)
+    until = time.strftime("%Y-%m-%d", time.gmtime(info["expiry_ts"]))
+    registered = info.get("registered_ts")
+    if registered is None or registered > lapse:
+        seen = ("no registration date" if registered is None else "a registration date of "
+                + time.strftime("%Y-%m-%d", time.gmtime(registered)))
+        alerts.raise_once(
+            conn, "reregistered", item["key"], str(info["expiry_ts"]),
+            f"{entry['name']}: {reg} is paid until {until} again, but the registry gives "
+            f"{seen}, so it may have been registered anew by someone else. The caution "
+            "“" + AUTO_CAUTION + "” stays; remove it once you know who runs the site.",
+            listing_key=item["key"], meta={"url": entry["url"]}, now=now)
+        return False
+    target = ("eco_local_entry:" if item["source"] == "local" else "eco_override:") + item["key"]
+    with tx(conn):
+        row = conn.execute(
+            "SELECT before_json FROM eco_audit WHERE action = 'listing.auto_caution'"
+            " AND target = ? AND undone_ts IS NULL ORDER BY id DESC LIMIT 1",
+            (target,)).fetchone()
+        before = json.loads(row[0]) if row is not None and row[0] else None
+        previous = (before or {}).get("caution")
+        if item["source"] == "local":
+            store.update_local(conn, item["key"], {"caution": previous or ""}, "system:checker",
+                               action="listing.auto_caution_clear", now=now, in_tx=True)
+        else:
+            store.set_override(conn, entry["url"], {"caution": previous}, "system:checker",
+                               action="listing.auto_caution_clear", shipped=shipped, now=now,
+                               in_tx=True)
+        alerts.raise_once(
+            conn, "renewed", item["key"], str(info["expiry_ts"]),
+            f"{entry['name']}: a live registry lookup says {reg} was renewed until {until} "
+            "under the same registration. The caution “" + AUTO_CAUTION + "” was removed.",
+            listing_key=item["key"], meta={"url": entry["url"], "source": info["source"]},
+            now=now, in_tx=True)
     return True
 
 

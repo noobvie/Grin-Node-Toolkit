@@ -52,7 +52,9 @@ node run.js --site <standalone .html file>   # standalone build, opened as file:
 
 Exit 0 = GREEN, 1 = a value changed (each difference is printed by key), 2 = could not run.
 The browser can only reach 127.0.0.1: every other host fails to resolve. The run prints which
-hosts the page tried anyway.
+hosts the page tried anyway, and fails if that list holds anything but the site's own onion
+(`SNAP_ONION` in `oracle/inputs.env`; the page fetches it to detect Tor). A fresh profile must ask
+no third party on its own: prices, for one, stay off until the user turns them on.
 
 `--write` records fixtures and refuses to overwrite; `--write --force` re-records. Re-record
 only when a change is **meant** to alter a value, and say which value and why.

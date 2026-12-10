@@ -12,7 +12,6 @@
 
 MAINNET_NODES=(
     "api.grin.money"
-    "api.grinily.com"
     "api.grinnode.org"
     "main.gri.mw"
     "grincoin.org"
@@ -20,7 +19,6 @@ MAINNET_NODES=(
 
 TESTNET_NODES=(
     "testapi.grin.money"
-    "testapi.grinily.com"
     "testnet.grincoin.org"
     "test.gri.mw"
 )

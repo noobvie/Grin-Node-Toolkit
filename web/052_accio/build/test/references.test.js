@@ -29,6 +29,22 @@ const REMOVED = [
     "images/usb.svg", "images/usb license.txt", "images/bluetooth.svg", "images/bluetooth license.txt",
     "scripts/mqs.js",
     "MWC Wallet license.txt",
+    "images/app_icons/app_icon-16x16.png", "images/app_icons/app_icon-24x24.png",
+    "images/app_icons/app_icon-32x32.png", "images/app_icons/app_icon-48x48.png",
+    "images/app_icons/app_icon-64x64.png", "images/app_icons/app_icon-96x96.png",
+    "images/app_icons/app_icon-114x114.png", "images/app_icons/app_icon-120x120.png",
+    "images/app_icons/app_icon-128x128.png", "images/app_icons/app_icon-144x144.png",
+    "images/app_icons/app_icon-152x152.png", "images/app_icons/app_icon-180x180.png",
+    "images/app_icons/app_icon-192x192.png", "images/app_icons/app_icon-192x192-mobile.png",
+    "images/app_icons/app_icon-256x256.png", "images/app_icons/app_icon-256x256-mobile.png",
+    "images/app_icons/app_icon-384x384.png", "images/app_icons/app_icon-384x384-mobile.png",
+    "images/app_icons/app_icon-512x512.png", "images/app_icons/app_icon-512x512-mobile.png",
+    "images/touch_icons/touch_icon-57x57.png", "images/touch_icons/touch_icon-76x76.png",
+    "images/touch_icons/touch_icon-114x114.png", "images/touch_icons/touch_icon-120x120.png",
+    "images/touch_icons/touch_icon-144x144.png", "images/touch_icons/touch_icon-152x152.png",
+    "images/touch_icons/touch_icon-167x167.png", "images/touch_icons/touch_icon-180x180.png",
+    "images/tile_images/tile_image-70x70.png", "images/tile_images/tile_image-150x150.png",
+    "images/tile_images/tile_image-310x150.png", "images/tile_images/tile_image-310x310.png",
 ];
 
 // Published files that can name other files. Licence texts and binaries are not scanned.

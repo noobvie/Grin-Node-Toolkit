@@ -79,7 +79,7 @@ const F = {
     page_error_cases: (ctx) => perLanguage(ctx, pageErrorCase(ctx)),
     page_message_cases: (ctx) => perLanguage(ctx, pageMessageCase(ctx)),
 
-    // <meta> copyright pair: "2022–<year>" once the build year is past the first year.
+    // <meta> copyright pair: "<COPYRIGHT_YEAR>–<year>" once the build year is past COPYRIGHT_YEAR.
     copyright_meta(ctx) {
         const y = years(ctx);
         const args = escapeData(y.map(sprintf0F));

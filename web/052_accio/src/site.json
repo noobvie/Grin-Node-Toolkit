@@ -762,119 +762,14 @@
             "cache": true,
             "sri": true
         },
-        "./images/app_icons/app_icon-152x152.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-64x64.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-96x96.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/tile_images/tile_image-70x70.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/tile_images/tile_image-150x150.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/tile_images/tile_image-310x310.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-114x114.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-180x180.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-144x144.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
         "./images/logo_small.svg": {
             "versioned": true,
             "cache": true,
             "sri": true
         },
-        "./images/touch_icons/touch_icon-57x57.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/tile_images/tile_image-310x150.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-167x167.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-120x120.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-384x384.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-384x384-mobile.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-512x512.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-512x512-mobile.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
         "./images/app_icons/app_icon.svg": {
             "versioned": true,
             "cache": true,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-256x256.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-192x192-mobile.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-256x256-mobile.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-32x32.png": {
-            "versioned": true,
-            "cache": false,
             "sri": true
         },
         "./images/mask_images/mask_image.svg": {
@@ -885,61 +780,6 @@
         "./images/logo_big.svg": {
             "versioned": true,
             "cache": true,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-120x120.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-180x180.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-152x152.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-114x114.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-192x192.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-48x48.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-16x16.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-24x24.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/touch_icons/touch_icon-76x76.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-144x144.png": {
-            "versioned": true,
-            "cache": false,
-            "sri": true
-        },
-        "./images/app_icons/app_icon-128x128.png": {
-            "versioned": true,
-            "cache": false,
             "sri": true
         },
         "./site.webmanifest": {

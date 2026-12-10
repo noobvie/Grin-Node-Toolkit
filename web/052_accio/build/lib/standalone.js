@@ -7,7 +7,7 @@
 // in place, in eight phases whose ORDER is load-bearing:
 //   A  strip the head links that only make sense on a served site
 //   B  images             → data: URIs inside index.html
-//   C  shaders/models/WASM → data: URIs inside the .js that loads them
+//   C  WASM, startup logo → data: URIs inside the .js that loads them
 //   D  fonts              → data: URIs inside each stylesheet
 //   E  workers' importScripts() → the imported file's text
 //   F  workers            → <script type="javascript/worker"> + a Blob URL
@@ -325,7 +325,7 @@ function fold(root, log) {
     const w = makeWarner(log);
     stripHead(index);
     log("inlined " + inlineImages(root, index, w) + " image reference(s) into index.html");
-    log("inlined " + inlineJsResources(root, w) + " script resource(s) (shaders, models, WASM)");
+    log("inlined " + inlineJsResources(root, w) + " script resource(s) (WASM, the startup logo)");
     log("inlined " + inlineCss(root, w) + " font/image reference(s) into stylesheets");
     log("inlined " + inlineWorkerImports(root, w) + " importScripts() dependency/ies into the workers");
     log("inlined " + inlineWorkers(root, index, w) + " web worker(s) as Blob sources");

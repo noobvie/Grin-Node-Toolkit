@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the cs-CZ delete warning was re-translated, and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -39,7 +39,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 225 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 200 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06) |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 193 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 168 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06, 225 until upstream's 32 icon PNGs went on 2026-12-09) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
@@ -987,14 +987,19 @@ set.
 - `site.webmanifest` needed its own patch for this: upstream's loop emits only the five-part
   `APP_ICONS` entries and hardcodes `"type": "image/png"`, so a one-part SVG entry produced
   `"icons": []` — **a manifest with no icons is a PWA that will not offer to install.**
-- The PNG *files* stay in the tree, unreferenced (~100 KB); deleting them is a later deletion pass.
-  They are still upstream's mark and still published, and so is `apple-touch-icon.png`, which iOS
-  fetches by default. **`favicon.ico` is the Accio mark since 2026-12-06** — 16, 32 and 48 px PNG
-  entries rasterised from `images/app_icons/app_icon.svg` with headless Chromium.
-- **The one real loss is the iOS home-screen touch icon**, which has no SVG form. Recipe to
-  add it later, no code change required: rasterise `images/app_icons/app_icon.svg` at
-  57/76/114/120/144/152/167/180 px (`rsvg-convert -w N -h N`), drop the PNGs into
-  `patches/public_html/images/touch_icons/`, and restore the `TOUCH_ICONS` array.
+- **The upstream PNG sets are deleted (2026-12-09)**: the 20 app-icon, 8 touch-icon and 4 tile
+  PNGs, all upstream's mark, that nothing had linked since the lists went SVG-only and that were
+  published only because `site.json` listed them. **The two rasters left are both the Accio
+  mark, made from `images/app_icons/app_icon.svg` with headless Chromium:** `favicon.ico` (since
+  2026-12-06; 16, 32 and 48 px PNG entries) and `apple-touch-icon.png` (since 2026-12-09).
+- **`apple-touch-icon.png` is the iOS home-screen icon**, the one icon with no SVG form. iOS asks
+  for `/apple-touch-icon.png` by convention with no `<link>`, so the file stays at that path and
+  no markup names it. It is one 180 × 180 PNG (the size current iPhones use; iOS scales it for
+  other devices) drawn on an **opaque** square of `BACKGROUND_COLOR` (`#080A16`): iOS paints
+  transparent pixels black and rounds the corners itself. To redraw it, render `app_icon.svg` at
+  180 × 180 over that background (an `<img>` in a page whose `body` has the colour, captured with
+  `chrome-headless-shell --window-size=180,180 --screenshot`), check the PNG decodes at 180 × 180
+  and look at it, then re-record the golden oracle: it is a published file.
 
 **2. The 3D logo is suppressed, not deleted.** *(Deleted 2026-12-04 — see *Deletion passes*; kept here as the record of why the suppression took two lines.)* `scripts/logo.js` renders a WebGL model from
 `./models/mwc.json` — upstream's MWC mark, spinning, on the wallet screen. There is no Grin
@@ -1046,7 +1051,9 @@ Measured over the files that ship byte-for-byte (excluding `*.php`, `backend/`, 
 | 1 | `privacy_policy.txt`'s credit sentence | **intended** |
 
 Plus, in the *rendered* `index.html`: the `ATTRIBUTIONS` JSON carrying the credit — name, URL
-and licence path, three occurrences on one line. **Zero user-visible MWC strings.**
+and licence path, three occurrences on one line. **Zero user-visible MWC strings.** The table
+counts text only: upstream's mark as an image left with the last of its rasters on 2026-12-09
+(*Four decisions*, item 1).
 
 Use this table as the deletion progress meter, not a bare grep count. The number that had to fall was
 the 195; it reached 0 on 2026-12-05.
@@ -2003,7 +2010,7 @@ the tree and still listed in `$files` (`FAVICONS` is empty, so nothing links to 
 with an explicit `<link rel="icon">` never falls back to `/favicon.ico` — but a direct fetch of
 that path still serves the bowtie). And `fonts/mwc/` is no longer linked from `index.html` yet
 remains in `$files`, so the service worker still precaches it. Both are file-deletion work,
-which is deletion-pass work; neither is user-visible. *(`fonts/mwc/` deleted 2026-12-04; `favicon.ico` replaced by the Accio mark 2026-12-06. `apple-touch-icon.png` and the unreferenced PNG sets are still upstream's.)*
+which is deletion-pass work; neither is user-visible. *(`fonts/mwc/` deleted 2026-12-04; `favicon.ico` replaced by the Accio mark 2026-12-06; the unreferenced PNG sets deleted and `apple-touch-icon.png` replaced by the Accio mark 2026-12-09. No raster of upstream's mark is left.)*
 
 Two knowingly accepted: `--acc-faint` on a panel is 3.6:1, used only for placeholders and
 disabled controls (WCAG exempts disabled, placeholders are advisory); and the toggle switch
@@ -2221,6 +2228,14 @@ on a slate's version never sees V2, V3 or `"SP"`. The exception is the explicit 
   safety predicate, and flags a test tree with a live arm deleted. No identifier is newly free,
   no `Class.member` lost its static, no `var` lost its last reader. Golden GREEN on the final
   tree; the fixtures moved only in §5 (above).
+
+**Upstream's icon set: deleted 2026-12-09.** The 32 PNGs under `images/app_icons/` (20, the SVG
+stays), `images/touch_icons/` (8) and `images/tile_images/` (4), with their `site.json` entries;
+the last two directories are gone. Each was proved unnamed first: in the built site and the
+standalone page its basename occurs only as a key of the FILES table, and no source builds an
+icon name from a prefix. `apple-touch-icon.png` was replaced instead of deleted (see *Four
+decisions*, item 1). The same part took the last three extension-only keys out of the five
+translated catalogs (523 each) and three dead entries out of `scripts/node.js`.
 
 ## Acceptance runs owed (S2)
 

@@ -826,12 +826,20 @@ _acn_offer_rebuild() {
             return 0
         fi
         # shellcheck disable=SC1090
-        source "$lib"
+        source "$lib" || {
+            error "Could not load $lib — rebuild by hand with \"2) Rebuild site\"."
+            return 0
+        }
     fi
+    _acc_ensure_node "$ACB_NODE_MIN_MAJOR" || {
+        warn "Not rebuilt — the build needs Node.js. Run \"2) Rebuild site\" once it is installed."
+        return 0
+    }
     local domain; domain="$(_acc_conf_get ACCIO_DOMAIN "")"
     if accio_build "$ACC_NETWORK" "$domain" "$ACC_SITE_DIR"; then
         _acn_fix_site_perms
         success "Site rebuilt."
+        _acc_refresh_standalone || true
     else
         error "Rebuild failed — the previous site is still live and untouched."
     fi
@@ -1478,7 +1486,7 @@ acn_status() {
     if [[ -f "$sa" ]]; then
         echo -e "  Standalone    ${GREEN}$(du -h "$sa" 2>/dev/null | cut -f1) → /standalone.html${RESET}"
     else
-        echo -e "  Standalone    ${DIM}not built (menu 6)${RESET}"
+        echo -e "  Standalone    ${DIM}not built (menu 5)${RESET}"
     fi
 
     pause

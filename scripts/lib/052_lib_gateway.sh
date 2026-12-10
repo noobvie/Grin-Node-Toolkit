@@ -91,38 +91,9 @@ _acg_backup_dir()   { echo "$ACC_DIR/nginx-backups"; }
 # Node.js. The gateway has NO npm dependencies (see gateway/socks5.js for why
 # SOCKS5 is hand-written rather than pulled from npm), so this is only about the
 # runtime, and the bar is low: plain node:http / node:net / node:tls, Node 18+.
-# We still offer v24 when nothing is installed, to match 059 and 093 and leave
-# one Node on the box rather than two.
-_acg_ensure_node() {
-    if command -v node &>/dev/null; then
-        local major
-        major=$(node --version 2>/dev/null | tr -d 'v' | cut -d. -f1)
-        if [[ "${major:-0}" -ge 18 ]]; then
-            success "Node.js $(node --version) present."
-            return 0
-        fi
-        warn "Node.js $(node --version) is too old — the gateway needs v18+."
-    else
-        info "Node.js is not installed."
-    fi
-    echo -ne "  Install Node.js v24 LTS via NodeSource now? [Y/n]: "
-    local ok; read -r ok || true
-    if [[ "${ok,,}" == "n" ]]; then info "Cancelled."; return 1; fi
-    command -v curl &>/dev/null || { apt-get install -y curl 2>/dev/null || yum install -y curl; }
-    if [[ -f /etc/debian_version ]]; then
-        curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-            || { error "NodeSource setup failed."; return 1; }
-        apt-get install -y nodejs || { error "apt-get install nodejs failed."; return 1; }
-    elif [[ -f /etc/redhat-release ]]; then
-        curl -fsSL https://rpm.nodesource.com/setup_24.x | bash - \
-            || { error "NodeSource setup failed."; return 1; }
-        yum install -y nodejs || { error "yum install nodejs failed."; return 1; }
-    else
-        error "Unsupported OS — install Node.js v18+ manually, then re-run."
-        return 1
-    fi
-    success "Node.js $(node --version) installed."
-}
+# The check and the NodeSource install are _acc_ensure_node in 052_grin_accio.sh,
+# shared with the site build, which needs Node before the gateway exists.
+ACG_NODE_MIN_MAJOR=18
 
 # Tor, as a CLIENT only. No hidden service is created here — the onion that
 # fronts Accio itself is 052_lib_nginx.sh's job, and it is a different thing
@@ -191,7 +162,7 @@ acg_install_gateway() {
         pause; return 0
     fi
 
-    _acg_ensure_node || { pause; return 0; }
+    _acc_ensure_node "$ACG_NODE_MIN_MAJOR" || { pause; return 0; }
     _acg_ensure_tor  || { pause; return 0; }
     _acg_ensure_user || { pause; return 0; }
 

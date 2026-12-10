@@ -131,19 +131,13 @@ ACB_BUILD_YEAR="${ACB_BUILD_YEAR:-}"
 # Where the renderer lives, relative to the product tree.
 _acb_build_js() { echo "${ACC_PRODUCT_SRC:-${ACC_SRC%/src}}/build/build.js"; }
 
-# NOT CALLED — the PHP render's exclusion list; _acb_excluded (below) reads it
-# and nothing calls that either. The Node build excludes its build-only inputs
-# itself (src/site.json → build_only).
-ACB_EXCLUDE_DIRS="backend languages"
-ACB_EXCLUDE_FILES=".user.ini errors/template.php"
-
 # =============================================================================
 # Guards
 # =============================================================================
 
 # The offline property is load-bearing (see the header), so it is asserted at
 # runtime rather than trusted. Only command position matters — an edit that
-# introduces a fetcher trips this before it can weaken the pin.
+# introduces a fetcher trips this before it can widen what a build trusts.
 _acb_assert_offline() {
     local self="${BASH_SOURCE[0]}" hit pat
     # The fetcher names are split across string concatenations on purpose.
@@ -190,8 +184,8 @@ acb_check_deps() {
         error "Build prerequisites missing: ${missing# }"
         echo ""
         echo -e "  ${DIM}Node.js renders the site at build time only; the VPS serves plain${RESET}"
-        echo -e "  ${DIM}static files. The gateway installer (menu: Gateway → Install)${RESET}"
-        echo -e "  ${DIM}installs Node 24 from NodeSource.${RESET}"
+        echo -e "  ${DIM}static files. \"Rebuild site\" and the gateway install both offer${RESET}"
+        echo -e "  ${DIM}Node 24 from NodeSource when Node is missing or too old.${RESET}"
         echo -e "  ${DIM}findutils / diffutils cover xargs and diff if those are listed.${RESET}"
         return 1
     fi
@@ -250,25 +244,6 @@ _acb_node_inputs() {
     if [[ -n "$ACB_BUILD_YEAR" ]]; then printf '%s\n' --year "$ACB_BUILD_YEAR"; fi
 }
 
-# =============================================================================
-# Rendering
-# =============================================================================
-
-# True for a file that starts with `<?php`. src/ holds no PHP; _acb_assert_output
-# uses this as a post-condition so a PHP file can never be published as text.
-# The leading magic, not a content grep: `<?=` byte sequences occur naturally
-# inside 7 MB of WASM.
-_acb_is_templated() {
-    # `tr -d '\0'` is not cosmetic: a command substitution over the first bytes
-    # of a WASM blob, PNG or woff2 makes bash print "ignored null byte in
-    # input" — 24 warnings per build on this tree, all of them noise. Stripping
-    # NULs cannot create a false positive, because any NUL inside the first five
-    # bytes leaves fewer than five, which can never equal the magic.
-    local magic
-    magic="$(head -c 5 -- "$1" 2>/dev/null | tr -d '\0')" || return 1
-    [[ "$magic" == "<?php" ]]
-}
-
 # One sha256 naming a whole source tree: the sha256 of its `sha256sum` list in
 # LC_ALL=C path order — the same shape as site.SHA256SUMS, so two trees with
 # equal sums hold equal bytes at equal paths. BUILD_INFO records it for the
@@ -285,366 +260,48 @@ _acb_source_sha256() {
     echo "$out"
 }
 
-# NOT CALLED — the PHP render loop's exclusion test.
-_acb_excluded() {
-    local rel="$1" d f
-    for d in $ACB_EXCLUDE_DIRS; do
-        if [[ "$rel" == "$d/"* ]]; then return 0; fi
-    done
-    for f in $ACB_EXCLUDE_FILES; do
-        if [[ "$rel" == "$f" ]]; then return 0; fi
-    done
-    return 1
-}
-
-# NOT CALLED — the PHP render of one file, replaced by build/build.js.
-_acb_render_one() {
-    local src="$1" dst="$2" domain="$3" https="$4" onion="$5"
-    # The path to name in diagnostics. Passed in, not derived: `src` lives under
-    # <outdir>.stage, so stripping "*/public_html/" left the full absolute path.
-    local rel="${6:-$src}"
-    # 1 = the standalone artefact's env contract. A parameter, never a global.
-    local standalone="${7:-0}"
-    local errfile rc
-
-    local -a envv=(
-        SERVER_NAME="$domain"
-        SERVER_PROTOCOL="HTTP/1.1"
-        REQUEST_URI="/"
-        HTTP_ACCEPT_LANGUAGE="$ACB_BUILD_LANG"
-    )
-    # HTTPS is tested with array_key_exists too — absent means plain HTTP.
-    if [[ "$https" == "on" ]]; then
-        envv+=( HTTPS=on HTTPS_SERVER_ADDRESS="https://$domain" )
-    fi
-    # Absent, the page falls back to location.hostname — right for the clearnet
-    # copy, wrong once an onion exists, because the "Onion Service" address type
-    # would then hand out a clearnet host. Set it as soon as S7 mints the onion.
-    if [[ -n "$onion" ]]; then
-        envv+=( TOR_SERVER_ADDRESS="http://$onion" )
-    fi
-    # HTTP_USER_AGENT is deliberately absent: it only drives a Googlebot test
-    # and the webmanifest's mobile-icon split, both of which want the default.
-
-    # ── ABSENCE IS A VALUE, SO IT IS ENFORCED, NOT ASSUMED ───────────────────
-    # `env` hands php the caller's ENTIRE environment, and PHP CLI copies every
-    # environment variable into $_SERVER. Upstream tests these with
-    # array_key_exists (fact 1), so a variable that merely happens to be
-    # exported in the operator's shell silently supplies a per-request input.
-    # The three NO_* vars were already unset for exactly this reason. These five
-    # are the rest of the set upstream reads (verified: SERVER_NAME 17×,
-    # HTTPS 14×, HTTP_REFERER 11×, SERVER_PROTOCOL 7×, REQUEST_URI 7×,
-    # HTTP_USER_AGENT 6×, HTTP_ACCEPT_LANGUAGE 4×, TOR_SERVER_ADDRESS 1×,
-    # HTTPS_SERVER_ADDRESS 1×) — the four this function sets unconditionally are
-    # safe; the rest were left to chance:
-    #   TOR_SERVER_ADDRESS   a stale export bakes the WRONG onion into the
-    #                        "Onion Service" address type while acb_env_report
-    #                        prints "(absent)" — the one line an operator reads
-    #                        to confirm the onion would be lying to them
-    #   HTTPS / HTTPS_SERVER_ADDRESS
-    #                        canonical, hreflang, the web manifest and
-    #                        msapplication-starturl all flip to https on a
-    #                        deployment that is serving plain HTTP
-    #   HTTP_USER_AGENT      drives a Googlebot branch and the icon split; the
-    #                        comment above calls it "deliberately absent", so
-    #                        make that true rather than hope for it
-    #   HTTP_REFERER         errors/503.html and errors/error.html branch on it
-    # `env -u FOO FOO=on` is not a contradiction: env applies its options before
-    # its assignments, so the conditional envv entries above still win.
-    local -a novars=(
-        -u HTTPS -u HTTPS_SERVER_ADDRESS -u TOR_SERVER_ADDRESS
-        -u HTTP_USER_AGENT -u HTTP_REFERER
-    )
-
-    # ── hosted vs standalone: the ONLY difference in how php is invoked ──────
-    # Fact 1: the three NO_* vars are tested with array_key_exists, so PRESENT
-    # (even empty) means "off". A hosted build wants versions and SRI ON, i.e.
-    # the vars ABSENT — hence `env -u`. The standalone artefact wants them OFF:
-    # there is no second file to version-bust and no separate file to hash once
-    # everything is a data: URI inside one page, and leaving SRI on would have
-    # the browser check a hash against bytes that are no longer fetched.
-    #
-    # The unsets stay FIRST in the array: env stops parsing options at the first
-    # NAME=VALUE, so putting the standalone assignments ahead of them would make
-    # every `-u` below a literal argument to php.
-    if [[ "$standalone" == "1" ]]; then
-        novars+=( NO_FILE_VERSIONS= NO_FILE_CHECKSUMS= NO_MINIFIED_FILES= )
-    else
-        novars+=( -u NO_FILE_VERSIONS -u NO_FILE_CHECKSUMS -u NO_MINIFIED_FILES )
-    fi
-
-    errfile="$(mktemp)" || { error "mktemp failed while rendering $rel"; return 1; }
-    # `cmd || rc=$?` captures the status without touching the caller's shell
-    # options. A bare set +e/set -e pair here would silently ENABLE errexit for
-    # a caller that had it off.
-    rc=0
-    env "${novars[@]}" \
-        "${envv[@]}" \
-        "$ACB_PHP_BIN" \
-            -d display_errors=stderr \
-            -d log_errors=0 \
-            -d error_reporting=E_ALL \
-            -d variables_order=EGPCS \
-            -f "$src" > "$dst" 2>"$errfile" || rc=$?
-
-    if [[ $rc -ne 0 ]]; then
-        error "php failed (rc=$rc) on $rel"
-        sed -n '1,20p' "$errfile" >&2 || true
-        rm -f "$errfile"
-        return 1
-    fi
-    if [[ ! -s "$dst" ]]; then
-        error "php produced an empty file for $rel"
-        rm -f "$errfile"
-        return 1
-    fi
-    if [[ -s "$errfile" ]]; then
-        warn "php diagnostics for $rel:"
-        sed -n '1,10p' "$errfile" >&2 || true
-    fi
-    rm -f "$errfile"
-    return 0
-}
-
-# =============================================================================
-# Overlay + Subresource Integrity — NOT CALLED
-# =============================================================================
-# Nothing calls _acb_apply_patches or _acb_set_resource_entry: src/ is already
-# the overlaid tree and build/build.js derives SRI and versions from the bytes,
-# so there is no overlay step and no table to rewrite. Dead code, kept only
-# until the dead-code removal pass deletes it with the other NOT CALLED blocks.
-
-_acb_sri() { openssl dgst -sha512 -binary -- "$1" | openssl base64 -A; }
-
-# Rewrites one entry of the $files table in a staged backend/resources.php:
-# new SRI checksum, and Version+1 so returning browsers do not serve the old
-# bytes from cache against a new checksum.
-#
-# Pass newsum="NULL" to CLEAR the checksum instead of setting one. That is the
-# right call for a file our overlay has made PHP-templated: the bytes the
-# browser fetches are produced by php further down and differ per deployment,
-# so no fixed hash can ever match them. A real SRI is 88 base64 characters, so
-# "NULL" can never collide with one.
-#   exit 0  rewritten
-#   exit 3  no such entry — the caller escalates only if the path IS listed
-#   exit 4  entry found but its Version/Checksum lines did not match, i.e. the
-#           table format drifted. Always fatal: the alternative is a stale SRI.
-#   exit 5  SUCCESS, but no checksum was written: a real hash was offered and
-#           the entry says NULL, which upstream means as "never SRI this file".
-#           The file is still written out. Distinguished from 0 only so the
-#           build log cannot claim a refresh that did not happen — the log is
-#           the acceptance evidence for a build nobody watches run.
-_acb_set_resource_entry() {
-    local res="$1" dotpath="$2" newsum="$3" tmp rc=0
-    tmp="$(mktemp)" || { error "mktemp failed rewriting $dotpath"; return 1; }
-    awk -v key="$dotpath" -v newsum="$newsum" '
-        BEGIN { open_line = "\t\t\"" key "\" => ["
-                inblk = 0; found = 0; drift = 0; keptnull = 0 }
-        {
-            if (inblk == 0 && $0 == open_line) {
-                inblk = 1; sawver = 0; sawsum = 0; print; next
-            }
-            if (inblk == 1) {
-                # The LAST entry of a table closes "\t\t]" with NO comma —
-                # valid PHP, and true of both tables in this file ($files ends
-                # at "./images/usb license.txt", ATTRIBUTIONS at "X25519 WASM
-                # Wrapper"). Matching only "\t\t]," walked straight past that
-                # boundary into the next table, where an unrelated closing
-                # brace then set `found`. Harmless at this pin only because
-                # ATTRIBUTIONS carries no Version/Checksum lines to clobber.
-                if ($0 ~ /^\t\t\]/) {
-                    inblk = 0; found = 1
-                    # The real drift guard. Finding the block proves nothing —
-                    # if the Version/Checksum LINES stopped matching we would
-                    # copy them through untouched and report success, shipping
-                    # a stale SRI. That is the silent failure worth exiting on;
-                    # the brace shape never was.
-                    if (sawver == 0 || sawsum == 0) drift = 1
-                    print; next
-                }
-                if ($0 ~ /^\t\t\t"Version" => [0-9]+,$/) {
-                    sawver = 1
-                    v = $0
-                    sub(/^\t\t\t"Version" => /, "", v)
-                    sub(/,$/, "", v)
-                    # Version 0 means "emit no ?query"; keep that meaning.
-                    printf "\t\t\t\"Version\" => %d,\n", (v + 0 == 0 ? 0 : v + 1)
-                    next
-                }
-                if ($0 ~ /^\t\t\t"Checksum" => /) {
-                    sawsum = 1
-                    # NULL means upstream deliberately does not SRI this file
-                    # (every PHP-rendered file). Leave it NULL.
-                    if ($0 == "\t\t\t\"Checksum\" => NULL") {
-                        if (newsum != "NULL") keptnull = 1
-                        print; next
-                    }
-                    # Our overlay newly made this file templated, so the
-                    # upstream hash of the ORIGINAL static bytes is now a
-                    # checksum the browser can never match — i.e. a page that
-                    # refuses to load, blaming integrity. Clear it.
-                    # (No apostrophes in here: this awk program lives inside a
-                    # single-quoted bash string.)
-                    if (newsum == "NULL") { print "\t\t\t\"Checksum\" => NULL"; next }
-                    printf "\t\t\t\"Checksum\" => \"%s\"\n", newsum
-                    next
-                }
-            }
-            print
-        }
-        END { if (found == 0) exit 3
-              if (drift != 0) exit 4
-              if (keptnull != 0) exit 5 }
-    ' "$res" > "$tmp" || rc=$?
-    # 5 is a success code — the rewritten table still has to be installed.
-    if [[ $rc -ne 0 && $rc -ne 5 ]]; then rm -f "$tmp"; return "$rc"; fi
-    # Guarded: an unguarded mv here leaves $res UNCHANGED and still returns 0,
-    # so the caller logs "checksum refreshed" over a stale SRI — the exact
-    # silent failure the exit-4 drift guard above exists to prevent.
-    mv -f "$tmp" "$res" || {
-        error "Could not install the rewritten resources table over $res"
-        rm -f "$tmp"
-        return 1
-    }
-    return "$rc"
-}
-
-# Overlays patches/public_html by whole-file replacement, then keeps SRI honest
-# for anything it replaced.
-#
-# TWO passes, deliberately. The SRI pass reads the $files table out of the
-# STAGED backend/resources.php, and that file is itself patchable — so a single
-# interleaved pass would only apply a patched table to the paths that happen to
-# sort after "backend/resources.php" in LC_ALL=C order. Anything sorting before
-# it (every path starting with an uppercase letter, e.g. "MWC Wallet
-# license.txt") would be checksummed against the OLD table and silently skipped
-# as "not listed". Copy everything first, then read the table once it is final.
-_acb_apply_patches() {
-    local stage="$1" patchroot="$2"
-    local res="$stage/backend/resources.php"
-    local n=0 rel dot sum rc
-    local -a patched=()
-
-    if [[ ! -d "$patchroot" ]]; then
-        info "No patches/public_html — building pristine upstream."
-        return 0
-    fi
-
-    # Pass 1 — overlay every file.
-    #
-    # ⚠ BOTH commands are guarded, and that is not defensive habit. Unguarded
-    #   (errexit does not reach this file — see the header), a failed cp still
-    #   pushed $rel into patched[] and printed "patched". Pass 2 then hashed
-    #   whatever sat at $stage/$rel — the PRISTINE upstream file — and wrote a
-    #   perfectly valid SRI for it. The build succeeded, the browser loaded it
-    #   cleanly, and nothing said the patch had not landed. With S5's
-    #   scripts/node.js patch that is a self-custodial wallet talking to
-    #   upstream's nodes instead of ours.
-    while IFS= read -r -d '' pf; do
-        rel="${pf#"$patchroot"/}"
-        mkdir -p "$stage/$(dirname -- "$rel")" || {
-            error "Could not create the staged directory for patch: $rel"; return 1; }
-        cp -f -- "$pf" "$stage/$rel" || {
-            error "Could not overlay patch: $rel"
-            error "Refusing to continue — an un-overlaid patch is SRI'd as valid."
-            return 1
-        }
-        n=$((n + 1))
-        patched+=("$rel")
-        info "  patched  $rel"
-    done < <(find "$patchroot" -type f -print0 | LC_ALL=C sort -z)
-
-    if [[ $n -eq 0 ]]; then
-        info "patches/public_html is empty — building pristine upstream."
-        return 0
-    fi
-
-    # Pass 2 — refresh SRI against the now-final table.
-    for rel in "${patched[@]}"; do
-
-        # backend/ and languages/ are never served, so they carry no checksum.
-        if _acb_excluded "$rel"; then continue; fi
-        [[ -f "$res" ]] || continue
-
-        # A templated file is SRI'd as Checksum => NULL upstream, because its
-        # served bytes are produced by php further down and differ per
-        # deployment. Hashing it HERE would hash the template — a checksum the
-        # browser can never match, i.e. the exact "wallet won't boot" failure
-        # this step exists to prevent.
-        dot="./$rel"
-        if _acb_is_templated "$stage/$rel"; then
-            # Do NOT just skip. If upstream shipped this path as a static file
-            # with a real checksum and our patch turned it into a template,
-            # skipping leaves that stale hash in place and the browser refuses
-            # to execute the rendered bytes — an "integrity" console error that
-            # points at the file, not at the overlay. Clearing it is a no-op
-            # for the files upstream already templates (their entry is already
-            # NULL), and the fix for the ones it does not.
-            sum="NULL"
-        else
-            # An empty $sum would be written out as `Checksum => ""`, which no
-            # browser can ever match — the same dead page as a stale hash.
-            sum="$(_acb_sri "$stage/$rel")" || sum=""
-            if [[ -z "$sum" ]]; then
-                error "Could not compute an SRI checksum for $rel (openssl failed)."
-                return 1
-            fi
-        fi
-        rc=0
-        _acb_set_resource_entry "$res" "$dot" "$sum" || rc=$?
-        # No message claims a version bump: an entry at Version 0 means "emit no
-        # ?query" and deliberately STAYS at 0, so most of these lines would be
-        # asserting a cache-bust that did not happen.
-        if [[ $rc -eq 0 ]]; then
-            if [[ "$sum" == "NULL" ]]; then
-                info "  sri  $rel — templated, checksum cleared"
-            else
-                info "  sri  $rel — checksum refreshed"
-            fi
-        elif [[ $rc -eq 5 ]]; then
-            info "  sri  $rel — upstream sets no checksum here, none written"
-        elif [[ $rc -eq 4 ]]; then
-            error "resources.php lists $dot but its Version/Checksum lines did"
-            error "not match — the \$files table format changed upstream."
-            error "Update _acb_set_resource_entry; do NOT ship a stale checksum."
-            return 1
-        elif grep -qF "\"$dot\" => [" "$res"; then
-            # Listed, but not in the shape the rewriter understands: the table
-            # format changed under us. Failing loudly beats shipping a page the
-            # browser will refuse to execute with no clue why.
-            error "resources.php lists $dot but its entry could not be rewritten."
-            error "The \$files table format changed — update _acb_set_resource_entry."
-            return 1
-        else
-            info "  sri  $rel — not in the resources table, nothing to refresh"
-        fi
-    done
-
-    success "Applied $n patch file(s)."
-    return 0
+# The build-only inputs, one per line, exactly as src/site.json lists them for
+# build.js (`build_only`: a path, or a directory when it ends in "/"). Read from
+# the STAGED copy, the one build.js was given. Fails on an unreadable file and
+# on an empty or malformed list: the post-condition built on it must never pass
+# by having nothing to check.
+_acb_build_only() {
+    local site_json="$1"
+    "$ACB_NODE_BIN" -e '
+        const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+        const list = s.build_only;
+        if (!Array.isArray(list) || list.length === 0) process.exit(1);
+        for (const e of list) {
+            if (typeof e !== "string" || e === "" || /[\r\n]/.test(e)) process.exit(1);
+            console.log(e);
+        }' "$site_json" 2>/dev/null
 }
 
 # =============================================================================
 # Post-conditions
 # =============================================================================
 
+# _acb_assert_output <tree> <expected file count> <staged site.json>
+#
 # Cheap, total, and catches the failure modes that are otherwise invisible:
-# a `php` that is a shim, a newly templated file upstream added, or an
-# exclusion that stopped matching.
+# an asset that never arrived, and a build-only input (the file table, the
+# translation catalogs, the error-page layout) that reached the served tree.
+# build.js excludes those itself; this is the second look, against the same
+# list it obeyed, so a new build-only input is covered the day site.json
+# names it.
 _acb_assert_output() {
-    local out="$1" expect="${2:-}" bad=0 rel got
+    local out="$1" expect="${2:-}" site_json="${3:-}" bad=0 rel got f b list
+    local -a build_only=()
 
     if [[ ! -s "$out/index.html" ]]; then
         error "Built tree has no index.html — refusing to publish it."
         return 1
     fi
 
-    # The file COUNT, not just the shape. Every copy in the render loop is
-    # guarded now, but this is the post-condition that would have caught a lost
-    # one anyway: the counters increment per iteration, so they describe what
-    # the loop INTENDED, and the manifest is generated from the tree afterwards
-    # — it records damage rather than catching it. Only a count comparison
-    # notices that an asset never arrived.
+    # The file COUNT, not just the shape. The renderer reports what it MEANT to
+    # write, and the manifest is generated from the tree afterwards — it records
+    # damage rather than catching it. Only comparing the two notices that an
+    # asset never arrived.
     if [[ -n "$expect" ]]; then
         got=$(find "$out" -type f | wc -l)
         if [[ "$got" -ne "$expect" ]]; then
@@ -654,17 +311,25 @@ _acb_assert_output() {
         fi
     fi
 
+    list=$(_acb_build_only "$site_json") || {
+        error "Could not read build_only from ${site_json:-(no site.json given)}."
+        error "Refusing to publish a tree that cannot be checked."
+        return 1
+    }
+    mapfile -t build_only <<< "$list"
+
     while IFS= read -r -d '' f; do
         rel="${f#"$out"/}"
-        if _acb_is_templated "$f"; then
-            error "Unrendered PHP left in the built tree: $rel"
+        for b in "${build_only[@]}"; do
+            if [[ "$b" == */ ]]; then
+                if [[ "$rel" != "$b"* ]]; then continue; fi
+            elif [[ "$rel" != "$b" ]]; then
+                continue
+            fi
+            error "Build-only input reached the built tree: $rel"
             bad=$((bad + 1))
-        fi
-        case "$rel" in
-            *.php|backend/*|languages/*|.user.ini)
-                error "Build-time-only file reached the built tree: $rel"
-                bad=$((bad + 1)) ;;
-        esac
+            break
+        done
     done < <(find "$out" -type f -print0)
 
     if [[ $bad -gt 0 ]]; then
@@ -680,8 +345,7 @@ _acb_assert_output() {
 
 # Set by _acb_build_run the moment it knows them; read only by accio_build's
 # cleanup. Not a mode flag — written once per run and cleared on both sides of
-# it, so no state survives to be inherited (contrast _ACB_STANDALONE, which was
-# a mode global and is now a parameter for exactly that reason).
+# it, so no state survives to be inherited by the next call.
 _ACB_STAGE=""
 _ACB_NEW=""
 
@@ -694,8 +358,8 @@ _ACB_NEW=""
 # This wrapper exists only so that failure cleanup lives in ONE place. The build
 # proper can return non-zero from roughly twenty points, and each of them used to
 # leave <outdir>.stage on disk — a second complete copy of the wallet tree,
-# backend PHP and .user.ini included. Cleaning up at each return is how one of
-# them gets missed on the next edit.
+# build-only inputs included. Cleaning up at each return is how one of them
+# gets missed on the next edit.
 accio_build() {
     _ACB_STAGE=""; _ACB_NEW=""
     local rc=0
@@ -706,7 +370,7 @@ accio_build() {
                 || warn "Could not remove the staging dir $_ACB_STAGE"
         fi
         # .new is KEPT deliberately: it is the evidence for whatever failed (a
-        # half-rendered tree, an unrendered PHP file), it is a sibling of the
+        # half-rendered tree, a file the post-conditions refused), it is a sibling of the
         # nginx root rather than inside it, and the next run clears it before
         # staging anything. Only the bulk copy goes.
         if [[ -n "$_ACB_NEW" && -d "$_ACB_NEW" ]]; then
@@ -802,7 +466,7 @@ _acb_build_run() {
         || warn "Could not normalise file modes under $new"
 
     # ── 3. post-conditions ───────────────────────────────────────────────────
-    _acb_assert_output "$new" "$((rendered + copied))" || return 1
+    _acb_assert_output "$new" "$((rendered + copied))" "$stage/site.json" || return 1
 
     # ── 4. manifest, written OUTSIDE the served root ─────────────────────────
     # Deterministic ordering so two runs diff cleanly. The previous manifest is
@@ -889,9 +553,9 @@ _acb_build_run() {
 # =============================================================================
 #   accio_build_standalone [net]
 #
-#   One self-contained index.html: every image, font, shader, model, WASM blob,
-#   stylesheet, web worker and script folded into the page as a data: URI or an
-#   inline tag. Open it from a USB stick with no server and no network and the
+#   One self-contained index.html: every image, font, WASM blob, stylesheet,
+#   web worker and script folded into the page as a data: URI or an inline
+#   tag. Open it from a USB stick with no server and no network and the
 #   wallet works.
 #
 #   ⚠ IT CAN SEND BUT IT CANNOT RECEIVE. Receiving needs a listening socket, a
@@ -905,500 +569,6 @@ _acb_build_run() {
 #   works — is web/052_accio/build/lib/standalone.js, whose header explains
 #   the order. It renders with versions and SRI off and otherwise exactly as
 #   the hosted build does, so the same src/ bytes produce the same artefact.
-#
-#   NOT CALLED — everything from here to the public entry below is the bash
-#   form of those phases, which build/lib/standalone.js reproduces byte for
-#   byte (the golden oracle pins the artefact).
-
-# What data: URI type each extension gets. Anything not listed is not inlined,
-# which is deliberate: an unknown type is far more likely to be a file that
-# should stay a file than one we should guess a MIME type for.
-_acb_sa_mime() {
-    case "${1,,}" in
-        *.svg)          echo "image/svg+xml" ;;
-        *.png)          echo "image/png" ;;
-        *.ico)          echo "image/x-icon" ;;
-        *.jpg|*.jpeg)   echo "image/jpeg" ;;
-        *.webp)         echo "image/webp" ;;
-        *.gif)          echo "image/gif" ;;
-        *.woff)         echo "font/woff" ;;
-        *.woff2)        echo "font/woff2" ;;
-        *.ttf)          echo "font/ttf" ;;
-        *.otf)          echo "font/otf" ;;
-        *.wasm)         echo "application/wasm" ;;
-        *.json)         echo "application/json" ;;
-        *.vert|*.frag|*.glsl|*.txt) echo "text/plain" ;;
-        *)              return 1 ;;
-    esac
-}
-
-# Extensions that are NOT in the table on purpose, so that a genuinely unknown
-# one can be told apart from them.
-#
-#   .js  is load-bearing. `"." + getResource("./scripts/slate_worker.js")` is the
-#        body of Slate.WORKER_FILE_LOCATION, and phase F rewrites the CONSTANT at
-#        its call sites into a Blob URL. Inline the getter's path here and phase F
-#        has nothing left to point at.
-#   .css/.js as page assets belong to phases G/H, not to a data: URI.
-#   .html/.php/.webmanifest/.xml are pages or manifests, not embeddable assets.
-#
-# Anything else reaching _acb_sa_note_skip is an asset type upstream added since
-# this pin. It gets a warning — dropping it in silence is exactly the drift that
-# "discover the list, never write it down" exists to prevent, and it would show
-# up only as a broken feature in someone's offline wallet.
-ACB_SA_NOINLINE=".js .css .html .php .webmanifest .xml .map"
-
-_acb_sa_note_skip() {
-    local ref="$1" ext k
-    ext=".${ref##*.}"; ext="${ext,,}"
-    for k in $ACB_SA_NOINLINE; do
-        if [[ "$ext" == "$k" ]]; then return 0; fi
-    done
-    # Once per extension per build, not once per reference.
-    case " ${_ACB_SA_WARNED:-} " in *" $ext "*) return 0 ;; esac
-    _ACB_SA_WARNED="${_ACB_SA_WARNED:-} $ext"
-    warn "  no MIME mapping for '$ext' — $ref left as a runtime fetch"
-    warn "  (upstream added an asset type; add it to _acb_sa_mime)"
-    return 0
-}
-
-# base64, one line, no wrapping. `openssl base64 -A` is upstream's own choice
-# and is present on every box that can run this build (acb_check_deps already
-# requires openssl for the SRI pass).
-_acb_sa_b64() { openssl base64 -A -in "$1"; }
-
-# base64, refusing to hand back an empty string. An empty $b64 still expands into
-# a syntactically fine `data:…;base64,` URI that resolves to ZERO BYTES — a WASM
-# module or font that fails in the browser with nothing in the build log.
-_acb_sa_b64_checked() {
-    local out
-    out="$(_acb_sa_b64 "$1")" || out=""
-    if [[ -z "$out" ]]; then
-        error "base64 produced nothing for $1"
-        return 1
-    fi
-    printf '%s' "$out"
-}
-
-# Escape a literal string for use as a sed BRE pattern. Only the BRE
-# metacharacters need it — `+`, `(`, `)`, `?` and `|` are literal in a BRE, so
-# `"." + getResource(...)` needs no handling beyond its dots.
-#
-# `#` is in the set even though it is not a BRE metacharacter: every caller of
-# this helper builds an `s#…#…#g`, so `#` is a DELIMITER there and an unescaped
-# one ends the pattern early and turns the remainder into sed syntax. `/` is in
-# the set for the same reason (phase E addresses are `/…/`). An escaped ordinary
-# character is itself in GNU sed, so escaping both is safe in either position.
-_acb_sa_re() { printf '%s' "$1" | sed 's/[][\.*^$/#]/\\&/g'; }
-
-# Apply a generated sed script, but only if it has content. Writing the script
-# to a FILE rather than passing it on the command line is not tidiness: the
-# secp256k1 WASM is ~2 MB, its base64 ~2.7 MB, and a single sed expression that
-# size is at or over ARG_MAX on a normal Linux box. Upstream hit exactly this
-# and had to convert two of its own substitutions to a here-doc for the reason.
-_acb_sa_apply() {
-    local script="$1" target="$2"
-    [[ -s "$script" ]] || return 0
-    sed -i -f "$script" "$target" || { error "sed pass failed on $target"; return 1; }
-    return 0
-}
-
-# ── Phase A ─────────────────────────────────────────────────────────────────
-# Head elements that describe a SERVED site. Left in place they point a file://
-# page at URLs that do not exist for it: a manifest it cannot fetch, a canonical
-# URL on our domain, preload hints for files that are now inlined (each one a
-# console error and a wasted fetch attempt), and the two msapplication tags that
-# name a browserconfig.xml which is not shipped. Line-addressed deletions,
-# exactly as upstream does it — each of these tags occupies its own line, and
-# removing a whole `--> ... <!--` line leaves the surrounding comment balanced.
-_acb_sa_strip_head() {
-    local index="$1"
-    sed -i \
-        -e '/<link rel="preload".*>/d' \
-        -e '/--><link rel="prefetch".*><!--/d' \
-        -e '/<link .* rel="manifest".*>/d' \
-        -e '/<meta name="msapplication-config".*>/d' \
-        -e '/<meta name="msapplication-starturl".*>/d' \
-        -e '/<link rel="alternate".*>/d' \
-        -e '/<link rel="canonical".*>/d' \
-        "$index" || { error "phase A (head strip) failed on $index"; return 1; }
-    return 0
-}
-
-# ── Phase B ─────────────────────────────────────────────────────────────────
-# Every src="./..." / href="./..." in index.html whose target exists in the
-# built tree and has an inlinable type. Discovered, not listed.
-_acb_sa_inline_images() {
-    local root="$1" index="$2" script n=0 ref file mime b64
-    script="$(mktemp)" || { error "mktemp failed in phase B"; return 1; }
-    while IFS= read -r ref; do
-        file="$root/${ref#./}"
-        [[ -f "$file" ]] || continue
-        if ! mime="$(_acb_sa_mime "$ref")"; then _acb_sa_note_skip "$ref"; continue; fi
-        b64="$(_acb_sa_b64_checked "$file")" || { rm -f "$script"; return 1; }
-        printf 's#"%s"#"data:%s;base64,%s"#g\n' "$(_acb_sa_re "$ref")" "$mime" "$b64" >> "$script"
-        n=$((n + 1))
-    done < <(grep -oE '(src|href)="\./[^"]+"' "$index" \
-             | sed -E 's/^(src|href)="//; s/"$//' | LC_ALL=C sort -u)
-    _acb_sa_apply "$script" "$index" || { rm -f "$script"; return 1; }
-    rm -f "$script"
-    info "  inlined $n image reference(s) into index.html"
-    return 0
-}
-
-# ── Phase C ─────────────────────────────────────────────────────────────────
-# The wallet loads its shaders, its 3-D model and its five WASM modules through
-# one expression: `"." + getResource(X)`. X is either a string literal or a
-# class constant (Logo.VERTEX_SHADER_FILE_LOCATION), and the constant is a
-# `static get` returning the path. Both forms are resolved here.
-#
-# ⚠ THE CLASS IS HALF THE KEY. Matching `X.CONST`, throwing the `X` away,
-#   grepping `static get CONST()` across every script and taking head -n1 in GLOB
-#   order is wrong. That is not a theoretical hazard in this tree: WORKER_FILE_LOCATION
-#   is declared THREE times — camera.js, output.js, slate.js — each returning a
-#   different path. That form would resolve correctly only because the four constants that
-#   currently appear in the `X.CONST` form happen to be unique names. The first
-#   time upstream writes one of the triplicated names in that form, the build
-#   inlines camera's asset under slate's expression — silently, because the
-#   warning below only fires when NOTHING resolves.
-#
-# So: find the file that declares the class, and read the getter out of it. If
-# the class cannot be located, fall back to the tree-wide search but REFUSE an
-# ambiguous answer rather than picking one. Returning empty is safe — the caller
-# warns and leaves the asset as a runtime fetch, which degrades one feature
-# instead of silently shipping the wrong bytes.
-# Reads a `static get <CONST>()` body from stdin and prints the path it returns.
-#
-# TWO forms, because upstream writes both:
-#     return "./shaders/logo.vert";
-#     return "." + getResource("./scripts/slate_worker.js");
-# The obvious `return "\(\.[^"]*\)"` captures a bare "." from the second form — a
-# path that is not a path. It then failed the -f test and was skipped in silence,
-# and, worse, it made all three WORKER_FILE_LOCATION getters resolve to the same
-# "." — so the ambiguity guard below saw unanimity where there is none. Requiring
-# `./` in the first form and matching the concatenation explicitly in the second
-# means each getter yields its real, distinct path.
-_acb_sa_getter_path() {
-    sed -n -e 's/.*return "\(\.\/[^"]*\)".*/\1/p' \
-           -e 's/.*return "\." + getResource("\(\.[^"]*\)").*/\1/p'
-}
-
-_acb_sa_resolve_const() {
-    local root="$1" cls="$2" const="$3" f owner="" hit
-    local -a hits=()
-
-    for f in "$root"/scripts/*.js; do
-        [[ -f "$f" ]] || continue
-        if grep -qE "^[[:space:]]*class[[:space:]]+${cls}[[:space:]]*(\{|extends[[:space:]])" "$f"; then
-            owner="$f"; break
-        fi
-    done
-
-    # `|| true` throughout: not finding the getter is an expected outcome, and
-    # head -n1 can SIGPIPE the grep. Both make the pipeline non-zero under
-    # pipefail, which would abort the build instead of warning — today it does
-    # not only because errexit happens to be off (see the header).
-    if [[ -n "$owner" ]]; then
-        hit=$(grep -A4 -h "static get ${const}()" "$owner" 2>/dev/null \
-              | _acb_sa_getter_path | head -n1 || true)
-        if [[ -n "$hit" ]]; then printf '%s' "$hit"; return 0; fi
-    fi
-
-    while IFS= read -r hit; do
-        [[ -n "$hit" ]] && hits+=("$hit")
-    done < <(grep -A4 -h "static get ${const}()" "$root"/scripts/*.js 2>/dev/null \
-             | _acb_sa_getter_path | LC_ALL=C sort -u || true)
-
-    if [[ ${#hits[@]} -eq 1 ]]; then printf '%s' "${hits[0]}"; return 0; fi
-    if [[ ${#hits[@]} -gt 1 ]]; then
-        # >&2 is required, not tidiness: this function's stdout IS the resolved
-        # path, so an un-redirected warn would be captured as the path.
-        warn "  ${cls}.${const} resolves to ${#hits[@]} different paths across scripts/" >&2
-        warn "  — refusing to guess; add the class declaration or resolve by hand" >&2
-    fi
-    return 0
-}
-
-_acb_sa_inline_js_resources() {
-    local root="$1" js script expr ref file mime b64 cls const n=0
-    for js in "$root"/scripts/*.js; do
-        [[ -f "$js" ]] || continue
-        script="$(mktemp)" || { error "mktemp failed in phase C"; return 1; }
-
-        # Literal form: "." + getResource("./scripts/X.wasm")
-        while IFS= read -r expr; do
-            ref=$(printf '%s' "$expr" | sed -n 's/.*getResource("\(\.[^"]*\)").*/\1/p')
-            [[ -n "$ref" ]] || continue
-            file="$root/${ref#./}"
-            [[ -f "$file" ]] || continue
-            if ! mime="$(_acb_sa_mime "$ref")"; then _acb_sa_note_skip "$ref"; continue; fi
-            b64="$(_acb_sa_b64_checked "$file")" || { rm -f "$script"; return 1; }
-            printf 's#%s#"data:%s;base64,%s"#g\n' "$(_acb_sa_re "$expr")" "$mime" "$b64" >> "$script"
-            n=$((n + 1))
-        done < <(grep -oE '"\." \+ getResource\("\./[^"]+"\)' "$js" | LC_ALL=C sort -u)
-
-        # Constant form: "." + getResource(Logo.MODEL_FILE_LOCATION)
-        # Both halves are captured — see _acb_sa_resolve_const for why the class
-        # name is not optional.
-        while IFS= read -r expr; do
-            cls=$(printf '%s' "$expr" | sed -n 's/.*getResource(\([A-Za-z_][A-Za-z0-9_]*\)\.[A-Z0-9_]*).*/\1/p')
-            const=$(printf '%s' "$expr" | sed -n 's/.*getResource([A-Za-z_][A-Za-z0-9_]*\.\([A-Z0-9_]*\)).*/\1/p')
-            [[ -n "$cls" && -n "$const" ]] || continue
-            ref="$(_acb_sa_resolve_const "$root" "$cls" "$const")"
-            if [[ -z "$ref" ]]; then
-                warn "  could not resolve ${cls}.${const} — ${js##*/} will fetch it at runtime"
-                continue
-            fi
-            file="$root/${ref#./}"
-            [[ -f "$file" ]] || continue
-            if ! mime="$(_acb_sa_mime "$ref")"; then _acb_sa_note_skip "$ref"; continue; fi
-            b64="$(_acb_sa_b64_checked "$file")" || { rm -f "$script"; return 1; }
-            printf 's#%s#"data:%s;base64,%s"#g\n' "$(_acb_sa_re "$expr")" "$mime" "$b64" >> "$script"
-            n=$((n + 1))
-        done < <(grep -oE '"\." \+ getResource\([A-Za-z_][A-Za-z0-9_]*\.[A-Z0-9_]+\)' "$js" | LC_ALL=C sort -u)
-
-        _acb_sa_apply "$script" "$js" || { rm -f "$script"; return 1; }
-        rm -f "$script"
-    done
-    info "  inlined $n script resource(s) (shaders, models, WASM)"
-    return 0
-}
-
-# ── Phase D ─────────────────────────────────────────────────────────────────
-# url("...") inside every rendered stylesheet, resolved RELATIVE TO THAT
-# STYLESHEET — upstream's font CSS reaches back up with ../../, and resolving
-# those against the tree root instead would find nothing and silently inline
-# nothing at all.
-_acb_sa_inline_css() {
-    local root="$1" css dir script ref file mime b64 abs parent n=0
-    while IFS= read -r -d '' css; do
-        dir="$(dirname "$css")"
-        script="$(mktemp)" || { error "mktemp failed in phase D"; return 1; }
-        while IFS= read -r ref; do
-            case "$ref" in data:*|http:*|https:*|//*) continue ;; esac
-            abs="$dir/$ref"
-            # Collapse ../ segments without realpath, which a minimal box may
-            # not have. The paths here are always inside the staged tree.
-            #
-            # TWO statements on purpose. As one line —
-            #   abs="$(cd "$(dirname "$abs")" && pwd)/$(basename "$abs")" || continue
-            # — the assignment takes its status from the LAST substitution
-            # (basename, which always succeeds), so that `|| continue` could
-            # never fire and a failed cd silently produced abs="/name.svg".
-            parent="$(cd "$(dirname -- "$abs")" 2>/dev/null && pwd)" || continue
-            [[ -n "$parent" ]] || continue
-            abs="$parent/$(basename -- "$abs")"
-            [[ -f "$abs" ]] || continue
-            if ! mime="$(_acb_sa_mime "$ref")"; then _acb_sa_note_skip "$ref"; continue; fi
-            b64="$(_acb_sa_b64_checked "$abs")" || { rm -f "$script"; return 1; }
-            printf 's#url("%s")#url("data:%s;base64,%s")#g\n' "$(_acb_sa_re "$ref")" "$mime" "$b64" >> "$script"
-            n=$((n + 1))
-        done < <(grep -oE 'url\("[^"]+"\)' "$css" | sed -E 's/^url\("//; s/"\)$//' | LC_ALL=C sort -u)
-        _acb_sa_apply "$script" "$css" || { rm -f "$script"; return 1; }
-        rm -f "$script"
-    done < <(find "$root" -type f -name '*.css' -print0)
-    info "  inlined $n font/image reference(s) into stylesheets"
-    return 0
-}
-
-# ── Phase E ─────────────────────────────────────────────────────────────────
-# A web worker pulls its dependencies with importScripts(). There is no network
-# in a standalone artefact, so each call is replaced by the file's text. Looped
-# until the file stops changing, because an imported script may import more.
-_acb_sa_inline_worker_imports() {
-    local root="$1" worker wdir script ref file pass n=0 left
-    for worker in "$root"/scripts/*_worker.js; do
-        [[ -f "$worker" ]] || continue
-        # A SERVICE worker is not a Worker. It is registered by URL, never
-        # constructed from a Blob, and upstream's installer already declines to
-        # register on file:// (service_worker_installer.js:24) — so it is not
-        # folded into the artefact and its file is discarded with the work dir.
-        # The `*_worker.js` glob catches it anyway; excluded by name in both
-        # phases so it stops producing work and warnings that mean nothing.
-        case "${worker##*/}" in service_worker.js) continue ;; esac
-        wdir="$(dirname -- "$worker")"
-        for pass in 1 2 3 4 5; do
-            script="$(mktemp)" || { error "mktemp failed in phase E"; return 1; }
-            while IFS= read -r ref; do
-                # importScripts() resolves against the WORKER's own URL, so the
-                # path is kept rather than flattened to its basename — a
-                # basename lookup silently picks scripts/x.js for an
-                # importScripts("./sub/x.js") that meant a different file.
-                case "$ref" in
-                    /*) file="$root${ref}" ;;
-                    *)  file="$wdir/${ref#./}" ;;
-                esac
-                if [[ ! -f "$file" ]]; then
-                    # Never silent: offline, this worker throws on first use.
-                    warn "  ${worker##*/} imports '$ref' which is not in the tree"
-                    warn "  — it will call importScripts() with no network to serve it"
-                    continue
-                fi
-                # `r` queues the file's text after the matched line and `d`
-                # removes the line itself; GNU sed runs them in the order given.
-                printf '/importScripts("%s");/r %s\n' "$(_acb_sa_re "$ref")" "$file" >> "$script"
-                printf '/importScripts("%s");/d\n'    "$(_acb_sa_re "$ref")"          >> "$script"
-                n=$((n + 1))
-            done < <(grep -oE 'importScripts\("[^"]+"\);' "$worker" \
-                     | sed -E 's/^importScripts\("//; s/"\);$//' | LC_ALL=C sort -u)
-            if [[ ! -s "$script" ]]; then rm -f "$script"; break; fi
-            _acb_sa_apply "$script" "$worker" || { rm -f "$script"; return 1; }
-            rm -f "$script"
-        done
-        # The 5-pass cap is a cycle guard, not a budget. Hitting it with imports
-        # still in the file must not end the loop in silence.
-        left=$(grep -c 'importScripts("' "$worker" 2>/dev/null || true)
-        if [[ "${left:-0}" -gt 0 ]]; then
-            warn "  ${worker##*/} still has $left importScripts() call(s) after 5 passes"
-            warn "  — an import cycle, or a dependency that is not in the tree"
-        fi
-    done
-    info "  inlined $n importScripts() dependency/ies into the workers"
-    return 0
-}
-
-# ── Phase F ─────────────────────────────────────────────────────────────────
-# A Worker needs a URL, and a standalone page has none to give. Upstream's
-# answer, carried over exactly: park the worker's source in the page as a
-# <script type="javascript/worker"> (a type no browser executes), and rewrite
-# the constant that named its file into a Blob object URL built from that
-# element's text at runtime.
-#
-# The triples are DISCOVERED — scripts/<name>_worker.js implies scripts/<name>.js
-# and the class <Name> — and each is verified by finding the constant before
-# anything is rewritten. A worker whose owner cannot be identified is reported
-# and skipped rather than half-processed.
-_acb_sa_inline_workers() {
-    local root="$1" index="$2" worker base owner cls id n=0 blob
-    for worker in "$root"/scripts/*_worker.js; do
-        [[ -f "$worker" ]] || continue
-        # Not a Worker — see the note in _acb_sa_inline_worker_imports. Without
-        # this, every single standalone build warned "service_worker has no
-        # scripts/service.js", which is true, expected, and trains an operator
-        # to skim past the warnings that do matter.
-        case "${worker##*/}" in service_worker.js) continue ;; esac
-        base="$(basename "$worker" .js)"           # slate_worker
-        owner="${base%_worker}"                    # slate
-        cls="$(tr '[:lower:]' '[:upper:]' <<< "${owner:0:1}")${owner:1}"   # Slate
-        id="$base"
-
-        if [[ ! -f "$root/scripts/$owner.js" ]]; then
-            warn "  $base has no scripts/$owner.js — left as a separate file"
-            continue
-        fi
-        if ! grep -q "${cls}\.WORKER_FILE_LOCATION" "$root/scripts/$owner.js"; then
-            warn "  $owner.js does not name ${cls}.WORKER_FILE_LOCATION — skipped"
-            continue
-        fi
-
-        # 1. open the worker block immediately before the owner's <script> tag
-        #
-        # ⚠ `.*` HERE, NEVER `[^>]*`. The rendered tag line is one line:
-        #     --><script src="./scripts/slate.js" integrity="…" … defer="true"></script><!--
-        #   so the text between the src attribute and the trailing `><!--` CONTAINS the
-        #   `>` that closes the opening tag. A `[^>]*` cannot cross it, so the address
-        #   matches nothing — and sed exits 0 on an address that never fires. Tightening
-        #   upstream's `.*` to `[^>]*` therefore turns this whole phase into a silent
-        #   no-op while step 3 below still rewrites the constant, leaving a standalone
-        #   artefact whose getElementById() returns null the first time a slate is built.
-        #   Verified against the rendered markup, not assumed.
-        sed -i "/--><script .*\"\.\/scripts\/${owner}\.js\".*><!--/i --><script id=\"${id}\" type=\"javascript\/worker\">" "$index" \
-            || { error "phase F: could not open the worker block for $base"; return 1; }
-
-        # …and proof that it fired, before anything irreversible happens. Step 3
-        # is the half that cannot be undone: it points live code at an element id,
-        # so it must never run for a block that was not inserted.
-        if ! grep -qF "id=\"${id}\"" "$index"; then
-            warn "  no <script> tag for ${owner}.js in the page — $base left as a file"
-            warn "  (upstream markup changed; ${cls}.WORKER_FILE_LOCATION untouched)"
-            continue
-        fi
-
-        # 2. fill it, and close it. `[^>]*` IS right here — this line is one we
-        #    just wrote ourselves and has no `>` inside an attribute value.
-        sed -i -e "/--><script [^>]*\"${id}\"[^>]*>/r $worker" \
-               -e "/--><script [^>]*\"${id}\"[^>]*>/a </script><!--" "$index" \
-            || { error "phase F: could not fill the worker block for $base"; return 1; }
-        # 3. point the owner at the block instead of at a file
-        blob="window[\"URL\"].createObjectURL(new Blob([document.getElementById(\"${id}\")[\"textContent\"]], {\"type\": \"application/javascript\"}))"
-        # Fatal, not skippable: step 2 already put the block in the page. Leaving
-        # the constant naming a file that no longer ships is a worker that 404s
-        # on a page with no server to 404 it.
-        sed -i "s#${cls}\.WORKER_FILE_LOCATION#${blob}#g" "$root/scripts/$owner.js" \
-            || { error "phase F: could not repoint ${cls}.WORKER_FILE_LOCATION"; return 1; }
-        n=$((n + 1))
-    done
-    info "  inlined $n web worker(s) as Blob sources"
-    return 0
-}
-
-# ── Phases G + H ────────────────────────────────────────────────────────────
-# <link href="./x.css"> -> <style>...</style> and <script src="./x.js"> ->
-# <script>... ONE awk pass over index.html rather than two sed invocations per
-# file: awk can read the replacement file on demand, so a 60-asset page is one
-# traversal instead of 120, and the `--> ... <!--` comment wrapper upstream's
-# markup uses to swallow inter-tag whitespace is preserved per line instead of
-# per hand-written pattern.
-_acb_sa_inline_page() {
-    local root="$1" index="$2" map tmp ref n=0
-    map="$(mktemp)" || { error "mktemp failed in phases G/H"; return 1; }
-    tmp="$(mktemp)" || { error "mktemp failed in phases G/H"; rm -f "$map"; return 1; }
-
-    while IFS= read -r ref; do
-        [[ -f "$root/${ref#./}" ]] || continue
-        printf '%s\t%s\tstyle\n' "$ref" "$root/${ref#./}" >> "$map"
-        n=$((n + 1))
-    done < <(grep -oE '<link[^>]*href="\./[^"]+\.css"' "$index" \
-             | grep -oE '\./[^"]+\.css' | LC_ALL=C sort -u)
-
-    while IFS= read -r ref; do
-        [[ -f "$root/${ref#./}" ]] || continue
-        printf '%s\t%s\tscript\n' "$ref" "$root/${ref#./}" >> "$map"
-        n=$((n + 1))
-    done < <(grep -oE '<script[^>]*src="\./[^"]+\.js"' "$index" \
-             | grep -oE '\./[^"]+\.js' | LC_ALL=C sort -u)
-
-    awk -v mapfile="$map" '
-        BEGIN {
-            while ((getline l < mapfile) > 0) {
-                split(l, a, "\t")
-                if (a[1] == "") continue
-                nrefs++
-                refs[nrefs] = a[1]; path[a[1]] = a[2]; kind[a[1]] = a[3]
-            }
-            close(mapfile)
-        }
-        {
-            line = $0
-            for (i = 1; i <= nrefs; i++) {
-                r = refs[i]
-                if (index(line, "\"" r "\"") == 0) continue
-                # A tag, not a mention: the worker sources inlined by phase F
-                # are ordinary JavaScript and may contain a matching literal.
-                if (kind[r] == "style"  && (index(line, "<link")   == 0 || index(line, "href=") == 0)) continue
-                if (kind[r] == "script" && (index(line, "<script") == 0 || index(line, "src=")  == 0)) continue
-
-                wrapped = (line ~ /^[[:space:]]*-->/)
-                tag = (kind[r] == "style") ? "style" : "script"
-                printf "%s<%s>\n", (wrapped ? "-->" : ""), tag
-                while ((getline c < path[r]) > 0) print c
-                close(path[r])
-                printf "</%s>%s\n", tag, (wrapped ? "<!--" : "")
-                next
-            }
-            print line
-        }
-    ' "$index" > "$tmp" || { rm -f "$map" "$tmp"; error "page inlining failed"; return 1; }
-
-    mv -f "$tmp" "$index" || {
-        error "Could not install the folded page over $index"
-        rm -f "$map" "$tmp"
-        return 1
-    }
-    rm -f "$map"
-    info "  folded $n stylesheet(s)/script(s) into the page"
-    return 0
-}
 
 # =============================================================================
 # Public entry — the standalone artefact
@@ -1413,10 +583,10 @@ accio_build_standalone() {
     local rc=0
     _acb_standalone_run "$@" || rc=$?
     if [[ $rc -ne 0 && -n "$_ACB_WORK" && -d "$_ACB_WORK" ]]; then
-        # Only the staged upstream copy goes — the same split the hosted build
+        # Only the staged source copy goes — the same split the hosted build
         # makes. $work/render is what the folding phases were operating on when
         # it failed, and inspecting it is the only way to tell a missing asset
-        # from a markup change upstream.
+        # from a markup change in src/.
         if [[ -d "$_ACB_WORK/stage" ]]; then
             rm -rf -- "$_ACB_WORK/stage" 2>/dev/null \
                 || warn "Could not remove $_ACB_WORK/stage"
@@ -1500,16 +670,8 @@ _acb_standalone_run() {
         return 1
     fi
 
-    # ── 4. post-conditions ───────────────────────────────────────────────────
-    if _acb_is_templated "$index"; then
-        error "The artefact still starts with raw PHP — refusing to publish it."
-        return 1
-    fi
-    if grep -q '<?php' "$index"; then
-        error "Unrendered PHP inside the artefact — refusing to publish it."
-        return 1
-    fi
-    # A warning, never a failure: upstream's own artefact leaves a handful of
+    # ── 3. post-conditions ───────────────────────────────────────────────────
+    # A warning, never a failure: the artefact keeps a handful of
     # runtime-constructed paths behind, and they belong to features that simply
     # do not work offline. The count is printed so a jump in it gets noticed.
     local leftovers
@@ -1520,7 +682,7 @@ _acb_standalone_run() {
         warn "$leftovers relative reference(s) remain — those features need a server."
     fi
 
-    # ── 5. publish ───────────────────────────────────────────────────────────
+    # ── 4. publish ───────────────────────────────────────────────────────────
     # A name we chose, in our own vocabulary (naming policy layer 1): nothing
     # about a file an operator hands out should say MWC.
     local final="$outdir/accio-wallet-${ACC_NET_SHORT}-v${version}.html"

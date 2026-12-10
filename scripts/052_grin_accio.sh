@@ -58,7 +58,8 @@
 #  testnet before mainnet (see the NOTHING … RUN warning above).
 #    • Build (052_lib_build.sh) — reads only src/. The acceptance check is to
 #      run "Rebuild site" twice on the VPS and diff site.SHA256SUMS.prev against
-#      site.SHA256SUMS. Needs Node >= 20 (build time; the gateway needs it anyway).
+#      site.SHA256SUMS. Needs Node >= 20 at build time; "Rebuild site" offers to
+#      install it (_acc_ensure_node, shared with the gateway installer).
 #    • Gateway (web/052_accio/gateway/, Node, ZERO npm deps) + 052_lib_gateway.sh —
 #      /tor/ forwarder, /listen and /wallet/<suffix>. It writes ONE thing to disk:
 #      the suffix<->session table at /opt/grin/accio-<net>/gateway-state/. Lose it
@@ -67,8 +68,8 @@
 #    • Branding (in web/052_accio/src/) — the places that departed from upstream
 #      before src/ became ours still carry an `ACCIO PATCH` marker; the file
 #      table is web/052_accio/docs/changes-from-upstream.md.
-#    • Integrity — no upstream pin is kept or verified any more. Key 5 only says
-#      so; the build's own site.SHA256SUMS is the record of what was published.
+#    • Integrity — no upstream pin is kept or verified (web/052_accio/PROVENANCE.md);
+#      the build's own site.SHA256SUMS is the record of what was published.
 #    • Deploy (052_lib_nginx.sh) — vhost + certbot + hidden service, and the
 #      standalone artefact in 052_lib_build.sh.
 #    • Deletion passes (one subsystem each): MQS is reduced; the pass that
@@ -78,10 +79,10 @@
 #  Build:   docs/reference/script052_implementation.md
 #
 #  ─── Network submenu ────────────────────────────────────────────────────────
-#   1) Install / deploy          5) Upstream (no longer tracked)
-#   2) Rebuild site              6) Build standalone HTML (052_lib_build.sh)
-#   3) Gateway service           7) Status
-#   4) Nginx, SSL & onion        8) Uninstall           0) Back
+#   1) Install / deploy          5) Build standalone HTML (052_lib_build.sh)
+#   2) Rebuild site              6) Status
+#   3) Gateway service           7) Uninstall
+#   4) Nginx, SSL & onion        0) Back
 #
 #  ─── Ports (all 127.0.0.1, never reachable from outside) ────────────────────
 #  THREE listeners on the onion path, not two — tor does not talk to the
@@ -243,6 +244,61 @@ _acc_load_lib() {
     fi
 }
 
+# _acc_ensure_node <min_major> — 0 when a Node.js of at least that major
+# version is on PATH, installing v24 LTS from NodeSource first if the operator
+# agrees. Two callers with two floors: the site build (ACB_NODE_MIN_MAJOR, 20)
+# and the gateway (ACG_NODE_MIN_MAJOR, 18). It lives here, not in a lib:
+# "Rebuild site" must work on a box where nothing else is installed yet, and
+# 052_lib_build.sh cannot hold it — its offline guard refuses any fetcher in
+# that file, and this one pipes NodeSource's setup script into bash. v24 is the
+# version 059 and 093 install, so the box keeps one Node rather than two.
+_acc_ensure_node() {
+    local min="${1:-18}" major pm setup ok
+    if command -v node &>/dev/null; then
+        major=$(node --version 2>/dev/null | tr -d 'v' | cut -d. -f1)
+        if [[ "$major" =~ ^[0-9]+$ ]] && (( major >= min )); then
+            success "Node.js $(node --version) present."
+            return 0
+        fi
+        warn "Node.js $(node --version 2>/dev/null) is too old — v${min}+ is needed."
+    else
+        info "Node.js is not installed."
+    fi
+
+    if [[ -f /etc/debian_version ]]; then
+        pm="apt-get"; setup="https://deb.nodesource.com/setup_24.x"
+    elif [[ -f /etc/redhat-release ]]; then
+        pm="yum";     setup="https://rpm.nodesource.com/setup_24.x"
+    else
+        error "Unsupported OS — install Node.js v${min}+ by hand, then re-run."
+        return 1
+    fi
+
+    echo -ne "  Install Node.js v24 LTS from NodeSource now? [Y/n]: "
+    read -r ok || true
+    if [[ "${ok,,}" == "n" ]]; then info "Cancelled — Node.js was not installed."; return 1; fi
+
+    if ! command -v curl &>/dev/null; then
+        "$pm" install -y curl || {
+            error "curl is missing and $pm could not install it."; return 1; }
+    fi
+    # pipefail (set at the top of this script) makes a failed download fail
+    # the pipeline, not only a failed bash.
+    curl -fsSL "$setup" | bash - || { error "NodeSource setup failed."; return 1; }
+    "$pm" install -y nodejs || { error "$pm install nodejs failed."; return 1; }
+
+    # A node found earlier at another path stays cached in bash's hash table.
+    hash -r
+    major=$(node --version 2>/dev/null | tr -d 'v' | cut -d. -f1)
+    if [[ ! "$major" =~ ^[0-9]+$ ]] || (( major < min )); then
+        error "Node.js is still not v${min}+ after the install" \
+              "(found: $(node --version 2>/dev/null || echo none))."
+        return 1
+    fi
+    success "Node.js $(node --version) installed."
+    return 0
+}
+
 # =============================================================================
 # ACTIONS
 # =============================================================================
@@ -361,6 +417,10 @@ acc_rebuild() {
     echo ""
 
     _acc_load_lib "052_lib_build.sh" || { pause; return 0; }
+    _acc_ensure_node "$ACB_NODE_MIN_MAJOR" || {
+        warn "Nothing was built — the build needs Node.js v${ACB_NODE_MIN_MAJOR}+."
+        pause; return 0
+    }
 
     # SERVER_NAME is baked into the output (canonical URL, hreflang, manifest),
     # so a build needs the domain. Asked ONCE, then persisted: every later
@@ -404,9 +464,28 @@ acc_rebuild() {
         echo ""
     fi
 
-    accio_build "$ACC_NETWORK" "$domain" "$ACC_SITE_DIR" || error "Build failed — $ACC_SITE_DIR was left untouched."
+    if accio_build "$ACC_NETWORK" "$domain" "$ACC_SITE_DIR"; then
+        _acc_refresh_standalone || true
+    else
+        error "Build failed — $ACC_SITE_DIR was left untouched."
+    fi
     pause
     return 0
+}
+
+# A published standalone artefact carries the same baked-in inputs as the site
+# (domain, scheme, onion) and the same src/, so a site rebuild leaves the copy
+# at /standalone.html stale. It is rebuilt with the site, but only when one was
+# published: building it is the operator's choice, keeping it current is not.
+# Needs 052_lib_build.sh loaded; returns 1 only when a rebuild was due and failed.
+_acc_refresh_standalone() {
+    if [[ ! -f "$ACC_DIR/standalone/current.html" ]]; then return 0; fi
+    echo ""
+    info "A standalone artefact is published — rebuilding it to match the site."
+    accio_build_standalone "$ACC_NETWORK" || {
+        warn "Standalone rebuild failed — /standalone.html still serves the previous one."
+        return 1
+    }
 }
 
 # LIVE since S3, for the /tor/ route only. The service it installs is the SAME
@@ -421,23 +500,6 @@ acc_gateway_ctl() {
 acc_nginx() {
     _acc_load_lib "052_lib_nginx.sh" || { pause; return 0; }
     acn_nginx_menu
-    return 0
-}
-
-# Upstream is no longer tracked: src/ is our own tree, so there is no pin to
-# verify and no upstream log to review here. The key stays for one release so
-# an operator who reaches for it is told why it went quiet; the quarterly
-# read-only glance at upstream's security fixes is a manual habit, not a tool.
-acc_check_upstream() {
-    clear
-    echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-    echo -e "${BOLD}${CYAN} 052) ACCIO — UPSTREAM${RESET}"
-    echo -e "${BOLD}${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-    echo ""
-    echo -e "  Upstream is no longer tracked — see ${BOLD}web/052_accio/PROVENANCE.md${RESET}."
-    echo -e "  ${DIM}The wallet in web/052_accio/src/ is our own code. Nothing is pinned,${RESET}"
-    echo -e "  ${DIM}verified against upstream or fetched from it.${RESET}"
-    pause
     return 0
 }
 
@@ -461,6 +523,10 @@ acc_standalone() {
     echo ""
 
     _acc_load_lib "052_lib_build.sh" || { pause; return 0; }
+    _acc_ensure_node "$ACB_NODE_MIN_MAJOR" || {
+        warn "Nothing was built — the build needs Node.js v${ACB_NODE_MIN_MAJOR}+."
+        pause; return 0
+    }
     accio_build_standalone "$ACC_NETWORK" || error "Standalone build failed — nothing was published."
     pause
     return 0
@@ -503,7 +569,16 @@ acc_status() {
         local nfiles; nfiles=$(find "$ACC_SITE_DIR" -type f 2>/dev/null | wc -l)
         echo -e "    Files       ${GREEN}$nfiles${RESET} ${DIM}in $ACC_SITE_DIR${RESET}"
         if [[ -f "${ACC_SITE_DIR}.BUILD_INFO" ]]; then
-            echo -e "    Built       ${DIM}$(grep -E '^built_utc=' "${ACC_SITE_DIR}.BUILD_INFO" | cut -d= -f2-)${RESET}"
+            local b_utc b_node
+            b_utc=$(grep -E '^built_utc=' "${ACC_SITE_DIR}.BUILD_INFO" | cut -d= -f2-) || b_utc=""
+            b_node=$(grep -E '^node=' "${ACC_SITE_DIR}.BUILD_INFO" | cut -d= -f2-) || b_node=""
+            if [[ -n "$b_node" ]]; then
+                echo -e "    Built       ${DIM}${b_utc}  (node ${b_node})${RESET}"
+            else
+                # No node= line: this site was built before the Node build.
+                echo -e "    Built       ${DIM}${b_utc}${RESET}"
+                echo -e "    ${YELLOW}⚠ built by the old PHP build — rebuild (menu 2)${RESET}"
+            fi
             local b_src
             b_src=$(grep -E '^source_sha256=' "${ACC_SITE_DIR}.BUILD_INFO" \
                     | cut -d= -f2-) || b_src=""
@@ -535,7 +610,7 @@ acc_status() {
     if [[ -f "$ACC_DIR/standalone/current.html" ]]; then
         echo -e "    Standalone  ${GREEN}$(du -h "$ACC_DIR/standalone/current.html" 2>/dev/null | cut -f1)${RESET} ${DIM}→ /standalone.html${RESET}"
     else
-        echo -e "    Standalone  ${DIM}not built (menu 6)${RESET}"
+        echo -e "    Standalone  ${DIM}not built (menu 5)${RESET}"
     fi
 
     echo ""
@@ -752,25 +827,22 @@ network_menu() {
         echo -e "  ${GREEN}3${RESET}) Gateway service       ${DIM}(status / start / stop / logs)${RESET}"
         echo -e "  ${GREEN}4${RESET}) Nginx, SSL & onion    ${DIM}(stock nginx + Let's Encrypt)${RESET}"
         echo ""
-        echo -e "  ${BOLD}Source${RESET}"
-        echo -e "  ${GREEN}5${RESET}) Upstream              ${DIM}(no longer tracked)${RESET}"
-        echo -e "  ${GREEN}6${RESET}) Build standalone HTML ${DIM}(offline artefact, send-only)${RESET}"
+        echo -e "  ${GREEN}5${RESET}) Build standalone HTML ${DIM}(offline artefact, send-only)${RESET}"
         echo ""
-        echo -e "  ${GREEN}7${RESET}) Status"
-        echo -e "  ${RED}8${RESET}) Uninstall"
+        echo -e "  ${GREEN}6${RESET}) Status"
+        echo -e "  ${RED}7${RESET}) Uninstall"
         echo -e "  ${RED}0${RESET}) Back"
         echo ""
-        echo -ne "${BOLD}Select [1-8 / 0]: ${RESET}"
+        echo -ne "${BOLD}Select [1-7 / 0]: ${RESET}"
         local choice; read -r choice || true
         case "$choice" in
             1) acc_install        || true ;;
             2) acc_rebuild        || true ;;
             3) acc_gateway_ctl    || true ;;
             4) acc_nginx          || true ;;
-            5) acc_check_upstream || true ;;
-            6) acc_standalone     || true ;;
-            7) acc_status         || true ;;
-            8) acc_uninstall      || true ;;
+            5) acc_standalone     || true ;;
+            6) acc_status         || true ;;
+            7) acc_uninstall      || true ;;
             0) break ;;
             "") continue ;;
             *) echo -e "\n${RED}Invalid option.${RESET}"; sleep 1 ;;

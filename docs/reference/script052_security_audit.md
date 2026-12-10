@@ -706,7 +706,7 @@ pattern Provider Access Watch (082) already uses.
 
 > **Mechanism, specified by R8 (2026-08-12).** Still open — this is the design, not the code.
 >
-> **`accio_verify_deployed <net>`, on menu key 7 (Status) and again at the end of every deploy.**
+> **`accio_verify_deployed <net>`, on menu key 6 (Status) and again at the end of every deploy.**
 > Three checks, the same shape as A-11's, over `$ACC_SITE_DIR` against `${outdir}.SHA256SUMS`:
 > the manifest's own hash, `sha256sum -c`, then the file set both ways.
 >
@@ -907,7 +907,7 @@ README), which carries the marker rule and a table covering the formats that can
    reaches the browser.
 7. **That an uninstall leaves nginx able to START, not merely to reload** (A-16). Deploy so the
    gateway include lands in a vhost *not* named `accio-<net>` — set `ACCIO_DOMAIN` to a site that
-   already has its own vhost — then run menu 8 and follow it with a real
+   already has its own vhost — then run menu 7 (Uninstall) and follow it with a real
    `systemctl restart nginx`, not just `nginx -t`. This is the one finding in this file whose
    failure mode is other products going down, and it has only ever been tested on a fixture.
 8. **That the network picker's badge tells the truth after an uninstall** (R1). `/opt/grin/accio-<net>`

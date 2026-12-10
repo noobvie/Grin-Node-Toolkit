@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-10 — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -27,7 +27,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 |---|---|
 | Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths and then the MWC wallet-type paths 2026-12-05, the V2/V3 + compact slate formats and the rest of MQS 2026-12-06 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
 | Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
-| Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) are verifiable in `052_lib_vendor.sh`; their only write-up is memory `project_web_wallet_051_vs_055` |
+| Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) were in `052_lib_vendor.sh`, deleted 2026-12-10 (`git show 9a08d95:scripts/lib/052_lib_vendor.sh`) |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
 | Script 052 menu | **every key is LIVE** since 2026-08-10 — there is no stub left in this product. That is not the same as tested |
@@ -35,13 +35,13 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | **No phrase map anywhere since 2026-12-06.** Every string is final where it is written: `src/i18n/<id>.json`, the JS sources and the templates. A translation key is the English text, so changing an English string renames a key — see *What replaced the brand map* |
-| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network. `build/test/` — **34 tests, 34 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network; `052_lib_build.sh` stages, checks, writes the manifest and swaps. Node is installed on demand (`_acc_ensure_node`). `build/test/` — **34 tests, 34 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
 | Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 193 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 168 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06, 225 until upstream's 32 icon PNGs went on 2026-12-09) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
-| Libraries | **3 in use** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` is still in the tree but nothing calls it since 2026-12-03 |
+| Libraries | **3** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` was deleted 2026-12-10 with menu key 5 (uncalled since 2026-12-03) |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
 
 **Verified 2026-08-24, on the tree as it stood then** (vendor/ and the PHP brand map no longer exist): `bash -n` 5/5 · `node --check` 9/9 ·
@@ -115,7 +115,10 @@ No change to this product may break these.
 **Built 2026-12-03, not VPS-tested.** `052_lib_build.sh` stages `src/`, then runs
 `node build/build.js --src <stage> --out <new> --domain … [--https] [--onion …]`; the standalone
 artefact is `--standalone <file>`, and the version comes from `--print-version`. The bash side
-still writes the manifest and `BUILD_INFO` (`node=` line) and swaps the tree in.
+still writes the manifest and `BUILD_INFO` (`node=` line) and swaps the tree in, after checking
+the output: `index.html` present, the file count equal to what the renderer reported, and no file
+from `site.json` → `build_only` in the tree (read from the staged `site.json`; an unreadable or
+empty list fails the build).
 
 | Part | Where |
 |---|---|
@@ -155,7 +158,7 @@ PHP has since been removed — see *Site build (Node)*. Kept: `LICENSE-upstream.
 `docs/upstream-standalone-build.sh.reference`,
 `docs/upstream-third-party-libraries.txt.reference` (how each bundled library and WASM blob
 was built), `docs/changes-from-upstream.md` (the overlay's file table and the theme/mark
-notes). Menu key 5 now only says upstream is not tracked; `052_lib_vendor.sh` is uncalled.
+notes). Menu key 5 and `052_lib_vendor.sh` were removed on 2026-12-10.
 What follows is the as-built record of the pin, kept until the docs fold.
 
 **Was:** built 2026-08-09 (vendor and pin) and 2026-08-10 (integrity check), never VPS-tested.
@@ -312,15 +315,35 @@ hard error, not a warning.
 
 ## Build (site and standalone)
 
-**Status:** hosted build built 2026-08-09 and standalone build 2026-08-10, both reviewed 2026-08-12, not VPS-tested.
+**Status:** hosted build built 2026-08-09 and standalone build 2026-08-10, both reviewed 2026-08-12; rendering moved to Node 2026-12-03 and the bash side was cut to Node only 2026-12-10. Not VPS-tested.
 
-**Outcome: `scripts/lib/052_lib_build.sh`, and 052's key `2` "Rebuild site" is LIVE.** The
-build is the first thing Accio actually *does*. Its defining property is that it makes **no
-network request**: it reads `vendor/` and `patches/` and nothing else, which is what makes the
-pin mean anything. `_acb_assert_offline` re-checks that at runtime, so a future edit that
-adds a downloader fails the build instead of quietly weakening the pin.
+**Now:** `scripts/lib/052_lib_build.sh` (key `2` "Rebuild site", key `5` "Build standalone
+HTML") reads `web/052_accio/src/` and nothing else and makes **no network request**;
+`_acb_assert_offline` re-checks that at runtime, so an edit that adds a downloader to the lib
+fails the build. Rendering and the standalone folding are `build/build.js` (*Site build (Node)*);
+the lib keeps the deps check, staging, the post-conditions, the manifest, `BUILD_INFO` and the
+swap.
 
-**Public entries** — `accio_build [net] [domain] [outdir]`, `acb_check_deps`, `acb_env_report`.
+| Function | Job |
+|---|---|
+| `accio_build [net] [domain] [outdir]` | hosted build; a wrapper so one cleanup covers every failure (`.stage` removed, `.new` kept as evidence) |
+| `accio_build_standalone [net]` | the offline artefact → `$ACC_DIR/standalone/accio-wallet-<net>-v<version>.html` + `.sha256` + `current.html` |
+| `acb_check_deps` | Node ≥ 20, `sha256sum find xargs diff`, `build.js` present |
+| `_acb_assert_output` | `index.html`, the count, the `build_only` set (*Site build (Node)*) |
+
+**Node before the first build.** `acc_rebuild`, `acc_standalone` and the HTTPS/onion rebuild
+offer call `_acc_ensure_node 20` (`052_grin_accio.sh`), the gateway installer calls it with 18:
+a missing or older Node gets an offer of v24 LTS from NodeSource. It cannot live in the build
+lib, whose offline guard refuses a fetcher in that file.
+
+**A published standalone follows the site.** It carries the same baked-in domain, scheme and
+onion, so every successful site rebuild (key `2`, Install / deploy, the HTTPS/onion offer) also
+rebuilds it when `/opt/grin/accio-<net>/standalone/current.html` exists. A failed standalone rebuild leaves the previous
+file served and says so.
+
+What follows in this section is the PHP-era build as built in 2026-08: the `_acb_*` render,
+overlay and `_acb_sa_*` functions it names were deleted on 2026-12-10, and the phases now live in
+`build/lib/standalone.js`. It is kept for the reasoning until the docs fold.
 
 ### The env contract
 
@@ -486,7 +509,7 @@ Seven phases, and the order is not free:
 
 ### ⚠ Three things that look like omissions and are load-bearing — do not "fix" them
 
-1. **`.js` is absent from `_acb_sa_mime` on purpose.** `"." + getResource("./scripts/slate_worker.js")`
+1. **`.js` is absent from the MIME map (`MIME` in `build/lib/standalone.js`) on purpose.** `"." + getResource("./scripts/slate_worker.js")`
    is the *body* of `Slate.WORKER_FILE_LOCATION`, and phase F rewrites that constant at its call
    sites into a Blob URL. Inline the getter's path in phase C and phase F has nothing left to
    point at. Verified: the only 3 `.js` literals phase C sees are exactly the three worker getters.
@@ -1360,11 +1383,11 @@ required, this CSP is **not** XSS containment for this app and must not be descr
 ### What a build does
 
 ```
-vendor/upstream-wallet/public_html   immutable, never written
+web/052_accio/src/   never written
      | cp -a
-<outdir>.stage    <- patches/public_html/ overlaid whole-file, SRI refreshed
-     | php, once per templated file
-<outdir>.new  ->  assert  ->  manifest  ->  atomic swap  ->  <outdir>
+<outdir>.stage
+     | node build/build.js --src <stage> --out <new>
+<outdir>.new  ->  assert  ->  manifest + BUILD_INFO  ->  swap (old -> <outdir>.prev)  ->  <outdir>
 ```
 
 The swap is **last**, so a failed build leaves the live tree untouched — this runs on a box
@@ -1372,8 +1395,18 @@ with other vhosts, live certs and a running gateway. Rollback: `<outdir>.prev`. 
 *outside* the served root: `<outdir>.SHA256SUMS` (+ `.prev`) and `<outdir>.BUILD_INFO`.
 The build reports "byte-identical to the previous build" itself, so the first acceptance step is one action.
 
-Post-conditions before publishing: `index.html` non-empty; **no** file in the output still
-starts with `<?php`; **no** `*.php`, `backend/`, `languages/` or `.user.ini` reached it.
+The swap is two renames, not an atomic one: a failed publish puts `<outdir>.prev` back.
+
+Post-conditions before publishing: `index.html` non-empty; the file count equals the renderer's
+rendered + copied; **no** path from `src/site.json` → `build_only` (`site.json`, `i18n/`,
+`errors/pages.json`, `errors/_layout.html`, `errors/_maintenance.html`) reached it. When
+`/opt/grin/accio-<net>/standalone/current.html` exists, the standalone artefact is rebuilt right after.
+
+**A box that ran the PHP-era build** needs nothing by hand: Install / deploy (or key `2`) offers
+Node when it is missing or older than 20, rebuilds over the old tree (which becomes
+`<outdir>.prev`, cleared by the next build), rewrites `BUILD_INFO` with a `node=` line and
+rebuilds a published standalone. Status flags a `BUILD_INFO` with no `node=` line as an old PHP
+build. PHP packages an operator installed for the old build are left alone; nothing uses them.
 
 ## First-run bootstrap
 
@@ -1381,8 +1414,12 @@ starts with `<?php`; **no** `*.php`, `backend/`, `languages/` or `.user.ini` rea
 
 `SERVER_NAME` is baked into the output, so a build needs the domain. "Rebuild site" asks for
 it **once** when `$ACC_CONF` has none, writes `ACCIO_DOMAIN` / `NETWORK` / `NODE_URL` /
-`GATEWAY_PORT` / `TOR_PORT` / `HTTPS` / `ONION`, and never asks again. the installer writes
-the same keys. `_acc_conf_set` and `_acc_load_lib` were added to `052_grin_accio.sh`.
+`GATEWAY_PORT` / `TOR_PORT` / `HTTPS` / `ONION`, and never asks again. The installer writes
+the same keys. `_acc_conf_set` and `_acc_load_lib` live in `052_grin_accio.sh`.
+
+The build also needs **Node ≥ 20**, so "Rebuild site" calls `_acc_ensure_node` first (same file):
+with no Node, or one older than 20, it offers v24 LTS from NodeSource. The gateway installer
+calls the same function, so whichever runs first installs it.
 
 ## Recovering the address table
 
@@ -1984,8 +2021,10 @@ Both are in the audit in full. In short:
   accident and a partial deploy; only the off-box line resists someone with root, and 082 already
   has that pattern and its wording.
 
-Not implemented because the code belongs in `052_lib_vendor.sh` and `052_lib_build.sh`, and the review that
-specified them does not chase a fix across a boundary. **A-12 is the most valuable unwritten thing in this product:** every other
+Not implemented then, because the code belonged in `052_lib_vendor.sh` and `052_lib_build.sh` and the review that
+specified them does not chase a fix across a boundary. Since 2026-12-10 `052_lib_vendor.sh` is gone and A-11's
+subject with it (`patches/` was folded into `src/` on 2026-12-03, which the golden oracle pins); A-12 would
+live in `052_lib_build.sh`. **A-12 is the most valuable unwritten thing in this product:** every other
 control in the pin chain exists to decide which bytes get written into `$ACC_SITE_DIR`, and
 nothing has ever looked at them afterwards.
 
@@ -2245,45 +2284,31 @@ Everything the build authored and reviewed owes a run on a box. Grouped by subje
 
 **First build:**
 
-The real acceptance run — `apt-get install -y php-cli
-php-mbstring php-intl`, then "Rebuild site" **twice**, then
-`diff /opt/grin/accio-test/site.SHA256SUMS.prev /opt/grin/accio-test/site.SHA256SUMS`.
+The real acceptance run — "Rebuild site" on a box **without** Node (accept the NodeSource offer;
+confirm `node --version` is v24), then "Rebuild site" **twice**, then
+`diff /opt/grin/accio-test/site.SHA256SUMS.prev /opt/grin/accio-test/site.SHA256SUMS`. The log
+should read `Rendered 25, copied 168, excluded 10` and `Built 193 files`, and the manifest should
+equal `web/052_accio/test/golden/oracle/node_hosted.SHA256SUMS` only if the box's domain,
+scheme, onion and year are the oracle's (`oracle/inputs.env`) — otherwise the rendered files
+differ and the copied ones match.
 
-**Pin and upstream check:**
-
-1. **Run key `5` → `1` Verify** on the box before the first build. It should report 274 files and
-   the same manifest hash. If it does not, the transfer to the VPS corrupted the tree — find that
-   out before nginx serves it, not after.
-2. **Run key `5` → `2` Check upstream** once with real network. It has only ever seen a `file://`
-   remote; this proves the real fetch, and the pin was already ~10 days old at vendor time, so expect a
-   short list rather than "no changes". **Do not take an update before launch** — record it.
-3. Confirm the report file lands in `/opt/grin/logs/` and that the scratch dir under `/tmp` is
-   gone afterwards.
+**Pin and upstream check:** retired with the pin (2026-12-03) and the menu key (2026-12-10).
+Key `5` is now **Build standalone HTML** — do not run it expecting a verify.
 
 **Overlay and branding:**
 
-1. **`php -l` on the two patched PHP files** — `backend/language.php` and
-   `backend/resources.php`. There is no PHP on the dev machine, so the brand layer and the
-   icon/attribution tables have never been parsed. Do this *before* the first build; a parse
-   error there fails every render at once.
-2. **Rebuild site**, then read the log: 16 `patched` lines and 14 `sri` lines, no `ERROR`.
-   The 14 break down exactly, and any other split means the overlay drifted from the table:
-   **10** `checksum refreshed` (4 SVGs + 6 JS), **2** `upstream sets no checksum here, none
-   written` (`privacy_policy.txt`, `MWC Wallet license.txt` — both `Checksum => NULL` by
-   upstream's own convention for files fetched as links, not as subresources), **1**
-   `templated, checksum cleared` (`site.webmanifest`), **1** `not in the resources table`
-   (`index.html`, which upstream never lists). The two `backend/` files are excluded by
-   design and produce no `sri` line at all.
-3. Load the site and confirm, in this order — the page shows the **Accio wordmark** (not a
+1. **Rebuild site**, then read the log: no `ERR`, and no SRI failure in the browser console on
+   load (versions and SRI hashes are computed from the bytes at build time).
+2. Load the site and confirm, in this order — the page shows the **Accio wordmark** (not a
    blank space, which would mean the logo CSS assumption in decision 2 is wrong); the tab icon
    is the violet Grin roundel; Settings → Wallet type offers **only Grin**; About shows the
    **MWC Wallet credit** with a working licence link and a source link to our repo; the Donate
    section is **gone**; then switch the language to German and confirm the strings stay
    branded — that is the one check that proves the table-key branding, and the one thing no
    unit test here could reach.
-4. `curl -s https://<domain>/site.webmanifest | python3 -m json.tool` — must parse, must carry
+3. `curl -s https://<domain>/site.webmanifest | python3 -m json.tool` — must parse, must carry
    one SVG icon, and must list exactly four `web+grin*` protocol handlers.
-5. Re-run the send and the receive against the **rebranded** build, not just the pristine
+4. Re-run the send and the receive against the **rebranded** build, not just the pristine
    one — the patched `consensus.js` and `node.js` are both on the money path.
 
 **MQS and the V2/V3/compact slate formats (deleted):**

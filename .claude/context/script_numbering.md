@@ -29,7 +29,8 @@ scripts/
        The gateway (web/052_accio/gateway/, 9 modules, ZERO npm deps) is ours and
        carries both rails — /tor/ out, /listen + /wallet/<suffix> in. Libs: build
        (site + the offline standalone HTML), gateway, nginx (vhost/certbot/onion);
-       052_lib_vendor.sh is no longer called by anything.
+       Node (≥ 20 build, ≥ 18 gateway) is installed on demand by _acc_ensure_node in
+       052_grin_accio.sh — never in 052_lib_build.sh, whose offline guard refuses a fetcher.
        ⚠ nginx security headers live in TWO snippets (shared, and TLS-only for the
        headers the onion front must NOT emit) that every block adding any header of
        its own must include — `add_header` in a child block DISCARDS the parent's

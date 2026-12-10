@@ -28,6 +28,7 @@ const REMOVED = [
     "scripts/protocol_buffers.js", "images/ledger.svg", "images/trezor.svg",
     "images/usb.svg", "images/usb license.txt", "images/bluetooth.svg", "images/bluetooth license.txt",
     "scripts/mqs.js",
+    "scripts/SMAZ-0.0.31.js", "scripts/SMAZ-0.0.31.wasm", "scripts/SMAZ license.txt",
     "MWC Wallet license.txt",
     "images/app_icons/app_icon-16x16.png", "images/app_icons/app_icon-24x24.png",
     "images/app_icons/app_icon-32x32.png", "images/app_icons/app_icon-48x48.png",

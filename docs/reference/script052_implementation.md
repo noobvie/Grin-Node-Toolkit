@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-10 — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-10 — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -25,8 +25,8 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 | | |
 |---|---|
-| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths and then the MWC wallet-type paths 2026-12-05, the V2/V3 + compact slate formats and the rest of MQS 2026-12-06 (see *Deletion passes*). **Not built:** the A-11 / A-12 mechanisms |
-| Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews. **16 findings fixed, 6 open.** The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
+| Built | Vendor + pin, site build, standalone build, gateway (both rails), nginx/TLS/onion, overlay + branding, the MQS reduction, theme and the security audit — all 2026-08-09 → 2026-08-16. Deletion pass 2, the MWC/Epic half of pass 3 and the hardware wallet done 2026-12-04, the Epic paths and then the MWC wallet-type paths 2026-12-05, the V2/V3 + compact slate formats and the rest of MQS 2026-12-06 (see *Deletion passes*). A-12 (verify the served site) built 2026-12-10; A-11 closed, its subject (`patches/`) gone |
+| Audit | **[script052_security_audit.md](script052_security_audit.md)** — written 2026-08-11, amended by the later reviews, last by the P11 review of `src/` (2026-12-10). **22 fixed, 1 closed, 8 open or accepted.** The open one in the cryptography: the seed and the BIP39 25th word share an AES-GCM key and IV (A-24, reported, not rewritten). The one that mattered: inbound payments were routed by SESSION, so a cookie could redirect a stranger's payment into another wallet (A-1, and A-18 when it turned out A-1's accepted residual gave the whole of A-1 back) |
 | Review | **Complete, 2026-08-11 → 2026-08-12** — every authored file was read once, deliberately, before any VPS time is spent on it. Findings are in *Build notes* and the audit. The pin-enforcement review's 8 fixes (deny-list offline guard, `ext::` URL, report path, `${root:?}`, INT/TERM trap) were in `052_lib_vendor.sh`, deleted 2026-12-10 (`git show 9a08d95:scripts/lib/052_lib_vendor.sh`) |
 | Next | **The acceptance session (S2)** — no longer a build session. First VPS work; it owes every run under *Open items*. Everything that can be authored has been |
 | Deployed anywhere? | **No.** Nothing has ever run on a VPS. Not one build, deploy, send or receive. |
@@ -35,11 +35,11 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Theme | **"Orbital Dawn"** — `styles/accio.css`, loaded **last** so it beats upstream's colours on source order. Upstream's 22 stylesheets are not overlaid; the three hooks are the `<link>` in `index.html`, the same `<link>` in `errors/_layout.html`, and the `files` entry + `THEME_COLOR`/`BACKGROUND_COLOR` constants in `src/site.json`. Retuning is a `:root` token edit. **Never seen in a browser** — see *Theme* |
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | **No phrase map anywhere since 2026-12-06.** Every string is final where it is written: `src/i18n/<id>.json`, the JS sources and the templates. A translation key is the English text, so changing an English string renames a key — see *What replaced the brand map* |
-| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network; `052_lib_build.sh` stages, checks, writes the manifest and swaps. Node is installed on demand (`_acc_ensure_node`). `build/test/` — **34 tests, 34 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-06). See *Site build (Node)* |
+| Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network; `052_lib_build.sh` stages, checks, writes the manifest and swaps. Node is installed on demand (`_acc_ensure_node`). `build/test/` — **35 tests, 35 pass** (`node --test "test/*.test.js"` from `web/052_accio/build/`, 2026-12-10). See *Site build (Node)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
-| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 193 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 168 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06, 225 until upstream's 32 icon PNGs went on 2026-12-09) |
+| Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 190 files (`oracle/node_hosted.SHA256SUMS`): 25 rendered, 165 copied, 10 build-only excluded (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06, 225 until upstream's 32 icon PNGs went on 2026-12-09, 193 until Smaz went on 2026-12-10) |
 | Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` was deleted 2026-12-10 with menu key 5 (uncalled since 2026-12-03) |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
@@ -98,6 +98,13 @@ No change to this product may break these.
   Golden fails if a freshly booted page tries any host but the site's own onion
   (`outboundChecks` in `test/golden/run.js`, the onion taken from `oracle/inputs.env`), so a
   change that turns prices back on by default turns it RED.
+- **The CSP is proved, not asserted.** Golden serves the headers from the `<< 'HDRS'` heredoc in
+  `scripts/lib/052_lib_nginx.sh` (one line each of X-Content-Type-Options, COOP, COEP and CSP;
+  `ACCIO_GOLDEN_NGINX_LIB` points it elsewhere) and fails on any CSP violation, so a policy edit is
+  tested on the next run. `'unsafe-eval'` is not listed: only `'wasm-unsafe-eval'` is needed.
+- **Nothing but the build writes under the served site dir.** Status re-verifies every file against
+  the build manifest both ways (`accio_verify_deployed`, audit A-12), so anything else that writes
+  there (a certbot webroot, a cache) reads as tampering.
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
 - **`TOR_SERVER_ADDRESS` is baked in at BUILD time** — minting an onion without a rebuild
@@ -137,12 +144,16 @@ unchanged. Golden GREEN hosted + standalone, mainnet + testnet, after that re-re
 
 **Deleting a file** from `src/` means deleting its `site.json` → `files` entry (and its `templates` entry, if any) in the same change — the build fails on an entry with no file — and every tag or string that names it. `build/test/references.test.js` builds the site and fails if any relative reference in a published `.html`/`.js`/`.css`/`.xml`/`.webmanifest` (quoted `./`/`../` paths, `url()`, the JSON FILES table) resolves to no published file, if a `site.json` entry or an attribution's licence path is unpublished, or if a published file names one of the files the rebuild deleted (its `REMOVED` list — add to it when deleting).
 
-**A string the `js` escape prints can never contain a raw line break (LF, CR), U+2028, U+2029 or
-`</`.** The escape is PHP's `escapeString` — a backslash before `"` and `\` only, kept for byte
-identity — so any of those would end the JS string or the inline `<script>` it lands in. The build
+**A string the `js` escape prints can never contain a raw line break (LF, CR), U+2028, U+2029,
+`</`, `<!--` or `<script` (any case).** The escape is PHP's `escapeString` — a backslash before `"` and `\` only, kept for byte
+identity — so any of those would end the JS string or the inline `<script>` it lands in (`<!--` followed by
+`<script` puts the HTML tokenizer in the double-escaped state, where `</script>` no longer ends the
+element). The build
 refuses rather than escapes: every catalog key and string at load, naming the language and key
 (`build/lib/i18n.js`), every `site.json` constant, every `js` tag value (with its file and line,
-`build/lib/template.js`) and every fragment string. `build/test/js_safe.test.js` covers each path.
+`build/lib/template.js`) and every fragment string. The JSON the build writes into an inline
+script (`phpJson`) escapes the `<` of `<!--` and `<script` as `\u003c` instead, which JSON reads
+back unchanged. `build/test/js_safe.test.js` covers each path.
 
 The onion check in `build.js` is shape-only (`[a-z2-7]+.onion`); the 56-character v3 rule is
 enforced where the address is minted and served (`052_lib_nginx.sh`, `052_lib_gateway.sh`).
@@ -773,7 +784,7 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
    those three differ per block or per front, so each block sets its own after including the
    shared set. This is the only structure that survives Liability 1's trap #1 —
    `add_header` in a child block *discards* the parent's set rather than merging with it, so
-   the static-asset location (which must set `immutable`) and the standalone download location
+   the static-asset location (which sets `immutable`) and the standalone download location
    (which must set `Content-Disposition`) would otherwise each serve a wallet page with **no
    CSP at all**, silently and with nothing in the response but their absence.
    - **A third such location: `location = /scripts/service_worker.js`** sends
@@ -782,14 +793,16 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
      and the wallet stops on "Failed to install or update the service worker" before any crypto
      loads (checked in Chromium by the golden harness, P2 finding F1). Upstream sent the header
      from PHP at request time, and the prerendered build has no request time. The exact match
-     beats the asset regex, so the block restates the asset `Cache-Control` and includes the
-     snippets. `test/golden/run.js` sends the same header, so the tests boot the same way.
+     beats the asset regex, so the block includes the snippets and sets its own
+     `Cache-Control: no-cache, no-transform`: the worker is registered at a fixed URL with no
+     version, so an `immutable` copy in a CDN would keep serving the old worker after a new build
+     (audit A-26). `test/golden/run.js` sends the same header, so the tests boot the same way.
    - **CSP is upstream's plus four directives** (`object-src`, `base-uri`, `form-action`,
      `frame-ancestors`, which do not fall back to `default-src`) and the `'wasm-unsafe-eval'`
-     token; `'unsafe-eval'` and `connect-src *` are kept. The reasoning lives once, as a comment
-     inside the generated snippet, so the operator reading the file on the box sees it. Each loose
-     directive is load-bearing: `'unsafe-eval'` is how the WASM crypto instantiates,
-     `'unsafe-inline'` is what the build's inlining produces, and `connect-src *` is the
+     token; `'unsafe-eval'` is gone (2026-12-10, golden-proven) and `connect-src *` is kept. The
+     reasoning lives once, as a comment inside the generated snippet, so the operator reading the
+     file on the box sees it. Each loose directive is load-bearing: `'wasm-unsafe-eval'` is how the
+     WASM crypto instantiates, `'unsafe-inline'` is what the page's inline scripts and handlers need, and `connect-src *` is the
      visitor pointing the wallet at their own node — the one thing a self-custodial wallet is
      for. Tightening it is a question to answer with the wallet in front of you (see *The CSP, answered against the source*).
    - **HSTS drops `includeSubDomains` and `preload`**, unlike upstream. Upstream owns its whole
@@ -1287,8 +1300,8 @@ something maintained by hand.
 
 A `theme=` config key was considered and rejected. It would double the acceptance surface of a
 build nobody watches run, and it would have to be agreed by the standalone build, the nginx layer
-and both status screens. **A-11 and A-12 are still open** — `patches/` sits outside the pin, and
-the deployed site is never re-verified — and a per-deploy visual variant makes both worse. The
+and both status screens. A per-deploy visual variant would also make the served tree harder to verify against its build
+(audit A-12). The
 tuning surface is the `:root` token block; a theme change is a token edit plus a rebuild.
 
 ### Hardware wallets are NOT obsolete — checked, because it was asked
@@ -1363,13 +1376,15 @@ whole SSRF story from "our regex is right" into "the kernel will not carry the p
 
 ### The CSP, answered against the source
 
-`'unsafe-inline'` in script-src is **required** — `index.html` carries 144 inline event handlers.
-`connect-src *` is **required** — the visitor picks their own node. `'unsafe-eval'` is the one
-genuine narrowing available: there is **no `eval()` and no `Function("…")` anywhere in the
-tree**, and the only caller is `WebAssembly.instantiate`, which is what `'wasm-unsafe-eval'`
-exists for. That token is now listed **alongside** `'unsafe-eval'`, not instead of it, so
-dropping the wider one is a one-word edit — do that once S2 has watched the wallet boot and sign
-without it. And the honest summary: with `'unsafe-inline'` and `connect-src *` both structurally
+`'unsafe-inline'` in script-src is **required** — `index.html` carries 3 inline scripts and 148
+inline event handlers (measured 2026-12-10). `connect-src *` is **required** — the visitor picks
+their own node. `'unsafe-eval'` **is gone** (2026-12-10): there is no `eval()` and no
+`Function("…")` in the tree, the only caller was `WebAssembly.instantiate` in the four emscripten
+wrappers, and `'wasm-unsafe-eval'` covers it. Golden serves the production policy and fails on any
+violation; the evidence and the controls are in audit A-8. Browsers older than that token (Chrome 97,
+Firefox 102, Safari 16) can no longer run the crypto, and Firefox and Safari themselves are owed a
+boot + sign (audit acceptance item 3). Moving the inline code out, so that `'unsafe-inline'` can go,
+is its own piece of work. And the honest summary: with `'unsafe-inline'` and `connect-src *` both structurally
 required, this CSP is **not** XSS containment for this app and must not be described as one.
 
 ---
@@ -2002,31 +2017,27 @@ It belongs with the other open audit items.
 Two accepted trade-offs (`allow_null_origin` makes `/tor/` an open proxy to onion Foreign APIs —
 the standalone build needs it; and repeated inbound requests to a known address cannot be bounded
 cheaply). Two inherent ones (the 404-vs-503 presence oracle; no runtime integrity on the WASM,
-which SRI could not fix anyway for same-origin files). **Two that are new work and should be
-built:** `patches/` is applied over the pinned tree and is itself outside the pin, and the
-deployed site is never re-verified against the build manifest — the second is the attack that
-matters most for a self-custodial wallet, since whatever `$ACC_SITE_DIR` serves is what signs a
-visitor's transactions.
+which SRI could not fix anyway for same-origin files). **The two that were new work are settled:** A-11 is closed (its subject, `patches/`, was folded
+into `src/`, which the golden oracle pins) and A-12 is built — `accio_verify_deployed` in
+`052_lib_build.sh` re-checks the served tree against the build manifest on Status and after an
+install, and every build prints the manifest's hash for the operator to keep off the box.
 
-Both are in the audit in full. In short:
+The P11 review (2026-12-10) left these open, in full in the audit:
 
-- **A-11** (`patches/` is outside the pin): a `patches/SHA256SUMS` verified by the same three
-  checks `acv_verify_vendor` already runs, in the same order — manifest hash from `PINNED_SHA`
-  first, then `sha256sum -c`, then the file set **both ways**. Two deliberate differences from
-  `vendor/`: it is **fatal on a clean tree, advisory on a dirty one** (editing a patch is normal
-  work; editing `vendor/` never is), and regeneration is a repo commit, never a VPS action —
-  which needs saying twice here precisely because this manifest legitimately changes often.
-- **A-12** (the deployed site is never re-verified): `accio_verify_deployed`, the same three
-  checks over `$ACC_SITE_DIR`, **plus an off-box hash** of the manifest. The on-box half catches
-  accident and a partial deploy; only the off-box line resists someone with root, and 082 already
-  has that pattern and its wording.
+- **A-24 — the seed and the BIP39 25th word share an AES-GCM key and IV** (`wallet.js`
+  `encryptSeedAndBip39Salt`). Whoever holds the IndexedDB record learns `seed ⊕ word` without the
+  password. Crypto: reported, not rewritten; the fix is a versioned store format with a
+  re-encrypt on unlock, its own part with an operator decision.
+- **A-25 (accepted)** — after the first unlock, lock wipes only the password; the wallets stay
+  open in memory until the tab closes.
+- **A-29** — the passphrase dialog's Copy button puts the recovery words on a clipboard that may
+  be synced or kept in history. Operator choice: drop it, warn, or clear on a timer.
+- **A-32** — five unversioned files get the `immutable` asset policy.
+- **A-33** — `privacy_policy.txt` is published but linked from nothing.
+- **P11-7** — `/standalone.html` (`$ACC_DIR/standalone/current.html`) is outside the site dir,
+  so A-12 does not cover the download, and its hash is not printed for an off-box copy.
 
-Not implemented then, because the code belonged in `052_lib_vendor.sh` and `052_lib_build.sh` and the review that
-specified them does not chase a fix across a boundary. Since 2026-12-10 `052_lib_vendor.sh` is gone and A-11's
-subject with it (`patches/` was folded into `src/` on 2026-12-03, which the golden oracle pins); A-12 would
-live in `052_lib_build.sh`. **A-12 is the most valuable unwritten thing in this product:** every other
-control in the pin chain exists to decide which bytes get written into `$ACC_SITE_DIR`, and
-nothing has ever looked at them afterwards.
+The A-11 / A-12 mechanisms as R8 specified them are kept in the audit as the record.
 
 ### Smaller known gaps
 
@@ -2258,8 +2269,12 @@ on a slate's version never sees V2, V3 or `"SP"`. The exception is the explicit 
   and stays, unreachable for a Grin slate. `SlateKernel.unserialize()` is now a `switch` that only
   throws: nothing constructs a kernel from a serialized one any more, but the constructor's two
   parse branches still call it. `Slate.purposeToText` and the two `COMPACT_SLATE_PURPOSE_*`
-  values stay because V4 uses them. The SMAZ library (`scripts/SMAZ-0.0.31.js`) lost its only
-  reader, the compact format's message compression, and stays as a third-party file.
+  values stay because V4 uses them. The SMAZ library lost its only
+  reader, the compact format's message compression. **Both leftovers went on 2026-12-10:** the
+  constructor's two parse branches and the throw-only `unserialize()` (every `new SlateKernel(`
+  passes numeric features first, so behaviour for any other argument is unchanged: it still throws
+  "Unsupported kernel."), and SMAZ with its WASM and licence, which were still initialised at boot
+  with no caller (token diffs: deletion only, 0 inserted).
 - **Proof:** the diff against the tree before (`6f0b12a`), `--diff-algorithm=minimal`, adds six
   lines in `src/`: the two comments above, and `isCompact()`'s operand fold with its comment. The
   acorn token streams lose 8,119 tokens in 26 runs and gain none, in all eight edited scripts. An
@@ -2385,10 +2400,11 @@ Everything the install review touched is still un-run. Two acceptance steps it a
 
 **Security audit:**
 
-Six items, listed at the end of the audit: watch a real client claim its addresses (then delete
+Twelve items, listed at the end of the audit; among them: watch a real client claim its addresses (then delete
 A-1's fallback); `curl -I` the headers on `/`, on an asset, on `/standalone.html` and on
-`/scripts/service_worker.js`; confirm the
-tightened CSP boots the wallet, then drop `'unsafe-eval'` and confirm again; confirm
+`/scripts/service_worker.js`; boot, unlock and sign in Firefox and Safari under the production
+CSP (Chromium is golden-proven); save the off-box manifest hash at the first build and confirm Status
+agrees with it; confirm
 `IPAddressDeny` did not break `/tor/`; confirm the address table survives a restart on the box;
 and probe `/tor/` against a hostile onion of your own that answers with `Set-Cookie`, a
 `Location` and its own CSP.

@@ -180,38 +180,38 @@ add_header Referrer-Policy           "same-origin"                      always;
 add_header Cross-Origin-Opener-Policy   "same-origin"                   always;
 add_header Cross-Origin-Embedder-Policy "require-corp"                  always;
 
-# Upstream's policy, plus four directives this toolkit adds. Every loose-looking
-# directive here is required by the WASM crypto, by the inlined build output, or
-# by the visitor's right to point this wallet at their own node. The three loose
-# ones were measured against the vendored source, not judged on how they read:
-#   'unsafe-inline' script-src  REQUIRED. index.html carries 144 inline event
-#                   handlers (onerror=/onload= on every asset it loads).
-#   'unsafe-eval'   REQUIRED TODAY, and WIDER than it needs to be. There is no
-#                   eval() and no Function("...") anywhere in the tree; the only
-#                   caller is WebAssembly.instantiate in the five emscripten
-#                   wrappers, which is what 'wasm-unsafe-eval' exists for. That
-#                   token is listed too, so that dropping 'unsafe-eval' later is
-#                   a one-word edit. It is NOT dropped yet: a browser too old to
-#                   know 'wasm-unsafe-eval' would then refuse to instantiate the
-#                   crypto and the wallet would fail to start. Drop it only after
-#                   watching the wallet boot and sign with it removed.
+# Upstream's policy, plus four directives this toolkit adds, minus
+# 'unsafe-eval'. Every loose-looking directive here is required by the page as
+# built, or by the visitor's right to point this wallet at their own node. Each
+# was measured on the built site (2026-12-10), not judged on how it reads:
+#   'unsafe-inline' script-src  REQUIRED today. index.html carries 3 inline
+#                   <script> blocks and 148 inline event handlers (onerror= /
+#                   onload= on every asset it loads); each error page carries
+#                   4-5 inline <script> blocks. Moving them into files is
+#                   what removes it.
+#   'unsafe-inline' style-src   REQUIRED today: 4 <style> blocks in index.html,
+#                   5 in each error page (no style= attribute anywhere).
+#   'wasm-unsafe-eval'  the WASM crypto (WebAssembly.instantiate in the four
+#                   emscripten wrappers). There is no eval() and no Function()
+#                   in the tree, so 'unsafe-eval' is not listed: the golden
+#                   harness (web/052_accio/test/golden/run.js) serves this exact
+#                   policy and fails on any violation, and it boots the wallet
+#                   and signs slates under it. A browser too old to know
+#                   'wasm-unsafe-eval' (before Chrome 97, Firefox 102, Safari 16)
+#                   cannot start the wallet.
 #   connect-src *   REQUIRED. The visitor chooses their own Grin node URL.
 # The four additions cost nothing and close what default-src cannot:
 # object-src, base-uri, form-action and frame-ancestors do NOT fall back to
 # default-src, so without them they would be unrestricted. base-uri is 'self'
 # rather than 'none' because the rendered error pages legitimately carry a
 # <base href> pointing at this host (web/052_accio/src/errors/_layout.html).
-add_header Content-Security-Policy "default-src 'self'; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+add_header Content-Security-Policy "default-src 'self'; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
-# Everything this wallet legitimately asks for, and nothing else. `usb` and
-# `bluetooth` are the hardware-wallet paths; `camera` is the QR scanner;
-# `clipboard-write` is how an address or a slatepack leaves the page.
-add_header Permissions-Policy "camera=(self), clipboard-write=(self), usb=(self), bluetooth=(self), cross-origin-isolated=(self), screen-wake-lock=(self), fullscreen=(self), autoplay=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), accelerometer=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), hid=(), idle-detection=(), interest-cohort=(), browsing-topics=(), clipboard-read=(), local-fonts=(), otp-credentials=(), picture-in-picture=(), publickey-credentials-get=(), xr-spatial-tracking=()" always;
-
-# The language menu is client-side (scripts/languages.js carries every
-# translation), but a cookie still selects the default, so a shared cache must
-# not serve one visitor's copy to another.
-add_header Vary "Accept-Language, Cookie" always;
+# Everything this wallet legitimately asks for, and nothing else. `camera` is
+# the QR scanner; `clipboard-write` is how an address or a slatepack leaves the
+# page. `usb` and `bluetooth` are denied: they were the hardware-wallet paths,
+# and no hardware wallet code is left in the tree.
+add_header Permissions-Policy "camera=(self), clipboard-write=(self), usb=(), bluetooth=(), cross-origin-isolated=(self), screen-wake-lock=(self), fullscreen=(self), autoplay=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), accelerometer=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), hid=(), idle-detection=(), interest-cohort=(), browsing-topics=(), clipboard-read=(), local-fonts=(), otp-credentials=(), picture-in-picture=(), publickey-credentials-get=(), xr-spatial-tracking=()" always;
 HDRS
     success "Header snippet: $f"
     return 0
@@ -450,18 +450,23 @@ $gw_include
     # SecurityError and the page stops on "Failed to install or update the
     # service worker" before any crypto loads (verified in Chromium).
     # An exact match beats the asset regex below, so this block replaces that
-    # one for this file: it restates the same Cache-Control and BOTH snippets.
-    # The immutable lifetime is safe here too: the URL carries ?v=, and a
-    # browser checks a worker script for updates without its HTTP cache anyway.
+    # one for this file and restates BOTH snippets. Its Cache-Control is the
+    # opposite of the regex's: the page registers the worker at this fixed URL
+    # (no ?v=), so a copy any cache keeps is the old wallet's worker. A browser
+    # skips its own HTTP cache for a worker update check, but a shared cache in
+    # front of this box (a CDN) does not; no-cache makes every check revalidate.
     location = /scripts/service_worker.js {
         include $hdrs;
         include $tls_hdrs;
-        add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
+        add_header Cache-Control "no-cache, no-transform" always;
         add_header Service-Worker-Allowed "/" always;
     }
 
     # Content-addressed by the ?v= query the build stamps on every reference, so
-    # a two-year immutable lifetime is safe: a changed file gets a new URL.
+    # a two-year immutable lifetime is safe: a changed file gets a new URL. Five
+    # files are published without one (site.json "versioned": false — robots.txt,
+    # privacy_policy.txt, favicon.ico, apple-touch-icon.png and the upstream
+    # licence), so a browser that has one keeps it after it changes.
     #
     # max-age is written into this one header rather than left to an "expires"
     # directive. Both would emit a Cache-Control, and nginx does not merge them
@@ -569,7 +574,7 @@ $gw_include
     # Same reason as the clearnet vhost: without it the wallet never boots.
     location = /scripts/service_worker.js {
         include $hdrs;
-        add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
+        add_header Cache-Control "no-cache, no-transform" always;
         add_header Service-Worker-Allowed "/" always;
     }
 

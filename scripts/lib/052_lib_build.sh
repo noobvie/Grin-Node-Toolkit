@@ -29,8 +29,9 @@
 #   PUBLIC ENTRY — called from outside this file
 #     accio_build [net] [domain] [outdir]   full build, then swap the site in
 #     accio_build_standalone [net]          the offline single-HTML artefact
+#     accio_verify_deployed [site dir]      re-check the served tree (A-12)
 #
-#     Both are thin wrappers whose only job is to clean up after the run
+#     The first two are thin wrappers whose only job is to clean up after the run
 #     (_acb_build_run / _acb_standalone_run do the work). A build can fail from
 #     ~20 places, and every one of them used to leave <outdir>.stage behind — a
 #     second complete copy of the wallet tree, build-only inputs and all. On a box
@@ -472,33 +473,18 @@ _acb_build_run() {
     # Deterministic ordering so two runs diff cleanly. The previous manifest is
     # kept so S2 step 1 ("run it twice, diff the SHA256SUMS") is one command:
     #   diff <outdir>.SHA256SUMS.prev <outdir>.SHA256SUMS
-    local manifest="${outdir}.SHA256SUMS"
+    # Written to .tmp now and installed only after the swap (step 6): a manifest
+    # installed before a swap that then fails and rolls back describes a tree
+    # nobody serves, and accio_verify_deployed would report the live site as
+    # tampered.
+    local manifest="${outdir}.SHA256SUMS" msum
     ( cd "$new" && find . -type f -print0 | LC_ALL=C sort -z \
         | xargs -0 sha256sum ) > "${manifest}.tmp" || {
         error "Failed to write the build manifest."; return 1; }
-    if [[ -f "$manifest" ]]; then
-        mv -f "$manifest" "${manifest}.prev" || {
-            error "Could not rotate the previous manifest aside."; return 1; }
-    fi
-    mv -f "${manifest}.tmp" "$manifest" || {
-        error "Could not install the build manifest."; return 1; }
-
+    msum=$(sha256sum "${manifest}.tmp" | cut -d' ' -f1) && [[ -n "$msum" ]] || {
+        error "Failed to hash the build manifest."; return 1; }
     local srcsum
     srcsum="$(_acb_source_sha256 "$stage")" || srcsum="unknown"
-    {
-        echo "# Accio build info — NOT byte-stable (it carries a timestamp)."
-        echo "# Compare ${manifest##*/} between runs, not this file."
-        echo "built_utc=$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-        echo "network=$ACC_NETWORK"
-        echo "domain=$domain"
-        echo "https=$https"
-        echo "onion=${onion:-}"
-        echo "source_sha256=$srcsum"
-        echo "node=$("$ACB_NODE_BIN" --version 2>/dev/null || echo unknown)"
-        echo "files_rendered=$rendered"
-        echo "files_copied=$copied"
-        echo "files_excluded=$skipped"
-    } > "${outdir}.BUILD_INFO"
 
     # ── 5. swap last ─────────────────────────────────────────────────────────
     # ⚠ GUARDED END TO END, because the failure here is invisible otherwise.
@@ -511,12 +497,14 @@ _acb_build_run() {
     #   if the publish fails.
     rm -rf -- "${prev:?}" || {
         error "Could not clear $prev — not swapping. The old site is untouched."
+        rm -f -- "${manifest}.tmp"
         return 1
     }
     if [[ -d "$outdir" ]]; then
         mv -- "$outdir" "$prev" || {
             error "Could not rotate $outdir aside — not swapping."
             error "The previous site is untouched and still served."
+            rm -f -- "${manifest}.tmp"
             return 1
         }
     fi
@@ -529,9 +517,39 @@ _acb_build_run() {
                 error "ROLLBACK FAILED. The previous tree is at: $prev"
             fi
         fi
+        rm -f -- "${manifest}.tmp"
         return 1
     fi
     rm -rf -- "${stage:?}" || warn "Could not remove the staging dir $stage"
+
+    # ── 6. the manifest and BUILD_INFO, for the tree now served ──────────────
+    # A failure here leaves the new site live with the previous manifest beside
+    # it: Verify (Status) then reports a mismatch, which is the truth.
+    if [[ -f "$manifest" ]]; then
+        mv -f "$manifest" "${manifest}.prev" || {
+            error "The new site is live, but the previous manifest could not be rotated aside."
+            return 1; }
+    fi
+    mv -f "${manifest}.tmp" "$manifest" || {
+        error "The new site is live, but its manifest could not be installed."
+        return 1; }
+    {
+        echo "# Accio build info — NOT byte-stable (it carries a timestamp)."
+        echo "# Compare ${manifest##*/} between runs, not this file."
+        echo "built_utc=$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+        echo "network=$ACC_NETWORK"
+        echo "domain=$domain"
+        echo "https=$https"
+        echo "onion=${onion:-}"
+        echo "source_sha256=$srcsum"
+        echo "manifest_sha256=$msum"
+        echo "node=$("$ACB_NODE_BIN" --version 2>/dev/null || echo unknown)"
+        echo "files_rendered=$rendered"
+        echo "files_copied=$copied"
+        echo "files_excluded=$skipped"
+    } > "${outdir}.BUILD_INFO" || {
+        error "The new site is live, but ${outdir}.BUILD_INFO could not be written."
+        return 1; }
 
     success "Built $((rendered + copied)) files → $outdir"
     info "Manifest: $manifest"
@@ -544,7 +562,107 @@ _acb_build_run() {
         fi
     fi
     if [[ -d "$prev" ]]; then info "Previous tree kept at: $prev"; fi
-    log "accio_build: net=$ACC_NETWORK domain=$domain rendered=$rendered copied=$copied"
+    echo ""
+    _acb_offbox_hash "$msum" "$manifest"
+    log "accio_build: net=$ACC_NETWORK domain=$domain rendered=$rendered copied=$copied" \
+        "manifest=$msum"
+    return 0
+}
+
+# =============================================================================
+# Verify the deployed site (audit A-12)
+# =============================================================================
+# Whatever $ACC_SITE_DIR serves is what signs a visitor's transactions, so the
+# served tree is re-checked against the manifest the build wrote beside it.
+
+# _acb_offbox_hash <manifest sha256> <manifest path> — the one value that
+# resists someone with root on this box, printed in Provider Access Watch's
+# (082) words so an operator who runs both reads the same instruction.
+_acb_offbox_hash() {
+    echo -e "${BOLD}${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}  COPY THIS HASH OFF THE SERVER (paste it somewhere safe):${RESET}"
+    echo -e "  ${BOLD}${YELLOW}$1${RESET}"
+    echo -e "  ${DIM}sha256 of $2${RESET}"
+    echo -e "${BOLD}${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "  ${DIM}Status (menu 6) prints it again. If it ever differs from your${RESET}"
+    echo -e "  ${DIM}saved copy without a rebuild you ran, the wallet this box serves${RESET}"
+    echo -e "  ${DIM}is not the one you built.${RESET}"
+}
+
+# accio_verify_deployed [site dir] — 0 when the served tree is exactly what the
+# last build published, 1 otherwise (including "cannot tell").
+#
+#   1. The manifest's own sha256 against the one BUILD_INFO recorded when the
+#      build wrote it. Without this the manifest certifies only itself: a
+#      regenerated one agrees with a tampered tree.
+#   2. Every listed file's sha256 (sha256sum -c).
+#   3. The file set, both ways, and nothing but regular files. sha256sum -c
+#      cannot see an ADDED file, and an added .js the page loads is the most
+#      direct way to take a seed.
+#
+# All three compare files on this box with files on this box: they catch an
+# accident, a half-finished copy and a careless tamperer, but root can rewrite
+# the manifest and BUILD_INFO together and pass them. The hash the operator
+# copied off the server after the build is what root cannot rewrite; it is
+# printed here for that comparison. Nothing else writes under the site dir
+# (certbot uses the nginx plugin, not a webroot), so no path is exempt.
+accio_verify_deployed() {
+    local site="${1:-${ACC_SITE_DIR:-}}" manifest info want got fails listed actual odd diffs
+    local bad=0
+    if [[ -z "$site" || ! -d "$site" ]]; then
+        error "No built site at ${site:-(unset)} — nothing to verify."; return 1
+    fi
+    manifest="${site}.SHA256SUMS"; info="${site}.BUILD_INFO"
+    if [[ ! -s "$manifest" ]]; then
+        error "No manifest at $manifest — the site cannot be verified."; return 1
+    fi
+    # sha256sum starts a line with "\" when a name holds a newline or a
+    # backslash, and such a name cannot be compared as text below. The build
+    # never publishes one, so a manifest holding one is itself the anomaly.
+    if grep -q '^\\' "$manifest"; then
+        error "The manifest lists an escaped file name — refusing to verify by text."; return 1
+    fi
+
+    got=$(sha256sum "$manifest" | cut -d' ' -f1) || got=""
+    if [[ -z "$got" ]]; then error "Cannot hash $manifest."; return 1; fi
+    want=$(grep -E '^manifest_sha256=' "$info" 2>/dev/null | tail -n 1 | cut -d= -f2-) || want=""
+    if [[ -z "$want" ]]; then
+        error "BUILD_INFO records no manifest hash (built before this check existed) — rebuild."
+        bad=$((bad + 1))
+    elif [[ "$want" != "$got" ]]; then
+        error "The manifest changed after the build wrote it" \
+            "(built: ${want:0:16}…, now: ${got:0:16}…)."
+        bad=$((bad + 1))
+    fi
+
+    fails=$(cd "$site" && sha256sum -c --quiet "$manifest" 2>&1) || {
+        error "Files that differ from the manifest, or are missing:"
+        printf '%s\n' "$fails" | head -n 20 | sed 's/^/      /' >&2
+        bad=$((bad + 1))
+    }
+
+    listed=$(sed -E 's/^[0-9a-f]{64} [ *]//' "$manifest" | LC_ALL=C sort) || listed=""
+    actual=$(cd "$site" && find . ! -type d -print | LC_ALL=C sort) || actual=""
+    diffs=$(LC_ALL=C comm -13 <(printf '%s\n' "$listed") <(printf '%s\n' "$actual")) || diffs=""
+    if [[ -n "$diffs" ]]; then
+        error "Files in the served tree that the build never published:"
+        printf '%s\n' "$diffs" | head -n 20 | sed 's/^/      /' >&2
+        bad=$((bad + 1))
+    fi
+    odd=$(cd "$site" && find . ! -type d ! -type f -print | head -n 20) || odd=""
+    if [[ -n "$odd" ]]; then
+        error "Entries in the served tree that are not regular files:"
+        printf '%s\n' "$odd" | sed 's/^/      /' >&2
+        bad=$((bad + 1))
+    fi
+
+    echo -e "    Manifest    ${DIM}sha256 ${got} — compare with your off-box copy${RESET}"
+    if [[ $bad -gt 0 ]]; then
+        error "The served site does NOT match its build ($bad check(s) failed)."
+        return 1
+    fi
+    success "The served site matches its build:" \
+        "$(printf '%s\n' "$listed" | grep -c .) files, none added, none changed."
     return 0
 }
 

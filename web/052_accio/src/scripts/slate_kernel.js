@@ -15,40 +15,8 @@ class SlateKernel {
 			// Reset
 			this.reset();
 			
-			// Check if a binary serialized slate kernel is provided
-			if(serializedSlateKernelOrFeatures instanceof BitReader === true) {
-			
-				// Get serialized slate kernel
-				var serializedSlateKernel = serializedSlateKernelOrFeatures;
-				
-				// Get slate
-				var slate = slateOrFee;
-				
-				// Get is mainnet
-				var isMainnet = lockHeightOrIsMainnet;
-			
-				// Unserialize the serialized slate kernel
-				this.unserialize(serializedSlateKernel, slate, isMainnet);
-			}
-			
-			// Otherwise check if a serialized slate kernel is provided
-			else if(Object.isObject(serializedSlateKernelOrFeatures) === true) {
-			
-				// Get serialized slate kernel
-				var serializedSlateKernel = serializedSlateKernelOrFeatures;
-				
-				// Get slate
-				var slate = slateOrFee;
-				
-				// Get is mainnet
-				var isMainnet = lockHeightOrIsMainnet;
-			
-				// Unserialize the serialized slate kernel
-				this.unserialize(serializedSlateKernel, slate, isMainnet);
-			}
-			
-			// Otherwise check if arguments are provided
-			else if(typeof serializedSlateKernelOrFeatures === "number") {
+			// Check if arguments are provided
+			if(typeof serializedSlateKernelOrFeatures === "number") {
 			
 				// Get features
 				var features = serializedSlateKernelOrFeatures;
@@ -705,31 +673,6 @@ class SlateKernel {
 			
 			// Set excess to zero excess
 			this.excess = SlateKernel.ZERO_EXCESS;
-		}
-		
-		// Unserialize
-		unserialize(serializedSlateKernel, slate, isMainnet) {
-		
-			// Check slate's version
-			switch((slate.getVersion() instanceof BigNumber === true) ? slate.getVersion().toFixed() : slate.getVersion()) {
-			
-				// Default
-				default:
-				
-					// Throw error
-					throw "Unsupported kernel.";
-			}
-			
-			// Check if complete
-			if(this.isComplete() === true) {
-			
-				// Check if excess signature failed to be verified
-				if(this.verifyExcessSignature() === false) {
-				
-					// Throw error
-					throw "Unsupported kernel.";
-				}
-			}
 		}
 		
 		// Verify excess signature

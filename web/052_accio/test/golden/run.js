@@ -93,19 +93,32 @@ const MIME = {
 	'.obj': 'text/plain', '.frag': 'text/plain', '.vert': 'text/plain',
 };
 
-// The isolation and CSP headers the production vhost sends (the headers
-// snippet in scripts/lib/052_lib_nginx.sh). COEP and CSP decide whether the
-// WASM, the workers and eval run at all, so the harness must serve them too or
-// it tests a page nobody receives. Keep these in step with that snippet.
-const SITE_HEADERS = {
-	'X-Content-Type-Options': 'nosniff',
-	'Cross-Origin-Opener-Policy': 'same-origin',
-	'Cross-Origin-Embedder-Policy': 'require-corp',
-	'Content-Security-Policy': "default-src 'self'; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
-};
+// The isolation and CSP headers the production vhost sends, read from the
+// headers snippet that scripts/lib/052_lib_nginx.sh writes (its HDRS heredoc),
+// so there is no second copy to fall out of step. COEP and CSP decide whether
+// the WASM, the workers and eval run at all, so the harness must serve them too
+// or it tests a page nobody receives. A run fails on any CSP violation
+// (cspChecks), which is what makes tightening the policy a golden-gated change.
+// ACCIO_GOLDEN_NGINX_LIB points at another copy of the lib (negative controls).
+const NGINX_LIB = path.resolve(HERE, '../../../../scripts/lib/052_lib_nginx.sh');
+const SITE_HEADER_NAMES = ['X-Content-Type-Options', 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy'];
+function siteHeaders() {
+	const lib = fs.readFileSync(process.env.ACCIO_GOLDEN_NGINX_LIB || NGINX_LIB, 'utf8');
+	const m = lib.match(/<< 'HDRS'[^\n]*\n([\s\S]*?)\nHDRS\n/);
+	if (!m) throw new Error('052_lib_nginx.sh: no HDRS heredoc (the headers snippet) found');
+	const out = {};
+	for (const name of SITE_HEADER_NAMES) {
+		const re = new RegExp('^add_header ' + name + ' +"([^"]+)" +always;$', 'gm');
+		const found = [...m[1].matchAll(re)];
+		if (found.length !== 1) throw new Error(`052_lib_nginx.sh headers snippet: ${found.length} ${name} lines, expected 1`);
+		out[name] = found[0][1];
+	}
+	return out;
+}
 
 function startServer(root) {
 	const rootAbs = path.resolve(root);
+	const SITE_HEADERS = siteHeaders();
 	const server = http.createServer((req, res) => {
 		let p;
 		try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
@@ -240,13 +253,24 @@ const FIRST_VISIT_SHIM = `(() => { try {
 	}
 } catch (e) { /* opaque origin (about:blank) */ } })();`;
 
+// Every securitypolicyviolation in the document, for cspChecks. DevTools'
+// Audits issues see the whole session (both documents across the service
+// worker's reload); this second record is read from the final document.
+const CSP_SHIM = `(() => { try {
+	const seen = [];
+	Object.defineProperty(globalThis, '__goldenCsp', { value: seen, configurable: false });
+	document.addEventListener('securitypolicyviolation', (e) => {
+		seen.push(e.effectiveDirective + ' (event) ' + (e.blockedURI || '') + ' at ' + (e.sourceFile || '?') + ':' + (e.lineNumber || 0));
+	});
+} catch (e) { /* opaque origin (about:blank) */ } })();`;
+
 const READY_EXPR =`(() => { try {
 	const k = new Uint8Array(32).fill(1);
 	return typeof Slate !== 'undefined' && !!Slate.worker && typeof Api !== 'undefined'
 		&& Secp256k1Zkp.isValidSecretKey(k) === true
 		&& Ed25519.publicKeyFromSecretKey(k) !== Ed25519.OPERATION_FAILED
 		&& Blake2b.compute(32, k, new Uint8Array([])) !== Blake2b.OPERATION_FAILED
-		&& typeof X25519 !== 'undefined' && typeof Smaz !== 'undefined';
+		&& typeof X25519 !== 'undefined';
 } catch (e) { return false; } })()`;
 
 // What READY_EXPR is waiting for, piece by piece — printed when boot times out.
@@ -256,7 +280,7 @@ const DIAG_EXPR = `(() => {
 		url: location.href, readyState: document.readyState,
 		Slate: t(() => typeof Slate), worker: t(() => !!Slate.worker), Api: t(() => typeof Api),
 		secp: t(() => Secp256k1Zkp.isValidSecretKey(new Uint8Array(32).fill(1))),
-		ed25519: t(() => typeof Ed25519), x25519: t(() => typeof X25519), smaz: t(() => typeof Smaz),
+		ed25519: t(() => typeof Ed25519), x25519: t(() => typeof X25519),
 		scripts: document.scripts.length,
 		message: t(() => Array.from(document.querySelectorAll('section.message, div.message, aside.message')).map((e) => e.innerText.trim()).filter(Boolean).join(' / ').slice(0, 300)),
 		body: t(() => document.body.innerText.trim().replace(/\s+/g, ' ').slice(0, 300)),
@@ -269,8 +293,14 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
 	const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
 	const external = new Set();
 	const exceptions = [];
+	const csp = new Set();
 	cdp.on((m) => {
 		if (m.sessionId !== sessionId) return;
+		if (m.method === 'Audits.issueAdded' && m.params.issue.code === 'ContentSecurityPolicyIssue') {
+			const d = m.params.issue.details.contentSecurityPolicyIssueDetails || {};
+			const at = d.sourceCodeLocation ? ` at ${d.sourceCodeLocation.url}:${d.sourceCodeLocation.lineNumber + 1}` : '';
+			csp.add(`${d.violatedDirective || '?'} (${d.contentSecurityPolicyViolationType || '?'}) ${d.blockedURL || ''}${at}`.replace(/ +/g, ' '));
+		}
 		if (m.method === 'Network.requestWillBeSent') {
 			try { const u = new URL(m.params.request.url); if (!['127.0.0.1', ''].includes(u.hostname) && /^https?:|^wss?:/.test(u.protocol)) external.add(u.hostname); } catch { /* data: etc */ }
 		} else if (m.method === 'Runtime.exceptionThrown') {
@@ -280,7 +310,8 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
 	await cdp.send('Page.enable', {}, sessionId);
 	await cdp.send('Runtime.enable', {}, sessionId);
 	await cdp.send('Network.enable', {}, sessionId);
-	await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: RNG_SHIM + FIRST_VISIT_SHIM }, sessionId);
+	await cdp.send('Audits.enable', {}, sessionId);
+	await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: RNG_SHIM + FIRST_VISIT_SHIM + CSP_SHIM }, sessionId);
 	const q = net === 'testnet' ? '?Override+Network+Type=Testnet' : '';
 	await cdp.send('Page.navigate', { url: `${baseUrl}${q}` }, sessionId);
 
@@ -312,9 +343,11 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
 	if (res.exceptionDetails) {
 		throw new Error(`${net}: probes threw: ${(res.exceptionDetails.exception && res.exceptionDetails.exception.description) || res.exceptionDetails.text}`);
 	}
+	const ev = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify(globalThis.__goldenCsp || [])', returnByValue: true }, sessionId).catch(() => null);
+	for (const v of JSON.parse((ev && ev.result && ev.result.value) || '[]')) csp.add(v);
 	await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
 	await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
-	return { values: res.result.value, external: [...external].sort(), exceptions, bootMs: Date.now() - t0 };
+	return { values: res.result.value, external: [...external].sort(), exceptions, csp: [...csp].sort(), bootMs: Date.now() - t0 };
 }
 
 // ── comparison ──────────────────────────────────────────────────────────────
@@ -373,6 +406,12 @@ function outboundChecks(external) {
 	return external.filter((h) => h !== m[1]).map((h) => `outbound: a fresh profile tried ${h}; only the site's own onion is expected`);
 }
 
+// The page must run under the production CSP without breaking it: a violation
+// is code the policy blocked, i.e. a page that behaves differently on the box.
+function cspChecks(violations) {
+	return violations.map((v) => `csp: ${v}`);
+}
+
 // ── main ────────────────────────────────────────────────────────────────────
 async function main() {
 	const a = parseArgs(process.argv.slice(2));
@@ -423,7 +462,8 @@ async function main() {
 			console.log(`\n[${net}] booted in ${(r.bootMs / 1000).toFixed(1)} s; blocked outbound hosts: ${r.external.length ? r.external.join(', ') : 'none'}`);
 			if (misses().size) console.log(`[${net}] 404s: ${[...misses()].join(', ')}`);
 			if (r.exceptions.length) console.log(`[${net}] page exceptions (informational): ${r.exceptions.slice(0, 3).join(' | ')}`);
-			const extFails = externalChecks(net, r.values).concat(outboundChecks(r.external));
+			if (!single) console.log(`[${net}] CSP violations: ${r.csp.length || 'none'}`);
+			const extFails = externalChecks(net, r.values).concat(outboundChecks(r.external), cspChecks(r.csp));
 			if (a.write) {
 				if (fs.existsSync(fx) && !a.force) throw new Error(`${fx} exists — re-recording needs --force, and a reason`);
 				if (extFails.length) throw new Error(`refusing to record fixtures that disagree with the outside world:\n  ${extFails.join('\n  ')}`);

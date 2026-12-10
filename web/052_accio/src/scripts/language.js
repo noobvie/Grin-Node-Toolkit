@@ -184,9 +184,6 @@ class Language {
 					Language.changeLanguage(Language.currentLanguage, false);
 				}
 				
-				// Set cookie
-				Language.setCookie();
-				
 				// Set local storage
 				Language.setLocalStorage();
 				
@@ -1294,9 +1291,6 @@ class Language {
 				// Set current language
 				Language.currentLanguage = newLanguage;
 				
-				// Set cookie
-				Language.setCookie();
-				
 				// Set local storage
 				Language.setLocalStorage();
 				
@@ -1450,13 +1444,6 @@ class Language {
 					element.trigger(Language.CHANGE_EVENT);
 				}
 			});
-		}
-		
-		// Set cookie
-		static setCookie() {
-		
-			// Set language cookie as current language
-			document["cookie"] = Language.COOKIE_NAME + "=" + Language.currentLanguage + "; max-age=" + Language.COOKIE_MAX_AGE.toFixed() + "; secure; samesite=lax; priority=high; path=/; partitioned";
 		}
 		
 		// Set local storage
@@ -1700,20 +1687,6 @@ class Language {
 		
 			// Return escape character pattern
 			return /%/gu;
-		}
-		
-		// Cookie name
-		static get COOKIE_NAME() {
-		
-			// Return cookie name
-			return "__Host-Language";
-		}
-		
-		// Cookie max age
-		static get COOKIE_MAX_AGE() {
-		
-			// Return cookie max age
-			return 5 * Common.WEEKS_IN_A_YEAR * Common.DAYS_IN_A_WEEK * Common.HOURS_IN_A_DAY * Common.MINUTES_IN_AN_HOUR * Common.SECONDS_IN_A_MINUTE;
 		}
 		
 		// Local storage name

@@ -1,8 +1,10 @@
 "use strict";
 // The js escape is PHP's escapeString (a backslash before " and \ only), so a
 // value with a raw line break, U+2028 / U+2029 or "</" would break out of the
-// JS string or the inline <script> it is printed into. The build refuses such a
-// value wherever the js escape can print it, naming where it came from.
+// JS string or the inline <script> it is printed into, and "<!--" or "<script"
+// can stop that <script> from closing where it should. The build refuses such a
+// value wherever the js escape can print it, naming where it came from; the
+// JSON tables (phpJson) escape the "<" of the last two instead.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -12,11 +14,20 @@ const template = require("../lib/template.js");
 const i18n = require("../lib/i18n.js");
 
 const SRC = path.resolve(__dirname, "../../src");
-const UNSAFE = ["a\nb", "a\rb", "a b", "a b", "x</script>", "x</SCRIPT>", "</"];
+const UNSAFE = ["a\nb", "a\rb", "a b", "a b", "x</script>", "x</SCRIPT>", "</", "x<!--y", "<script", "a<ScRiPt b", "<!--<script"];
 
 test("assertJsSafe refuses each unsafe character and names the source", () => {
     for (const v of UNSAFE) assert.throws(() => template.assertJsSafe(v, "here"), /^Error: here: /, JSON.stringify(v));
     for (const v of ["a/b<c", "back\\nslash", "<b>bold</b".replace("</", "<"), "%1$s – ©"]) assert.equal(template.assertJsSafe(v, "here"), v);
+});
+
+test("phpJson escapes the < of <!-- and <script, and nothing else changes", () => {
+    const php = require("../lib/php_compat.js");
+    const v = { a: "<!--<script>x</script>", b: "<ScRiPt", c: "a<b <c!-- <!-" };
+    const out = php.phpJson(v);
+    assert.ok(!/<!--|<script/i.test(out), out);
+    assert.deepEqual(JSON.parse(out), v);
+    assert.equal(php.phpJson({ c: "a<b <c!-- <!-" }), '{"c":"a<b <c!-- <!-"}');
 });
 
 test("a js tag refuses an unsafe value, with the file and line", () => {

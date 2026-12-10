@@ -837,7 +837,7 @@ class Transactions {
 		}
 		
 		// Get wallet's display transactions
-		getWalletsDisplayTransactions(walletKeyPath, startPosition = Database.GET_ALL_RESULTS, count = Database.GET_ALL_RESULT, transaction = Transactions.NO_TRANSACTION) {
+		getWalletsDisplayTransactions(walletKeyPath, startPosition = Database.GET_ALL_RESULTS, count = Database.GET_ALL_RESULTS, transaction = Transactions.NO_TRANSACTION) {
 		
 			// Set self
 			var self = this;

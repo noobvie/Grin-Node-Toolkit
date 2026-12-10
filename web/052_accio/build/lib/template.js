@@ -27,16 +27,18 @@ const RAW_OK = new Set(["json", "frag", "server"]);
 // What the js escape cannot make safe. It is PHP's escapeString, a backslash
 // before " and \ only, so a raw line break, U+2028 / U+2029 (line terminators
 // to older JS engines) or "</" (which ends an inline <script>) would break out of
-// the JS string it lands in. Such a value is refused, never escaped: every js tag
-// value here, the fragments' strings, and at load every catalog string
-// (i18n.js) and site.json constant (assertConstantsJsSafe), since any of those
-// can reach a js escape.
-const JS_UNSAFE = /[\n\r\u2028\u2029]|<\//;
+// the JS string it lands in. "<!--" and "<script" (any case) are refused too:
+// inside an inline <script>, "<!--<script" puts the HTML tokenizer in its
+// double-escaped state, where the real "</script>" no longer closes the element.
+// Such a value is refused, never escaped: every js tag value here, the
+// fragments' strings, and at load every catalog string (i18n.js) and site.json
+// constant (assertConstantsJsSafe), since any of those can reach a js escape.
+const JS_UNSAFE = /[\n\r\u2028\u2029]|<\/|<!--|<script/i;
 function assertJsSafe(value, where) {
     const s = String(value);
     const m = JS_UNSAFE.exec(s);
     if (m) {
-        const what = m[0] === "</" ? '"</"' : "U+" + m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
+        const what = m[0][0] === "<" ? JSON.stringify(m[0]) : "U+" + m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, "0");
         throw new Error(where + ": " + what + " cannot be printed inside a JS string");
     }
     return s;

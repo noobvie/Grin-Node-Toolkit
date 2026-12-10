@@ -5314,9 +5314,6 @@ class Application {
 				// Secp256k1-zkp initialize
 				Secp256k1Zkp.initialize,
 				
-				// SMAZ initialize
-				Smaz.initialize,
-				
 				// Database initialize
 				Database.initialize,
 				

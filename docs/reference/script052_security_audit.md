@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-08-16 · **Last verified:** never re-verified since
-> **Product code last changed:** 2026-08-22 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_*.sh`, `web/052_accio/`
+> **Covers code as of:** 2026-12-10 (P11 review of the owned tree; S8–R8 sections cover 2026-08-16) · **Last verified:** never on a VPS
+> **Product code last changed:** 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -29,6 +29,14 @@ and made **A-14**'s privacy-policy disclosure real. It also re-ran the suite as 
 four files, **78 tests, 78 pass, 0 fail**. The "36 assertions" this paragraph used to quote
 counted two of the four files and is corrected here; report what the runner prints.
 
+**Amended 2026-12-10 by the P11 review** (the wallet as our own tree, `web/052_accio/src/`, after
+the rebuild retired `vendor/` and `patches/`). P11 read five surfaces S8 never had: key storage,
+the service worker, CSP + inline code, clipboard + QR, and what reaches a server. It added
+**A-24 … A-33** (*Added by the P11 review*, below), **closed A-11** (its subject no longer exists),
+**built A-12**, and finished **A-8** (`'unsafe-eval'` is gone, proved by the golden harness under
+the production header). **We do not write wallet cryptography**: A-24 is a finding in the crypto and
+is reported, not rewritten.
+
 > ⚠ **NOTHING IN THIS PRODUCT HAS EVER RUN ON A VPS.** Not one build, deploy, send or receive.
 > Every finding below is code-reading plus local execution of the modules in isolation. Findings
 > about *deployed* behaviour — that the headers are really on the wire, that the vhost really
@@ -45,11 +53,12 @@ counted two of the four files and is corrected here; report what the runner prin
 | **Gateway** — `/listen` + `/wallet/` inbound | code complete, never run on a VPS | 🔍 audited — **1 HIGH, 1 HIGH, 2 MEDIUM**, all fixed; 2 accepted. Re-audited by **R7**, 2026-08-12 — **1 HIGH (A-18), 2 MEDIUM, 2 LOW**, all fixed |
 | **nginx front** (clearnet + onion) | generated, never loaded by a real nginx | 🔍 audited — 2 findings, both fixed |
 | **systemd unit** | written, never started | 🔍 audited — 1 hardening finding, fixed |
-| **Pin chain** (`vendor/` → build → deploy) | complete up to the build | 🔍 audited — **2 gaps, both open** (A-11, A-12), both new work not bug fixes; **R8 specified the mechanism for each**, neither is written |
+| **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is not yet covered (P11-7) |
+| **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 5 fixed, 1 accepted, 3 open, 1 informational (A-24 is crypto: reported, not rewritten) |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
 | **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
-| **Vendored wallet** (`vendor/`, ~6 MB) | pinned at `adef11da` | ⛔ **not audited** — see the closing section |
+| **Wallet cryptography** (WASM modules + `secp256k1-zkp` / slate signing JS) | inherited, unchanged | ⛔ **not audited** — see the closing section; P11 reports A-24 from reading the storage path, it does not rewrite crypto |
 
 ## Verdict
 
@@ -98,7 +107,17 @@ is a convention fails silently the first time someone forgets it.
 
 R8 also **specified the mechanism for A-11 and A-12** (see each finding) and **carried out
 A-14's acceptance**, which had been recorded as "state it in the privacy policy" and never
-stated. **Running total: 16 fixed, 6 open.**
+stated. **Running total after R8: 16 fixed, 6 open.**
+
+**The P11 review (2026-12-10) is the first to read the wallet as code we own.** Its most serious
+finding is in the one place this product promised not to write: **A-24, the seed and the BIP39
+25th word are encrypted under the same AES-GCM key and the same IV**, so anyone holding the stored
+record learns their XOR without the password. It is reported, not fixed, because the fix is a
+storage-format migration of wallet cryptography and needs its own part. The rest is the pin chain
+finally closing: A-12, which R8 called "the single highest-value piece of unwritten work in the
+product", is built, and A-11's subject no longer exists. **Running total: 22 fixed, 1 closed,
+8 open or accepted** (A-9, A-10, A-13, A-14, A-24, A-25, A-29, A-32), and two informational (A-15;
+A-33, open).
 
 **Nothing here changes the custody story.** The gateway holds no key, no seed and no balance,
 and no finding in this audit put one there. The money risk in A-1 is redirection of an *inbound*
@@ -370,6 +389,23 @@ and `connect-src *` structurally required, **this CSP is not XSS containment for
 application** and must not be described as such. Its load-bearing job is `default-src 'self'` +
 `script-src 'self'` — bounding *where code may come from* — plus the four directives added here.
 
+> **Finished by P11 (2026-12-10): `'unsafe-eval'` is removed.** The golden harness now serves the
+> production policy, read from the `<< 'HDRS'` heredoc in `scripts/lib/052_lib_nginx.sh` rather
+> than a copy, and **fails on any CSP violation** (CDP `Audits` issues plus a
+> `securitypolicyviolation` listener). Under it the wallet boots, unlocks and signs every
+> fixture with **0 violations**, hosted × mainnet + testnet. The controls show the detector works:
+> - without `'unsafe-inline'` in `script-src`, the wallet does not boot;
+> - `style-src 'self'` turns the run RED with 2 violations per network;
+> - without `'unsafe-eval'` the run stays GREEN, which is the evidence for dropping it.
+>
+> Re-measured on `src/` today: `index.html` has **3 inline scripts and 148 event handlers** and
+> 4 `<style>` blocks; the error pages have 4–5 inline scripts and 5 style blocks each; there are
+> 0 `style=` attributes; there are **4** emscripten wrappers. The price is browsers older than
+> `'wasm-unsafe-eval'` (Chrome 97, Firefox 102, Safari 16), where the crypto will not instantiate.
+> Chromium is the only engine golden drives, so a Firefox and a Safari boot + sign under this
+> policy are owed (acceptance item 3). Moving the inline code out, so that `'unsafe-inline'` can
+> go, is its own part (plan § P11b).
+
 ---
 
 ### Added by the R1 review — 2026-08-11
@@ -631,7 +667,19 @@ There is no cheap fix. A per-suffix rate cap answering 503 + `Retry-After` would
 payment for a live wallet and is the direction to explore, but it needs a real client in front
 of it to tune. **Recorded, not fixed.**
 
-### A-11 · MEDIUM · `patches/` is applied over the pinned tree and is itself outside the pin · **OPEN (new work)**
+### A-11 · MEDIUM · `patches/` is applied over the pinned tree and is itself outside the pin · **CLOSED (superseded, 2026-12-10)**
+
+> **Closed by P11.** The subject is gone. On 2026-12-03 `vendor/` and `patches/` became one
+> tree, `web/052_accio/src/`, which is our committed code. Nothing is applied over anything any
+> more, and there is no second tree outside a pin. What A-11 wanted (the bytes that ship are the
+> bytes the repo holds) is now covered in two places:
+> - **in the repo**, the golden oracle (`web/052_accio/test/golden/oracle/`) pins the build
+>   output byte for byte, and any change to it is a deliberate re-record with every moved entry
+>   explained;
+> - **on the box**, A-12 checks the served tree against the build's manifest and an off-box hash.
+>
+> The mechanism below, including `052_lib_vendor.sh` (deleted in `0374d26`), is kept as the
+> record of what was specified.
 
 S6's gate is genuinely strong for what it covers: manifest-vs-`PINNED_SHA` first, then
 `sha256sum -c`, then the file set both ways, no bypass. It covers `vendor/`. It does **not**
@@ -690,7 +738,38 @@ regenerated at commit time is the stronger version.
 > gate belongs to the build path R3 owns; both are review packets whose sessions are already
 > closed. It belongs to whoever next opens either file.
 
-### A-12 · MEDIUM · The deployed site is never re-verified against the build manifest · **OPEN (new work)**
+### A-12 · MEDIUM · The deployed site is never re-verified against the build manifest · **FIXED (built by P11, 2026-12-10; never run on a VPS)**
+
+> **Built as R8 specified, in `scripts/lib/052_lib_build.sh`.**
+> - **`accio_verify_deployed [site dir]`** runs the three checks in R8's order:
+>   1. the manifest's own sha256 against `manifest_sha256=` in `BUILD_INFO`;
+>   2. `sha256sum -c`;
+>   3. the file set both ways (`comm` of the listed names against `find . ! -type d`), plus a refusal
+>      of any non-regular entry.
+>
+>   A manifest holding an escaped (`\`) name is refused outright.
+> - **It runs** on Status (menu 6) and at the end of an install.
+> - **The build writes the manifest to `.tmp`, hashes it, and installs it only after the
+>   site swap succeeds** (A-28), recording the hash in `BUILD_INFO`.
+> - **Every successful build prints that hash** in Provider Access Watch's (082) words: "COPY THIS
+>   HASH OFF THE SERVER (paste it somewhere safe)". Status prints it again for comparison.
+>
+> R8's trap about variable files does not apply: nothing else writes under the site dir
+> (certbot uses the nginx plugin, not a webroot), so no path is exempt.
+>
+> **Evidence:** `D:/tmp/accio_p11_tools/a12_control.sh`, 13/13 cases under WSL Ubuntu-24.04
+> (clean; one byte appended; an added `.js`; a deleted file; tampered + manifest regenerated;
+> a listed file swapped for a symlink to identical bytes; no `manifest_sha256`; no manifest; an
+> escaped name; an added file with a newline in its name; an empty directory, which passes; clean
+> again; and tampered + manifest AND `BUILD_INFO` rewritten together). The last **passes on-box
+> by design**: root can
+> rewrite both, and only the operator's off-box copy of the hash catches it. That is the property
+> R8 named, and the operator has to actually save the hash (acceptance item 11).
+>
+> **Residual (P11-7, → P12):** `/standalone.html` is served from
+> `$ACC_DIR/standalone/current.html`, outside the site dir, so this check does not cover it. The
+> build writes a `.sha256` beside the artefact, but nothing re-checks `current.html` against it,
+> and its hash is not printed for an off-box copy. That is the same attack on the download.
 
 `accio_build` writes `${outdir}.SHA256SUMS` outside the served root, and **nothing ever checks
 it again.** For a self-custodial wallet this is the attack that matters most: whatever
@@ -825,6 +904,134 @@ it was absent on the one overlay file that added a network call. See the R8 sess
 `script052_implementation.md`, and `web/052_accio/docs/changes-from-upstream.md` (the former overlay
 README), which carries the marker rule and a table covering the formats that cannot hold an inline one.
 
+> **History since:** `check_for_updates.js` was deleted whole on 2026-12-04 (rebuild P6), with
+> the update check and its setting, so no build contains a request of this kind. The analysis
+> above is kept as the record of why.
+
+---
+
+### Added by the P11 review — 2026-12-10
+
+P11's scope was the wallet as code we own (`web/052_accio/src/`) along five surfaces: key storage,
+the service worker, CSP and inline code, clipboard and QR, and what reaches a server. Its build
+and deploy edits were also in scope. The method was reading, plus the golden harness under the
+production headers. Every fix below was checked with a control that fails without it.
+
+### A-24 · MEDIUM · The seed and the BIP39 25th word are encrypted under the same AES-GCM key and IV · **OPEN (crypto — reported, not rewritten)**
+
+`wallet.js` `encryptSeedAndBip39Salt` (~:2304) derives one key (PBKDF2-SHA512, 200 000
+iterations, a 32-byte per-wallet salt and the per-browser pepper) and then encrypts **both** the
+seed and the BIP39 salt with **the same `initializationVector`**. Change-password
+(`wallets.js:1453` → :1508) draws a fresh salt and IV per wallet but still uses that one IV for
+both fields. The BIP39 salt is the UTF-8 of the 25th word (`unlocked.js:1672`).
+
+AES-GCM is CTR mode underneath. Two plaintexts under one key and nonce share a keystream, so
+`encryptedSeed ⊕ encryptedBip39Salt = seed ⊕ word` over the word's length. **Whoever holds the
+IndexedDB record learns that without the password, the pepper or a single PBKDF2 iteration.**
+A guessable word then gives up that many leading bytes of the seed. Nonce reuse also exposes
+GCM's authentication subkey. Only wallets created or recovered with a 25th word are affected; for
+the rest, the second encryption never runs.
+
+**Bounded by:** the rest of the seed stays behind the KDF, and a word of 8 characters exposes at
+most 8 of the seed's bytes. It still has to be fixed: the 25th word exists to add protection, and
+here it removes some.
+
+**Fix (not done here, because we do not write wallet cryptography):** a distinct IV per field,
+or one encryption of `seed ‖ word`. Existing records need a versioned store format and a
+re-encrypt on the next unlock, which is a migration of key storage. That needs its own part and
+an operator decision (plan, P11 decisions).
+
+### A-25 · LOW · After the first unlock, "lock" keeps the wallets open in memory · **ACCEPTED (upstream design)**
+
+`application.js:2582`, `:2592` and `:4998` call `wallets.lock(unlockedAtLeastOnce === false)`. After
+the first unlock, locking wipes only the password (`wallets.js:1981`). Every wallet stays open,
+with its seed and extended key in the tab's memory, until the tab closes. This is how background
+sync and receiving keep working while the screen is locked.
+
+So the lock screen is a UI lock, not a key wipe. Accepted as upstream's design. It belongs in the
+user-facing docs: closing the tab is what drops the keys.
+
+### A-26 · LOW · The service worker's script was served `immutable` for two years at a fixed URL · **FIXED**
+
+The page registers `./scripts/service_worker.js` with no version in the URL, and both
+`location = /scripts/service_worker.js` blocks sent
+`Cache-Control: public, max-age=63072000, immutable`. Browsers bypass the HTTP cache for a
+service worker's own script (the default `updateViaCache`), but a CDN or caching proxy in front
+honours the header. It would then serve the old worker, and the old FILES table and versions with
+it, after every new build.
+
+**Fix:** both blocks send `Cache-Control: no-cache, no-transform`. Assets stay safe to cache:
+they are cache-first, keyed by a content-hash version, and carry SRI.
+
+### A-27 · LOW · Permissions-Policy still granted USB and Bluetooth, and `Vary` named a cookie nothing read · **FIXED**
+
+`usb=(self), bluetooth=(self)` were there for the Ledger/Trezor code deleted on 2026-12-04 (P6b).
+Granting a device API that no code uses only widens what an injected script could reach. Both are
+now `()`.
+
+`Vary: Accept-Language, Cookie` served the `__Host-Language` cookie, which was set and read by
+nothing (A-31). `Vary: Cookie` also defeats every shared cache. It is removed.
+
+### A-28 · LOW · The build installed its manifest before the site swap · **FIXED**
+
+When the swap failed, the new manifest certified a tree that was not being served, and an A-12
+check would then report the *served* site as tampered.
+
+**Fix:** the manifest is written to `.tmp` and hashed first. It is installed with `BUILD_INFO`
+only after the swap succeeds, and every failure path removes the `.tmp`.
+
+### A-29 · LOW · The passphrase dialog's Copy button puts the recovery words on the clipboard · **OPEN (→ P12, operator)**
+
+`wallet_section.js` (~:1417) shows the passphrase with a **Copy** control. The copy is
+user-initiated, which is correct. But on Windows (Win+V history), macOS Universal Clipboard and
+mobile keyboards, the clipboard is synced and kept, so the words outlive the dialog.
+
+**Options for the operator:**
+- drop Copy for the passphrase, as most wallets do;
+- keep it with a warning;
+- clear the clipboard after a timeout. This is best-effort only: a page can overwrite the
+  clipboard, but it cannot clear a history it never saw.
+
+No clipboard *read* exists anywhere in `src/`.
+
+### A-30 · LOW · The build did not refuse `<!--` or `<script` inside an inline script · **FIXED**
+
+`build/lib/template.js` refused a line break or `</` in a value written into an inline
+`<script>`, but not `<!--` or `<script`. Those two together move the HTML tokenizer into the
+double-escaped script-data state, where `</script>` no longer ends the element. The page's code
+after that point never runs, and a translation could cause it (R9-4).
+
+**Fix:** `JS_UNSAFE` refuses both, case-insensitively. `phpJson` writes their `<` as `<`,
+which the JSON-in-script output tolerates, so legitimate data still builds. Tests 35/35; reverting
+either half fails one test.
+
+### A-31 · LOW · The privacy policy understated what leaves the browser, and a cookie was set that nothing read · **FIXED**
+
+Three gaps, all closed in `src/privacy_policy.txt` and the cookie banner:
+- **The node:** the policy did not say that the browser asks the node about the wallet's own
+  outputs and transactions, so that node can link them to the visitor's IP address. It says so now.
+- **Payment proofs:** the policy did not say that, when a sender asks for a payment proof, both
+  parties' payment-proof addresses travel with the slate. Now stated (R9-6).
+- **The cookie:** `language.js` set `__Host-Language` on every language change, and nothing read
+  it (P9-2). The cookie and its code are deleted. The language choice and the notice's OK are in
+  local storage, and the banner and the policy now say "one cookie" (`accio_session`, the
+  gateway's).
+
+### A-32 · LOW · Five unversioned files are served with the immutable asset policy · **OPEN (→ P12)**
+
+The asset `location` regex gives every matching file `max-age=63072000, immutable`. Five
+published files carry no content version in their URL (`site.json` `"versioned": false`):
+`robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png` and the upstream
+licence. A change to one of them reaches returning visitors only when their cache
+evicts it. This is a staleness bug more than a security one, except that a security fix in one
+of those five files would not arrive. Fix: version their URLs, or exempt them by name.
+
+### A-33 · INFO · `privacy_policy.txt` is published but no page links to it · **OPEN (→ P12)**
+
+A-14's and A-31's disclosures are only as real as their reach. The file ships at
+`/privacy_policy.txt`, but nothing in the wallet's UI links to it. Link it from About and from the
+cookie notice.
+
 ---
 
 ## Passing items — controls checked by reading the code and found correct
@@ -870,6 +1077,21 @@ README), which carries the marker rule and a table covering the formats that can
   its 120 s timeout.
 - **The socket cap refuses rather than evicts**, which is what stops a reloading tab from
   disconnecting a *different* tab mid-payment.
+- **Key storage (P11).** The seed is stored only encrypted: AES-GCM under a PBKDF2-SHA512 key
+  (200 000 iterations, a random 32-byte salt per wallet), with the password mixed with a random
+  per-browser pepper kept in `localStorage`. Nothing secret is in `localStorage`, `sessionStorage`
+  or a cookie: the pepper is useless without the password and the record. The one flaw is A-24.
+- **The service worker cannot serve a different file than the one asked for (P11).** HTML is
+  network-first; assets are cache-first, keyed by a content-hash version, and loaded with SRI.
+  The fixed worker URL was the gap, closed by A-26.
+- **QR input is untrusted input (P11).** `send_payment_section.js` parses a decoded value and
+  checks its `Recipient Address`, `Amount` and `Message` fields by type and format before writing
+  any of them into the form, where the normal input validation runs again. The camera track is
+  stopped on the dialog's close path (`:1041`, `:1049`). P11 did not trace the *successful*-scan
+  path to a stop, so that is acceptance item 12. No code reads the clipboard.
+- *History:* the two items below describe `052_lib_vendor.sh`, deleted with the vendor tree in
+  `0374d26` (2026-12-10). A-12's `accio_verify_deployed` inherits both lessons: the manifest's
+  own hash first, and the file set both ways with `! -type d`.
 - **`acv_verify_vendor` checks the manifest's own hash first**, which is the only check that
   notices a regenerated manifest, and the file-set comparison runs both ways with `! -type d` so
   an added symlink cannot smuggle content past it.
@@ -895,8 +1117,10 @@ README), which carries the marker rule and a table covering the formats that can
    address is wrong. **Do not run a mainnet receive until this reads clean on testnet.**
 2. **That the security headers are on the wire** — on `/`, on an asset response, and on
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
-3. **That the tightened CSP does not break the wallet.** Boot it, unlock a wallet, build a slate.
-   Then remove `'unsafe-eval'` and do it again — that is A-8's remaining half.
+3. **That the production CSP does not break the wallet in Firefox and Safari.** `'unsafe-eval'`
+   is already gone (A-8, P11), and golden proves Chromium boots, unlocks and signs under the
+   policy with 0 violations. Firefox and Safari have never run it: in each, boot, unlock, build
+   and sign a slate, and check the console for a CSP report.
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's
@@ -923,6 +1147,13 @@ README), which carries the marker rule and a table covering the formats that can
     upgrade the journal must show the `[config]` clamp warning naming both keys, and the service
     must come up. If it refuses to start instead, that is a regression in the clamp, not a bad
     config.
+11. **That the off-box hash is saved, and Status agrees with it** (A-12). After the first build
+    on the box, copy the "COPY THIS HASH OFF THE SERVER" line somewhere that is not this server.
+    Then run Status (menu 6): it must say the served site matches its build, and print the same
+    hash. Edit one served `.js` by a byte and run Status again: it must refuse, naming the file.
+    Restore it by rebuilding.
+12. **That the camera turns off after a successful QR scan**, not only after Cancel. Scan a valid
+    address QR and confirm the camera indicator goes out as the form fills.
 
 ## What this audit did NOT cover
 
@@ -931,6 +1162,10 @@ README), which carries the marker rule and a table covering the formats that can
   this a wallet. The design already states the position plainly — "we inherit ~6 MB of someone
   else's wallet JavaScript that we did not write and cannot fully audit" — and that is unchanged
   by this pass. What is audited is everything *we* wrote and everything we deploy it with.
+  Since 2026-12-03 the whole tree is ours (`src/`). P11 read its key storage, service worker,
+  clipboard, QR and network surfaces, but the WASM modules, the secp256k1-zkp wrapper and the
+  slate signing logic are still unaudited. A-24 is a finding in how the storage path *calls* the
+  cipher, not a review of the cipher.
 - **The standalone artefact's inlining**, beyond confirming that SRI is correctly disabled for it
   and that it is served as an attachment (which is what keeps the site's own CSP from breaking a
   page built entirely out of `data:` URIs). Its leftover-reference count is an S2 check.

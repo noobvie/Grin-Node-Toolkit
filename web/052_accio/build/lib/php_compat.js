@@ -19,6 +19,11 @@ function escapeString(s) {
 // json_encode with PHP's default flags: "/" → "\/", every non-ASCII UTF-16 unit
 // → lowercase \uXXXX. JSON.stringify already matches PHP for the control
 // characters and the short escapes (\b \f \n \r \t).
+// One addition PHP does not make: the "<" of "<!--" or "<script" (any case)
+// becomes \u003c. The JSON lands in inline <script>s, where "<!--<script" would
+// stop the real "</script>" closing the element ("/" is already escaped, so
+// "</script>" itself cannot occur). No input holds either, so this changes no
+// published byte; it keeps one from being written.
 function phpJson(value) {
     const out = JSON.stringify(value, (key, v) => {
         if (typeof v === "number" && !Number.isInteger(v)) {
@@ -28,7 +33,8 @@ function phpJson(value) {
     });
     if (out === undefined) throw new Error("phpJson: value has no JSON form");
     return out.replace(/[\u0080-\uffff\/]/g, (c) =>
-        c === "/" ? "\\/" : "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+        c === "/" ? "\\/" : "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))
+        .replace(/<(?=!--|script)/gi, "\\u003c");
 }
 
 // json_encode, then & → &amp; and ' → &#39;  (escapeData, for data-* attributes in '…')

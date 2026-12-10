@@ -240,7 +240,7 @@ the gateway is what makes sending and receiving possible at all.
 scripts/
   052_grin_accio.sh              main product script
   lib/
-    052_lib_vendor.sh            vendored-source integrity + pin check
+    052_lib_vendor.sh            vendored-source integrity + pin check (deleted 2026-12-10, 0374d26)
     052_lib_build.sh             our replacement for upstream build.sh (prerender)
     052_lib_gateway.sh           install/manage the Node gateway service
     052_lib_nginx.sh             stock-nginx vhost + certbot + onion service

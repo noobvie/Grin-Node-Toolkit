@@ -462,11 +462,6 @@
             "cache": true,
             "sri": true
         },
-        "./scripts/SMAZ-0.0.31.js": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./scripts/Ed25519-0.0.22.js": {
             "versioned": true,
             "cache": true,
@@ -548,11 +543,6 @@
             "sri": true
         },
         "./scripts/secp256k1-zkp-0.0.29.wasm": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
-        "./scripts/SMAZ-0.0.31.wasm": {
             "versioned": true,
             "cache": true,
             "sri": true
@@ -947,11 +937,6 @@
             "cache": true,
             "sri": true
         },
-        "./scripts/SMAZ license.txt": {
-            "versioned": true,
-            "cache": true,
-            "sri": true
-        },
         "./fonts/btc/BTC license.txt": {
             "versioned": true,
             "cache": true,
@@ -1097,11 +1082,6 @@
         "Secp256k1-zkp WASM Wrapper": {
             "URL": "https://github.com/NicolasFlamel1/Secp256k1-zkp-WASM-Wrapper",
             "License Path": "./scripts/secp256k1-zkp license.txt",
-            "License Type": "MIT License"
-        },
-        "SMAZ WASM Wrapper": {
-            "URL": "https://github.com/NicolasFlamel1/SMAZ-WASM-Wrapper",
-            "License Path": "./scripts/SMAZ license.txt",
             "License Type": "MIT License"
         },
         "X25519 WASM Wrapper": {

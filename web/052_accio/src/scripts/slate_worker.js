@@ -8,7 +8,6 @@ importScripts(".{{res.js "./scripts/Ed25519-0.0.22.js"}}");
 importScripts(".{{res.js "./scripts/js-sha3-0.8.0.js"}}");
 importScripts(".{{res.js "./scripts/js-sha256-0.10.0.js"}}");
 importScripts(".{{res.js "./scripts/secp256k1-zkp-0.0.29.js"}}");
-importScripts(".{{res.js "./scripts/SMAZ-0.0.31.js"}}");
 importScripts(".{{res.js "./scripts/hi-base32-0.5.1.js"}}");
 importScripts(".{{res.js "./scripts/bech32-2.0.0.js"}}");
 importScripts(".{{res.js "./scripts/base58.js"}}");
@@ -46,10 +45,7 @@ const DEPENDENCIES_INITIALIZATIONS = [
 	Ed25519.initialize,
 	
 	// Secp256k1-zkp initialize
-	Secp256k1Zkp.initialize,
-	
-	// SMAZ initialize
-	Smaz.initialize
+	Secp256k1Zkp.initialize
 ];
 
 // Dependencies uninitializations

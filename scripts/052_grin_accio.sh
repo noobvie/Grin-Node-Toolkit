@@ -69,7 +69,10 @@
 #      before src/ became ours still carry an `ACCIO PATCH` marker; the file
 #      table is web/052_accio/docs/changes-from-upstream.md.
 #    • Integrity — no upstream pin is kept or verified (web/052_accio/PROVENANCE.md);
-#      the build's own site.SHA256SUMS is the record of what was published.
+#      the build's own site.SHA256SUMS is the record of what was published, and
+#      Status and Install / deploy re-check the served tree against it
+#      (accio_verify_deployed). Every build prints that manifest's sha256 for
+#      the operator to keep OFF this server: the only check root cannot forge.
 #    • Deploy (052_lib_nginx.sh) — vhost + certbot + hidden service, and the
 #      standalone artefact in 052_lib_build.sh.
 #    • Deletion passes (one subsystem each): MQS is reduced; the pass that
@@ -275,7 +278,8 @@ _acc_ensure_node() {
     fi
 
     echo -ne "  Install Node.js v24 LTS from NodeSource now? [Y/n]: "
-    read -r ok || true
+    # No answer at all (stdin closed) is not a yes: nothing is installed.
+    read -r ok || ok="n"
     if [[ "${ok,,}" == "n" ]]; then info "Cancelled — Node.js was not installed."; return 1; fi
 
     if ! command -v curl &>/dev/null; then
@@ -391,6 +395,12 @@ acc_install() {
     fi
     echo -e "  Gateway    ${DIM}$ACC_SERVICE — 127.0.0.1:$ACC_PORT${RESET}"
     echo -e "  Node       ${DIM}$(_acc_conf_get ACCIO_NODE_URL "$ACC_NODE_URL")${RESET}"
+    echo ""
+    # What nginx now serves, against what the build published (audit A-12).
+    echo -e "  ${BOLD}Served site${RESET}"
+    if _acc_load_lib "052_lib_build.sh"; then
+        accio_verify_deployed "$ACC_SITE_DIR" || true
+    fi
     echo ""
     echo -e "  ${BOLD}What is NOT proved by any of the above${RESET}"
     echo -e "  ${DIM}Open the page in a browser and, in this order:${RESET}"
@@ -603,6 +613,10 @@ acc_status() {
                 echo -e "    ${YELLOW}⚠ built for '${b_domain:-}' but configured '$domain'${RESET}"
                 echo -e "      ${DIM}rebuild — the old name is baked into every canonical URL${RESET}"
             fi
+        fi
+        # The served tree against the manifest its build wrote (audit A-12).
+        if _acc_load_lib "052_lib_build.sh"; then
+            accio_verify_deployed "$ACC_SITE_DIR" || true
         fi
     else
         echo -e "    Files       ${YELLOW}not built yet (menu 2)${RESET}"

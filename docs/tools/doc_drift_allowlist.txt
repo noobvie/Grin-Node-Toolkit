@@ -128,3 +128,5 @@ bluetooth.svg        | deleted    | short form of images/bluetooth.svg, deleted 
 mqs.js               | deleted    | Accio's MQS stand-in, deleted with the compact slate format that read it (2026-12-06, rebuild P8b); script052 docs record why it was reduced first and deleted last
 scripts/mqs.js       | deleted    | same file, with its folder
 src/scripts/mqs.js   | deleted    | same file, from web/052_accio/
+052_lib_vendor.sh    | deleted    | Accio's vendor-integrity + upstream-check lib, deleted with menu key 5 (2026-12-10, 0374d26); the script052 docs name it only to record that it went and what A-12 inherited from it
+scripts/lib/052_lib_vendor.sh | deleted | same file, repo-relative form

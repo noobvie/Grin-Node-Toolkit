@@ -1,0 +1,18 @@
+.noScriptHide {
+	display: none !important;
+}
+
+.noScriptShow {
+	display: flex !important;
+	visibility: visible !important;
+	opacity: 1 !important;
+	pointer-events: auto !important;
+}
+
+.noScriptShow * {
+	pointer-events: auto !important;
+}
+
+body.loading, body.loading * {
+	cursor: default !important;
+}

@@ -32,14 +32,20 @@
         "fonts/eth/eth.css",
         "fonts/font_awesome/font_awesome.css",
         "fonts/grin/grin.css",
-        "fonts/open_sans/open_sans.css"
+        "fonts/open_sans/open_sans.css",
+        "scripts/boot.js",
+        "scripts/boot_loading_text.js",
+        "scripts/boot_globals.js",
+        "scripts/error_boot.js",
+        "scripts/error_globals.js",
+        "styles/boot.css",
+        "styles/error_page.css"
     ],
     "build_only": [
         "site.json",
         "i18n/",
         "errors/pages.json",
-        "errors/_layout.html",
-        "errors/_maintenance.html"
+        "errors/_layout.html"
     ],
     "files": {
         "./": {
@@ -980,6 +986,71 @@
         "./images/down arrow license.txt": {
             "versioned": true,
             "cache": false,
+            "sri": true
+        },
+        "./scripts/boot.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/loading_check.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./styles/boot.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/noscript.css": {
+            "versioned": true,
+            "cache": false,
+            "sri": true
+        },
+        "./scripts/boot_loading_text.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/boot_globals.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/error_boot.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/error_page.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./styles/error_page_overrides.css": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/error_heading.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/error_message.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/error_globals.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": false
+        },
+        "./scripts/error_maintenance.js": {
+            "versioned": true,
+            "cache": true,
             "sri": true
         }
     },

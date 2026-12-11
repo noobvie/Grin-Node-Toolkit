@@ -222,3 +222,9 @@ body.message > div > div > main * {
 	-ms-user-select: none !important;
 	user-select: none !important;
 }
+
+/* A raw-data argument in translated text (scripts/language.js): it breaks
+   anywhere, whatever the rules around it say, hence !important. */
+span.rawDataArgument {
+	word-break: break-all !important;
+}

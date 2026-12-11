@@ -214,6 +214,23 @@
 					sender_equal: read.getSenderAddress() === a0.slatepack,
 					receiver_equal: read.getReceiverAddress() === spB
 				};
+			}),
+			// The same slate as JSON (what the Foreign API's receive_tx carries):
+			// raddr / saddr are the two 32-byte public keys in hex, and reading
+			// them back can only give slatepack addresses.
+			read_back_json: await settle(async function() {
+				var wire = JSON.parse(JSON.stringify((await v4S1(a0.slatepack, spB)).serialize(isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL, false)));
+				var read = new Slate(wire, isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL);
+				return {
+					raddr: wire.proof.raddr,
+					saddr: wire.proof.saddr,
+					raddr_is_receiver_key: wire.proof.raddr === hex(Slatepack.slatepackAddressToPublicKey(spB)),
+					saddr_is_sender_key: wire.proof.saddr === hex(Slatepack.slatepackAddressToPublicKey(a0.slatepack)),
+					sender_length: read.getSenderAddress().length,
+					receiver_length: read.getReceiverAddress().length,
+					sender_equal: read.getSenderAddress() === a0.slatepack,
+					receiver_equal: read.getReceiverAddress() === spB
+				};
 			})
 		};
 

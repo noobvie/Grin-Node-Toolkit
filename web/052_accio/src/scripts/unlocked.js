@@ -2740,7 +2740,7 @@ class Unlocked {
 			var address = wallet.getAddress(this.displayedAddressType);
 		
 			// Create button for wallet
-			var button = $("<button style=\"background-color: " + Common.htmlEncode(wallet.getColor()) + ";\">" +
+			var button = $("<button>" +
 				"<span class=\"name\">" +
 					"<span>" +
 						((wallet.getName() !== Wallet.NO_NAME) ? "<span class=\"name\">" + Common.htmlEncode(wallet.getName()) + "</span>" : Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Wallet %1$s'), [wallet.getKeyPath().toFixed()], "name")) +
@@ -2759,6 +2759,9 @@ class Unlocked {
 					Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) +
 				"</span>" +
 			"</button>");
+			
+			// Set button's background color to the wallet's color, as a style property: the Content Security Policy refuses a style attribute written in markup
+			button.css("background-color", wallet.getColor());
 			
 			// Check wallet's syncing status
 			switch(wallet.getSyncingStatus()) {

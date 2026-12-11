@@ -1,6 +1,6 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-10 (P11 review of the owned tree; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-10, PARTIAL — A-12 and A-24 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes); never on a VPS
+> **Covers code as of:** 2026-12-10 (P11 review of the owned tree, then the P11b CSP inline-code move; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-10, PARTIAL — A-12 and A-24 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes); never on a VPS
 > **Product code last changed:** 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
@@ -34,7 +34,8 @@ the rebuild retired `vendor/` and `patches/`). P11 read five surfaces S8 never h
 the service worker, CSP + inline code, clipboard + QR, and what reaches a server. It added
 **A-24 … A-33** (*Added by the P11 review*, below), **closed A-11** (its subject no longer exists),
 **built A-12**, and finished **A-8** (`'unsafe-eval'` is gone, proved by the golden harness under
-the production header). **We do not write wallet cryptography**: A-24 is a finding in the crypto and
+the production header). **P11b, the same day, finished it**: no inline code is left in a served
+page, so `'unsafe-inline'` left `script-src` and `style-src` (A-8, *Finished by P11b*). **We do not write wallet cryptography**: A-24 is a finding in the crypto and
 is reported, not rewritten.
 
 > ⚠ **NOTHING IN THIS PRODUCT HAS EVER RUN ON A VPS.** Not one build, deploy, send or receive.
@@ -371,10 +372,10 @@ vendored source rather than read:
 
 | Directive | Verdict | Evidence |
 |---|---|---|
-| `script-src 'unsafe-inline'` | **Required. Cannot be removed.** | `index.html` carries **144 inline event handlers** (`onerror=`/`onload=` on every asset it loads) |
+| `script-src 'unsafe-inline'` | S8: required, cannot be removed. **Removed by P11b (2026-12-10)** | `index.html` carried **144 inline event handlers** (`onerror=`/`onload=` on every asset it loads; P11 counted 148) and 3 inline scripts; they are now one listener and three files (addendum below) |
 | `script-src 'unsafe-eval'` | **Required today, and wider than it needs to be** | There is **no `eval()` and no `Function("…")` anywhere in the tree**. The only caller is `WebAssembly.instantiate` in the five emscripten wrappers — which is precisely what `'wasm-unsafe-eval'` exists for |
 | `connect-src *` | **Required** | The visitor chooses their own Grin node URL; restricting it breaks the point of a self-custodial wallet |
-| `style-src 'unsafe-inline'` | Required | inline style attributes throughout |
+| `style-src 'unsafe-inline'` | S8: required. **Removed by P11b (2026-12-10)** | S8 read "inline style attributes throughout"; P11 measured 0 `style=` in the markup. What needed it were the `<style>` blocks (index and error pages) and two `style=` attributes scripts write at run time; all moved (addendum below) |
 | `img-src data:` | Required | QR rendering |
 
 So the one genuine narrowing available is `'unsafe-eval'` → `'wasm-unsafe-eval'`.
@@ -405,6 +406,56 @@ application** and must not be described as such. Its load-bearing job is `defaul
 > Chromium is the only engine golden drives, so a Firefox and a Safari boot + sign under this
 > policy are owed (acceptance item 3). Moving the inline code out, so that `'unsafe-inline'` can
 > go, is its own part (plan § P11b).
+
+> **Finished by P11b (2026-12-10): `'unsafe-inline'` is removed from `script-src` and
+> `style-src`.** The policy `052_lib_nginx.sh` writes is now `default-src 'self'; connect-src *;
+> style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none';
+> base-uri 'self'; form-action 'self'; frame-ancestors 'self'`.
+>
+> *The move.* `index.html`'s three inline scripts and two stylesheets (one inside `<noscript>`)
+> are `scripts/boot.js`, `boot_loading_text.js`, `boot_globals.js`, `styles/boot.css` and
+> `noscript.css`; the error pages' blocks are `scripts/error_boot.js`, `error_heading.js`,
+> `error_message.js`, `error_globals.js`, `error_maintenance.js`, `styles/error_page.css` and
+> `error_page_overrides.css`. Build-time values stay rendered: a file that needs them is a template
+> (like the workers), and each error page's text in every language travels in a
+> `<script type="application/json" class="pageText">` block, which the CSP does not govern. The 148
+> handlers (`onerror` on 125 elements, `onload` on 23 of them, each calling
+> `processLoadingError`) are `data-loading-check` attributes read by one capture-phase listener,
+> `scripts/loading_check.js`, loaded right after `boot.js`: the same elements, events, calls and
+> order (compared element by element on the built page). The two run-time `style=` attributes
+> (`language.js`, a raw-data span; `unlocked.js`, a wallet button's colour) are a class and a
+> CSSOM write. The built site has 0 inline scripts, 0 handlers, 0 `<style>` and 0 `style=` in
+> `index.html` and every error page.
+>
+> *The proof.* Golden now appends a `report-uri` to the served policy, so it sees a violation in
+> the web workers and the service worker too (an `eval` added to either is RED; under P11 it ran
+> GREEN), and it loads all 10 error pages under the production headers at a URL that failed, the
+> way nginx's `error_page` serves them. Under the tightened policy: hosted and standalone ×
+> mainnet and testnet GREEN, **0 violations** in the page, the workers, the service worker and the
+> error pages. Controls, each RED: an `onload=` put back, an inline `<style>`, an inline `<script>`,
+> a `<style>` in `404.html`, an `eval` in the slate worker, an `eval` in the service worker. Golden
+> does not drive the screens that write the two run-time attributes, so a probe did: on the old
+> build each raised a `style-src-attr` violation under a policy without `style-src
+> 'unsafe-inline'`, on the new build neither did, and the button's colour and the span's `word-break` came
+> out as the old markup asked for. A missing script or stylesheet still
+> ends in the same "Loading Error" message as before. Every moved byte of the oracle is explained
+> by a compare tool, and the error pages' text lookup equals the old per-language switches in all
+> 224 page × language × app/site cases.
+>
+> *What it leaves.* A failure to load `boot.js` or `loading_check.js` themselves cannot be
+> reported (the listener is not there yet): the page stays on its spinner. That is new, since
+> inline code could not fail to load, and accepted: those two files are the first the page asks
+> for, and nothing could report their absence without inline code. Browsers without
+> `addEventListener` (IE 8 and older) lose the loading-error message.
+>
+> **The honest summary changes.** Script now runs only from files this origin serves: markup that
+> reaches the page can no longer run script through an inline `<script>`, an `on…=` attribute or a
+> `javascript:` URL, nor restyle it, so this CSP is now real containment for **injected markup**.
+> It is still not containment for **code that runs**: `connect-src *` stays (the visitor picks their
+> own node), so a bug in a built file or a poisoned file on the server can send what the page holds,
+> the unlocked seed included, to any host. The integrity of the code rests on `script-src 'self'`
+> and the build manifest Status re-verifies (A-12), not on the CSP. Firefox and Safari under this
+> policy are still owed (acceptance item 3).
 
 ---
 
@@ -1136,11 +1187,13 @@ cookie notice.
 2. **That the security headers are on the wire** — on `/`, on an asset response, and on
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
 3. **That the production CSP does not break the wallet in Firefox and Safari.** `'unsafe-eval'`
-   is already gone (A-8, P11), and golden proves Chromium boots, unlocks and signs under the
-   policy with 0 violations **in the page**. Golden does not see a violation raised inside a web
-   worker or the service worker: an `eval` added to either was blocked and still ran GREEN. Firefox
-   and Safari have never run it: in each, boot, unlock, build and sign a slate, and check the
-   console for a CSP report, the workers' consoles included.
+   and `'unsafe-inline'` are gone (A-8, P11 and P11b), and golden proves Chromium boots, unlocks
+   and signs under the policy with 0 violations in the page, the workers and the service worker,
+   and loads every error page with none. Firefox and Safari have never run it: in each, boot,
+   unlock, build and sign a slate, open a 404 and the 503 page, and check the console for a CSP
+   report, the workers' consoles included. Also force a loading error (block one script in the
+   developer tools' network panel and reload): the "Loading Error" message must appear, which is
+   the capture-phase listener working in that engine.
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's

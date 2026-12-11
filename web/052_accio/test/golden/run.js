@@ -100,7 +100,15 @@ const MIME = {
 // or it tests a page nobody receives. A run fails on any CSP violation
 // (cspChecks), which is what makes tightening the policy a golden-gated change.
 // ACCIO_GOLDEN_NGINX_LIB points at another copy of the lib (negative controls).
+//
+// The served policy is the production one plus `report-uri CSP_REPORT_PATH`, a
+// directive that reports and enforces nothing. The browser sends a report from
+// every context the policy governs, including the web workers and the service
+// worker, which the page-level detectors cannot see; the server collects them.
 const NGINX_LIB = path.resolve(HERE, '../../../../scripts/lib/052_lib_nginx.sh');
+const CSP_REPORT_PATH = '/__golden/csp-report';
+// Reports are sent asynchronously: wait this long before reading them.
+const REPORT_SETTLE_MS = 1500;
 const SITE_HEADER_NAMES = ['X-Content-Type-Options', 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy'];
 function siteHeaders() {
 	const lib = fs.readFileSync(process.env.ACCIO_GOLDEN_NGINX_LIB || NGINX_LIB, 'utf8');
@@ -113,32 +121,79 @@ function siteHeaders() {
 		if (found.length !== 1) throw new Error(`052_lib_nginx.sh headers snippet: ${found.length} ${name} lines, expected 1`);
 		out[name] = found[0][1];
 	}
+	if (/(^|;)\s*report-(uri|to)\b/.test(out['Content-Security-Policy'])) throw new Error('052_lib_nginx.sh: the CSP already reports somewhere; the harness adds its own report-uri');
 	return out;
 }
+
+// The site's origin as the build wrote it, from the oracle's inputs. The error
+// pages carry <base href="<origin>/errors/">.
+function snapOrigin() {
+	const env = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8');
+	const d = env.match(/^SNAP_DOMAIN=(\S+)$/m), h = env.match(/^SNAP_HTTPS=(\S+)$/m);
+	if (!d || !h) throw new Error('oracle/inputs.env has no SNAP_DOMAIN / SNAP_HTTPS');
+	return (h[1] === 'on' ? 'https://' : 'http://') + d[1];
+}
+
+// ERROR_PATH/<page> answers with errors/<page>, the way nginx's error_page
+// serves one at whatever URL failed. Its <base href> names the production
+// origin, so it is pointed at this server instead (the one substitution the
+// harness makes in a page): on the box the two are the same origin, and
+// base-uri 'self' would otherwise block the base and the test would load the
+// page's assets through a different path than production does.
+const ERROR_PATH = '/__golden/no-such-page/';
 
 function startServer(root) {
 	const rootAbs = path.resolve(root);
 	const SITE_HEADERS = siteHeaders();
+	SITE_HEADERS['Content-Security-Policy'] += '; report-uri ' + CSP_REPORT_PATH;
+	const origin = snapOrigin();
 	const server = http.createServer((req, res) => {
 		let p;
 		try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
+		if (req.method === 'POST' && p === CSP_REPORT_PATH) {
+			let body = '';
+			req.on('data', (d) => { if (body.length < 65536) body += d; });
+			req.on('end', () => {
+				let r;
+				try { r = JSON.parse(body)['csp-report'] || {}; } catch { r = { 'violated-directive': 'unparseable report: ' + body.slice(0, 200) }; }
+				server.cspReports.push(`${r['effective-directive'] || r['violated-directive'] || '?'} (report) ${r['blocked-uri'] || ''} at ${r['source-file'] || r['document-uri'] || '?'}:${r['line-number'] || 0}`.replace(/ +/g, ' '));
+				res.writeHead(204).end();
+			});
+			return;
+		}
+		let status = 200, rebase = false;
+		if (p.startsWith(ERROR_PATH)) {
+			const name = p.slice(ERROR_PATH.length);
+			if (!/^[a-z0-9_]+\.html$/.test(name)) { res.writeHead(400).end(); return; }
+			p = '/errors/' + name;
+			status = /^\d{3}\.html$/.test(name) ? Number(name.slice(0, 3)) : 200;
+			rebase = true;
+		}
 		if (p.endsWith('/')) p += 'index.html';
 		const file = path.resolve(rootAbs, '.' + p);
 		if (file !== rootAbs && !file.startsWith(rootAbs + path.sep)) { res.writeHead(403).end(); return; }
 		fs.readFile(file, (err, data) => {
 			if (err) { server.misses.add(p); res.writeHead(404).end(); return; }
+			if (rebase && data.length) {
+				const from = `<base href="${origin}/errors/">`;
+				const text = data.toString('utf8');
+				if (text.split(from).length !== 2) { res.writeHead(500).end(); server.misses.add(p + ' (no single ' + from + ')'); return; }
+				data = Buffer.from(text.replace(from, `<base href="http://127.0.0.1:${server.address().port}/errors/">`), 'utf8');
+			}
 			const headers = { ...SITE_HEADERS, 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' };
 			// The worker lives in /scripts/ but registers for scope "/", which a
 			// browser refuses without this header. Upstream sent it from PHP at
 			// request time; a prerendered site needs the web server to send it.
 			if (p === '/scripts/service_worker.js') headers['Service-Worker-Allowed'] = '/';
-			res.writeHead(200, headers);
+			res.writeHead(status, headers);
 			res.end(data);
 		});
 	});
 	// Paths the page asked for and the build does not contain. Printed after
 	// each run: a new entry means a reference now points at nothing.
 	server.misses = new Set();
+	// CSP reports received and not yet read (drainReports).
+	server.cspReports = [];
 	return new Promise((resolve, reject) => {
 		server.once('error', reject);
 		server.listen(0, '127.0.0.1', () => resolve(server));
@@ -253,9 +308,10 @@ const FIRST_VISIT_SHIM = `(() => { try {
 	}
 } catch (e) { /* opaque origin (about:blank) */ } })();`;
 
-// Every securitypolicyviolation in the document, for cspChecks. DevTools'
-// Audits issues see the whole session (both documents across the service
-// worker's reload); this second record is read from the final document.
+// Every securitypolicyviolation the document raises, read back after the
+// probes (cspChecks). This listener and DevTools' Audits issues watch the page
+// only; a violation inside a worker reaches the harness as a report
+// (CSP_REPORT_PATH).
 const CSP_SHIM = `(() => { try {
 	const seen = [];
 	Object.defineProperty(globalThis, '__goldenCsp', { value: seen, configurable: false });
@@ -287,36 +343,62 @@ const DIAG_EXPR = `(() => {
 	};
 })()`;
 
-async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
+// A browser context with one blank tab, attached, its CSP and exception
+// detectors on. Every listener filters on the tab's session.
+async function openTab(cdp, shims) {
 	const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
 	const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
 	const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-	const external = new Set();
-	const exceptions = [];
-	const csp = new Set();
+	const tab = { browserContextId, targetId, sessionId, external: new Set(), exceptions: [], csp: new Set() };
 	cdp.on((m) => {
 		if (m.sessionId !== sessionId) return;
 		if (m.method === 'Audits.issueAdded' && m.params.issue.code === 'ContentSecurityPolicyIssue') {
 			const d = m.params.issue.details.contentSecurityPolicyIssueDetails || {};
 			const at = d.sourceCodeLocation ? ` at ${d.sourceCodeLocation.url}:${d.sourceCodeLocation.lineNumber + 1}` : '';
-			csp.add(`${d.violatedDirective || '?'} (${d.contentSecurityPolicyViolationType || '?'}) ${d.blockedURL || ''}${at}`.replace(/ +/g, ' '));
+			tab.csp.add(`${d.violatedDirective || '?'} (${d.contentSecurityPolicyViolationType || '?'}) ${d.blockedURL || ''}${at}`.replace(/ +/g, ' '));
 		}
 		if (m.method === 'Network.requestWillBeSent') {
-			try { const u = new URL(m.params.request.url); if (!['127.0.0.1', ''].includes(u.hostname) && /^https?:|^wss?:/.test(u.protocol)) external.add(u.hostname); } catch { /* data: etc */ }
+			try { const u = new URL(m.params.request.url); if (!['127.0.0.1', ''].includes(u.hostname) && /^https?:|^wss?:/.test(u.protocol)) tab.external.add(u.hostname); } catch { /* data: etc */ }
 		} else if (m.method === 'Runtime.exceptionThrown') {
-			exceptions.push((m.params.exceptionDetails.exception && m.params.exceptionDetails.exception.description || m.params.exceptionDetails.text || '').split('\n')[0]);
+			tab.exceptions.push((m.params.exceptionDetails.exception && m.params.exceptionDetails.exception.description || m.params.exceptionDetails.text || '').split('\n')[0]);
 		}
 	});
 	await cdp.send('Page.enable', {}, sessionId);
 	await cdp.send('Runtime.enable', {}, sessionId);
 	await cdp.send('Network.enable', {}, sessionId);
 	await cdp.send('Audits.enable', {}, sessionId);
-	await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: RNG_SHIM + FIRST_VISIT_SHIM + CSP_SHIM }, sessionId);
+	await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: shims }, sessionId);
+	return tab;
+}
+
+async function closeTab(cdp, tab) {
+	await cdp.send('Target.closeTarget', { targetId: tab.targetId }).catch(() => {});
+	await cdp.send('Target.disposeBrowserContext', { browserContextId: tab.browserContextId }).catch(() => {});
+}
+
+// The shim's record from the current document, into tab.csp.
+async function readShim(cdp, tab) {
+	const ev = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify(globalThis.__goldenCsp || [])', returnByValue: true }, tab.sessionId).catch(() => null);
+	for (const v of JSON.parse((ev && ev.result && ev.result.value) || '[]')) tab.csp.add(v);
+}
+
+// The reports the server holds, after REPORT_SETTLE_MS, into tab.csp.
+async function drainReports(server, tab) {
+	if (!server) return;
+	await new Promise((r) => setTimeout(r, REPORT_SETTLE_MS));
+	for (const v of server.cspReports.splice(0)) tab.csp.add(v);
+}
+
+async function probeNet(cdp, baseUrl, net, probesSrc, missesOf, server) {
+	const tab = await openTab(cdp, RNG_SHIM + FIRST_VISIT_SHIM + CSP_SHIM);
+	const { sessionId, external, exceptions, csp } = tab;
 	const q = net === 'testnet' ? '?Override+Network+Type=Testnet' : '';
 	await cdp.send('Page.navigate', { url: `${baseUrl}${q}` }, sessionId);
 
-	// The app reloads itself once the first service worker takes control, so
-	// "ready" only counts once it has held with no navigation for SETTLE_MS.
+	// The app does not reload when the service worker takes control (only on
+	// a back/forward-cache restore, or after the user accepts an update), but
+	// "ready" still counts only once it has held with no top-level navigation
+	// for SETTLE_MS, so a navigation during boot cannot be probed half-way.
 	let lastNav = Date.now();
 	cdp.on((m) => {
 		if (m.sessionId === sessionId && m.method === 'Page.frameNavigated' && !m.params.frame.parentId) lastNav = Date.now();
@@ -327,7 +409,9 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
 		if (r && r.result && r.result.value === true && Date.now() - lastNav >= SETTLE_MS) break;
 		if (Date.now() - t0 > BOOT_TIMEOUT_MS) {
 			const why = await cdp.send('Runtime.evaluate', { expression: DIAG_EXPR, returnByValue: true }, sessionId).catch((e) => ({ result: { value: String(e) } }));
-			throw new Error(`${net}: wallet did not boot within ${BOOT_TIMEOUT_MS / 1000} s.\n  state: ${JSON.stringify(why.result && why.result.value)}\n  page exceptions: ${exceptions.slice(0, 5).join(' | ') || 'none'}\n  404s: ${[...missesOf()].join(', ') || 'none'}`);
+			await readShim(cdp, tab);
+			await drainReports(server, tab);
+			throw new Error(`${net}: wallet did not boot within ${BOOT_TIMEOUT_MS / 1000} s.\n  state: ${JSON.stringify(why.result && why.result.value)}\n  page exceptions: ${exceptions.slice(0, 5).join(' | ') || 'none'}\n  404s: ${[...missesOf()].join(', ') || 'none'}\n  CSP violations: ${[...csp].sort().join('\n    ') || 'none'}`);
 		}
 		await new Promise((r2) => setTimeout(r2, 500));
 	}
@@ -343,11 +427,90 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf) {
 	if (res.exceptionDetails) {
 		throw new Error(`${net}: probes threw: ${(res.exceptionDetails.exception && res.exceptionDetails.exception.description) || res.exceptionDetails.text}`);
 	}
-	const ev = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify(globalThis.__goldenCsp || [])', returnByValue: true }, sessionId).catch(() => null);
-	for (const v of JSON.parse((ev && ev.result && ev.result.value) || '[]')) csp.add(v);
-	await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
-	await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+	await readShim(cdp, tab);
+	await drainReports(server, tab);
+	await closeTab(cdp, tab);
 	return { values: res.result.value, external: [...external].sort(), exceptions, csp: [...csp].sort(), bootMs: Date.now() - t0 };
+}
+
+// What an error page must have done once loaded: its scripts ran to the end
+// (FILES and Language defined, the readystatechange handler took "loading" off
+// the body) and it shows its own heading.
+const ERROR_PAGE_EXPR = `(() => {
+	const t = (f) => { try { return f(); } catch (e) { return 'throws: ' + String(e).slice(0, 80); } };
+	return {
+		readyState: document.readyState,
+		files: t(() => typeof FILES), language: t(() => typeof Language),
+		body_loading: t(() => document.body.classList.contains('loading')),
+		heading: t(() => document.querySelector('aside.message h2').textContent.trim()),
+		title: document.title,
+	};
+})()`;
+
+// Every error page the build publishes, loaded as nginx serves one (at the
+// URL that failed, under the same headers), in a context of its own so the
+// wallet's service worker does not answer for it. A page must raise no CSP
+// violation and no exception, and must finish its own scripts.
+async function checkErrorPages(cdp, server, siteDir) {
+	const dir = path.join(siteDir, 'errors');
+	const pages = fs.readdirSync(dir).filter((f) => /\.html$/.test(f)).sort();
+	const fails = [];
+	const port = server.address().port;
+	for (const name of pages) {
+		const tab = await openTab(cdp, CSP_SHIM);
+		const empty = fs.statSync(path.join(dir, name)).size === 0;
+		await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}${ERROR_PATH}${name}` }, tab.sessionId);
+		let st = null;
+		const t0 = Date.now();
+		while (Date.now() - t0 < 30000) {
+			const r = await cdp.send('Runtime.evaluate', { expression: ERROR_PAGE_EXPR, returnByValue: true }, tab.sessionId).catch(() => null);
+			st = r && r.result && r.result.value;
+			if (st && st.readyState === 'complete') break;
+			await new Promise((r2) => setTimeout(r2, 250));
+		}
+		await new Promise((r2) => setTimeout(r2, 500));
+		const r = await cdp.send('Runtime.evaluate', { expression: ERROR_PAGE_EXPR, returnByValue: true }, tab.sessionId).catch(() => null);
+		st = (r && r.result && r.result.value) || st;
+		await readShim(cdp, tab);
+		await drainReports(server, tab);
+		await closeTab(cdp, tab);
+		const own = [];
+		if (!st || st.readyState !== 'complete') own.push('did not finish loading');
+		else if (!empty && (st.files !== 'object' || st.language !== 'object' && st.language !== 'function' || st.body_loading !== false || !st.heading)) own.push('its scripts did not run: ' + JSON.stringify(st));
+		for (const v of [...tab.csp].sort()) own.push('csp: ' + v);
+		for (const e of tab.exceptions) own.push('exception: ' + e);
+		console.log(`[errors] ${name}: ${own.length ? 'FAIL' : 'ok'}${empty ? ' (empty page)' : ` — "${st && st.heading}"`}`);
+		for (const f of own) fails.push(`${name}: ${f}`);
+	}
+	return fails;
+}
+
+// A page the service worker caches ("Cache" in FILES: index.html, and the
+// error pages error.html, where a fatal error sends the wallet, and 503.html)
+// is served from that cache when the server cannot be reached, so every script
+// and stylesheet it loads must be cached too, or the cached page opens without
+// its code. Read from the built site: golden's own host is not the one the
+// worker serves from its cache, so a browser run cannot reach that path.
+function precacheChecks(siteDir) {
+	const sw = fs.readFileSync(path.join(siteDir, 'scripts', 'service_worker.js'), 'utf8');
+	const m = sw.match(/^const FILES = (\{[^\n]*\});$/m);
+	if (!m) return ['scripts/service_worker.js: no FILES table'];
+	const files = JSON.parse(m[1]);
+	const fails = [];
+	for (const [key, entry] of Object.entries(files)) {
+		const page = key === './' ? './index.html' : key;
+		if (!entry.Cache || !/\.html$/.test(page)) continue;
+		const html = fs.readFileSync(path.join(siteDir, page), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
+		const dir = path.posix.dirname(page.slice(2));
+		const refs = [...html.matchAll(/<script\b[^>]*?\ssrc="([^"]+)"|<link\b(?=[^>]*\srel="stylesheet")[^>]*?\shref="([^"]+)"/g)].map((r) => r[1] || r[2]);
+		for (const ref of new Set(refs)) {
+			if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue;
+			const target = './' + path.posix.normalize(path.posix.join(dir, ref.split('?')[0]));
+			if (!files[target]) fails.push(`${page.slice(2)} loads ${target.slice(2)}, which is not in FILES`);
+			else if (!files[target].Cache) fails.push(`${page.slice(2)} is cached but loads ${target.slice(2)}, which is not`);
+		}
+	}
+	return fails;
 }
 
 // ── comparison ──────────────────────────────────────────────────────────────
@@ -457,7 +620,7 @@ async function main() {
 		console.log(`browser ${exe}`);
 		let failed = 0;
 		for (const net of NETS) {
-			const r = await probeNet(cdp, base, net, probesSrc, misses);
+			const r = await probeNet(cdp, base, net, probesSrc, misses, server);
 			const fx = path.join(FIXTURES, `${net}.json`);
 			console.log(`\n[${net}] booted in ${(r.bootMs / 1000).toFixed(1)} s; blocked outbound hosts: ${r.external.length ? r.external.join(', ') : 'none'}`);
 			if (misses().size) console.log(`[${net}] 404s: ${[...misses()].join(', ')}`);
@@ -480,6 +643,25 @@ async function main() {
 				for (const line of d) console.log(`  ${line}`);
 			} else {
 				console.log(`[${net}] PASS — every recorded value matches`);
+			}
+		}
+		if (!single) {
+			console.log('');
+			const e = await checkErrorPages(cdp, server, a.site);
+			if (e.length) {
+				failed += e.length;
+				console.log(`[errors] FAIL — ${e.length} problem(s):`);
+				for (const line of e) console.log(`  ${line}`);
+			} else {
+				console.log('[errors] PASS — every error page loads under the production headers with no CSP violation');
+			}
+			const pc = precacheChecks(a.site);
+			if (pc.length) {
+				failed += pc.length;
+				console.log(`[precache] FAIL — ${pc.length} problem(s):`);
+				for (const line of pc) console.log(`  ${line}`);
+			} else {
+				console.log('[precache] PASS — every script and stylesheet a cached page loads is cached too');
 			}
 		}
 		console.log(failed ? '\nGOLDEN: RED' : (a.write ? '\nGOLDEN: fixtures recorded' : '\nGOLDEN: GREEN'));

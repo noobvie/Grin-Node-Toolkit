@@ -7,9 +7,7 @@
 //   lang  the build language — always en-US: language is switched client-side
 //         from scripts/languages.js, so one render serves every visitor
 //   page  the error page being rendered (errors/pages.json), else undefined
-const fs = require("fs");
-const path = require("path");
-const { encodeString: html, escapeString, escapeData, sprintf0F } = require("./php_compat.js");
+const { encodeString: html, escapeString, escapeData, phpJson, sprintf0F } = require("./php_compat.js");
 const { I18n } = require("./i18n.js");
 const { assertJsSafe } = require("./template.js");
 
@@ -34,23 +32,13 @@ const jsT = (ctx, key, args, id) => js(t(ctx, key, args, id), id + " " + JSON.st
 
 const titleCase = (ctx) => (id) => 'document["title"] = "' + jsT(ctx, "Accio", [], id) + '";';
 const loadingCase = (ctx) => (id) => 'loadingDisplayText["innerHTML"] = escapeHtml("' + jsT(ctx, "Loading…", [], id) + '");';
-const pageTitleCase = (ctx) => (id) => 'document["title"] = "' + jsT(ctx, ctx.page.title, [num(ctx.page.title_argument)], id) + '";';
-const pageErrorCase = (ctx) => (id) => 'messageDisplayHeader["innerHTML"] = escapeHtml("' + jsT(ctx, ctx.page.error, [num(ctx.page.error_argument)], id) + '");';
-const messageText = (ctx, key, id) => 'messageDisplayText["innerHTML"] = escapeHtml("' + jsT(ctx, key, [], id) + '");';
 
-// The literal script between the PHP blocks of the maintenance branch, kept
-// byte for byte: an app and a site get different wording.
-const MAINTENANCE_CASE = {
-    before: "\t".repeat(14) + "\n" + "\t".repeat(15) + "// Check if is an app\n" + "\t".repeat(15) + "if(isApp() === true) {\n" +
-        "\t".repeat(15) + "\n" + "\t".repeat(16) + "// Set message display text to language's translation\n" + "\t".repeat(16),
-    middle: "\t".repeat(15) + "}\n" + "\t".repeat(15) + "\n" + "\t".repeat(15) + "// Otherwise\n" + "\t".repeat(15) + "else {\n" +
-        "\t".repeat(15) + "\n" + "\t".repeat(16) + "// Set message display text to language's translation\n" + "\t".repeat(16),
-    after: "\t".repeat(15) + "}\n" + "\t".repeat(14) + "\n" + "\t".repeat(14),
+// One text in every language, keyed by language identifier.
+const perLanguageText = (ctx, key, args) => {
+    const out = {};
+    for (const id of ctx.i18n.order) out[id] = t(ctx, key, args, id);
+    return out;
 };
-const pageMessageCase = (ctx) => (id) => ctx.page.maintenance
-    ? MAINTENANCE_CASE.before + messageText(ctx, "This app is currently down for maintenance.", id) +
-      MAINTENANCE_CASE.middle + messageText(ctx, "This site is currently down for maintenance.", id) + MAINTENANCE_CASE.after
-    : messageText(ctx, ctx.page.message, id);
 
 const na = (ctx) => '<li><span class="translatable" data-text="' + html("N/A") + '">' + html(t(ctx, "N/A")) + "</span></li>";
 
@@ -75,9 +63,6 @@ const F = {
 
     title_cases: (ctx) => perLanguage(ctx, titleCase(ctx)),
     loading_cases: (ctx) => perLanguage(ctx, loadingCase(ctx)),
-    page_title_cases: (ctx) => perLanguage(ctx, pageTitleCase(ctx)),
-    page_error_cases: (ctx) => perLanguage(ctx, pageErrorCase(ctx)),
-    page_message_cases: (ctx) => perLanguage(ctx, pageMessageCase(ctx)),
 
     // <meta> copyright pair: "<COPYRIGHT_YEAR>–<year>" once the build year is past COPYRIGHT_YEAR.
     copyright_meta(ctx) {
@@ -149,8 +134,33 @@ const F = {
     page_title_text: (ctx) => html(t(ctx, ctx.page.title, [num(ctx.page.title_argument)])),
     page_error_text: (ctx) => html(t(ctx, ctx.page.error, [num(ctx.page.error_argument)])),
     page_message_text: (ctx) => html(t(ctx, ctx.page.message)),
-    // The maintenance page's extra script (an app and a site word it differently).
-    maintenance_script: (ctx) => (ctx.page.maintenance ? fs.readFileSync(path.join(ctx.srcDir, "errors/_maintenance.html"), "utf8") : ""),
+    // The page's texts for scripts/error_boot.js, error_heading.js and
+    // error_message.js, as the JSON of a <script type="application/json">
+    // block: phpJson writes "/" as "\/" and "<" before "!--" or "script" as
+    // <, so no value can end or re-open the element. The maintenance page
+    // carries an app's wording beside a site's.
+    page_text_json(ctx) {
+        const p = ctx.page;
+        const text = {
+            title: perLanguageText(ctx, p.title, [num(p.title_argument)]),
+            error: perLanguageText(ctx, p.error, [num(p.error_argument)]),
+        };
+        if (p.maintenance) {
+            text.message = perLanguageText(ctx, "This site is currently down for maintenance.", []);
+            text.app_message = perLanguageText(ctx, "This app is currently down for maintenance.", []);
+        } else {
+            text.message = perLanguageText(ctx, p.message, []);
+        }
+        return phpJson(text);
+    },
+    // The maintenance page's extra script, which rewrites the message once the
+    // page's scripts have loaded (an app and a site word it differently).
+    maintenance_script(ctx) {
+        if (!ctx.page.maintenance) return "";
+        const p = "./scripts/error_maintenance.js";
+        return '<!--\n\t\n\t--><script src=".' + html(ctx.res.resource(p)) + '" integrity="' + html(ctx.res.integrity(p)) +
+            '" type="application/javascript" charset="UTF-8"></script><!--\n\t\n\t-->';
+    },
 };
 
 const HOST_EXPR = '"http" + ((location["protocol"] === "https:") ? "s" : "") + "://" + location["hostname"]';

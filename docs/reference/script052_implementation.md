@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-10 — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -62,7 +62,9 @@ No change to this product may break these.
   `src/` and touch nothing else. A new file needs a `files` entry in `src/site.json`
   (`versioned`/`cache`/`sri`); a file with `{{` tags must be listed in `templates` or the build
   fails. A version is a decimal integer, because `scripts/service_worker.js` compares it with
-  `toFixed()` — never hex.
+  `toFixed()` — never hex. A page with `cache` true (`index.html`, `errors/error.html`,
+  `errors/503.html`) is served from the service worker's cache when the server cannot be reached,
+  so every script and stylesheet it loads needs `cache` true too (golden's precache check).
 - **The build is offline and dependency-free** — `build/test/offline.test.js` fails on any
   network module, `child_process`, `fetch(` or `eval`.
 - **`src/** -text`** (`web/052_accio/.gitattributes`): `scripts/bignumber.js-9.1.1.js` holds CR
@@ -102,9 +104,14 @@ No change to this product may break these.
   `scripts/lib/052_lib_nginx.sh` (one line each of X-Content-Type-Options, COOP, COEP and CSP;
   `ACCIO_GOLDEN_NGINX_LIB` points it elsewhere) and fails on any CSP violation the page raises, so a
   policy edit is tested on the next run. `'unsafe-eval'` is not listed: only `'wasm-unsafe-eval'` is
-  needed. **Limit:** golden attaches to the page only. A violation inside a web worker or the service
-  worker is blocked but not reported, so one the worker's code swallows passes GREEN; a policy change
-  that touches what workers load needs its own check.
+  needed, and `'unsafe-inline'` is in neither `script-src` nor `style-src`. Golden also appends a
+  `report-uri` of its own, so a violation in a web worker or the service worker fails the run, and it
+  loads every error page the way nginx's `error_page` serves one, under the same headers.
+- **No inline code in a served page.** No inline `<script>` (a `type="application/json"` data
+  block is data, not script), no `on…=` handler, no `<style>`, no `style=` in markup — including
+  markup a script builds at run time (`$("<x style=…>")`, `innerHTML`): set a style through the
+  CSSOM (`.css()`, `el.style`) or a class instead. An element that loads during boot carries
+  `data-loading-check` instead of a handler. Golden fails on any of them.
 - **Nothing but the build writes under the served site dir.** Status re-verifies every file against
   the build manifest both ways (`accio_verify_deployed`, audit A-12), so anything else that writes
   there (a certbot webroot, a cache) reads as tampering.
@@ -135,7 +142,8 @@ empty list fails the build).
 | Templates | Listed in `src/site.json` → `templates`. Grammar `{{source.escape "arg"}}` (arg is a JSON string); sources `t dt res sri const lang server json frag page`, escapes `html js data raw` (`raw` only for `json`/`frag`/`server`); `{{!-- … --}}` is a comment. Unknown tags and stray `{{` fail the build — `build/lib/template.js` |
 | Resource table | `src/site.json` → `files`: `{versioned, cache, sri}` per path — `build/lib/resources.js`. A plain file's version = first 48 bits of sha256(bytes); a template's = a hash of the whole `src/` tree, the renderer's own code (`build.js` + `lib/`) and the build inputs (two workers embed the table, so a template cannot hash its own output; the renderer is in it because a change there alone can change a template's bytes) |
 | Translations | `src/i18n/<id>.json`, branded — `build/lib/i18n.js` (lookup with en-US fallback, PHP `vsprintf` subset) |
-| Generated snippets | `build/lib/fragments.js` — language buttons, currency options, error-page arguments, the maintenance script (`errors/_maintenance.html`) |
+| Generated snippets | `build/lib/fragments.js` — language buttons, currency options, error-page arguments, each error page's text in every language (`page_text_json`, the page's `<script type="application/json" class="pageText">` block, read by `scripts/error_boot.js`), and the 503 page's `<script>` tag for `scripts/error_maintenance.js` |
+| No inline code | A served page carries no inline script, event handler, `<style>` or `style=` attribute (the CSP allows none). Code a page needs is a file under `scripts/` or `styles/` with a `files` entry; a file that needs build-time values is a template (no SRI, a `treeKey` version, like the workers), per-page values travel in a JSON data block. A loading failure is reported by `scripts/loading_check.js`, loaded right after `scripts/boot.js`: an element with `data-loading-check="error"` (or `"error load"`) gets the call its old `onerror` / `onload` made |
 | Error pages | `src/errors/_layout.html` rendered once per entry in `src/errors/pages.json`; the generic error page is the 404 page |
 | Standalone | `build/lib/standalone.js` — the inlining phases ported from the bash build |
 | PHP-compatible escapes | `build/lib/php_compat.js` — `htmlspecialchars` + backtick, PHP `json_encode` (`\/`, lowercase `\uXXXX`), byte-order sort; test vectors recorded from PHP 8.4 in `build/test/vectors/` |
@@ -480,7 +488,7 @@ Seven phases, and the order is not free:
 | A | strip the head links that only make sense on a served site | 7 line patterns (markup, not assets) |
 | B | images → `data:` URIs in `index.html` | `(src\|href)="\./…"` |
 | C | shaders / model / WASM → `data:` URIs in the `.js` that loads them | `"." + getResource(…)` |
-| D | fonts → `data:` URIs in the rendered `.css` | `url("…")`, resolved per stylesheet |
+| D | fonts and images → `data:` URIs in the rendered `.css` | `url("…")`, resolved per stylesheet |
 | E | the workers' `importScripts()` → the imported file's text | `importScripts("…");` |
 | F | workers → `<script type="javascript/worker">` + a Blob URL rewrite | `scripts/*_worker.js` |
 | G+H | stylesheets and scripts → `<style>` / `<script>` in the page | `<link href>` / `<script src>` |
@@ -802,12 +810,12 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
      (audit A-26). `test/golden/run.js` sends the same header, so the tests boot the same way.
    - **CSP is upstream's plus four directives** (`object-src`, `base-uri`, `form-action`,
      `frame-ancestors`, which do not fall back to `default-src`) and the `'wasm-unsafe-eval'`
-     token; `'unsafe-eval'` is gone (2026-12-10, golden-proven) and `connect-src *` is kept. The
-     reasoning lives once, as a comment inside the generated snippet, so the operator reading the
-     file on the box sees it. Each loose directive is load-bearing: `'wasm-unsafe-eval'` is how the
-     WASM crypto instantiates, `'unsafe-inline'` is what the page's inline scripts and handlers need, and `connect-src *` is the
-     visitor pointing the wallet at their own node — the one thing a self-custodial wallet is
-     for. Tightening it is a question to answer with the wallet in front of you (see *The CSP, answered against the source*).
+     token; `'unsafe-eval'` and `'unsafe-inline'` are gone (2026-12-10, golden-proven) and
+     `connect-src *` is kept. The reasoning lives once, as a comment inside the generated snippet,
+     so the operator reading the file on the box sees it. The two loose directives left are
+     load-bearing: `'wasm-unsafe-eval'` is how the WASM crypto instantiates, and `connect-src *` is
+     the visitor pointing the wallet at their own node — the one thing a self-custodial wallet is
+     for (see *The CSP, answered against the source*).
    - **HSTS drops `includeSubDomains` and `preload`**, unlike upstream. Upstream owns its whole
      apex; this toolkit does not — the same box routinely serves `api.`, `testapi.`, `scan.`
      and a pool vhost, and an operator deploying Accio at an apex would be forcing HTTPS onto
@@ -1379,16 +1387,42 @@ whole SSRF story from "our regex is right" into "the kernel will not carry the p
 
 ### The CSP, answered against the source
 
-`'unsafe-inline'` in script-src is **required** — `index.html` carries 3 inline scripts and 148
-inline event handlers (measured 2026-12-10). `connect-src *` is **required** — the visitor picks
-their own node. `'unsafe-eval'` **is gone** (2026-12-10): there is no `eval()` and no
+The policy, as `052_lib_nginx.sh` writes it (2026-12-10):
+
+```
+default-src 'self'; connect-src *; style-src 'self'; script-src 'self' 'wasm-unsafe-eval';
+img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+```
+
+**`'unsafe-inline'` is gone from `script-src` and `style-src`.** The built `index.html` and the
+eight error pages carry 0 inline scripts, 0 event handlers, 0 `<style>` blocks and 0 `style=`
+attributes (measured on the build, 2026-12-10; before, `index.html` had 3 inline scripts, 148
+handlers and 2 style blocks, each error page 4–5 scripts and 3 style blocks). The code is in 13
+files under `scripts/` and `styles/`; the handlers are one capture-phase listener
+(`scripts/loading_check.js`) that makes the same call for the same 125 elements; the error pages'
+text is a JSON data block, which is data, not script. Two `style=` attributes that scripts wrote at
+run time became a class (`language.js` → `span.rawDataArgument` in `common.css`) and a CSSOM write
+(`unlocked.js`, a wallet button's colour). **`'unsafe-eval'` is gone** too: there is no `eval()` and no
 `Function("…")` in the tree, the only caller was `WebAssembly.instantiate` in the four emscripten
-wrappers, and `'wasm-unsafe-eval'` covers it. Golden serves the production policy and fails on any
-violation; the evidence and the controls are in audit A-8. Browsers older than that token (Chrome 97,
-Firefox 102, Safari 16) can no longer run the crypto, and Firefox and Safari themselves are owed a
-boot + sign (audit acceptance item 3). Moving the inline code out, so that `'unsafe-inline'` can go,
-is its own piece of work. And the honest summary: with `'unsafe-inline'` and `connect-src *` both structurally
-required, this CSP is **not** XSS containment for this app and must not be described as one.
+wrappers, and `'wasm-unsafe-eval'` covers it. Golden serves this policy and fails on any violation
+in the page, a worker, the service worker or an error page; the evidence and the controls are in
+audit A-8. Browsers older than `'wasm-unsafe-eval'` (Chrome 97, Firefox 102, Safari 16) cannot run
+the crypto, and Firefox and Safari themselves are owed a boot + sign (audit acceptance item 3).
+
+**What this CSP now does.** Script runs only from files this origin serves, and only as files:
+markup that reaches the page (a translated string, a node's answer, a slate field written into
+`innerHTML`) can no longer run script through an inline `<script>`, an `on…=` attribute or a
+`javascript:` URL, and cannot restyle the page with a `<style>` or a `style=` attribute. Every
+same-origin URL is a built file or a gateway route, and the one route that relays a stranger's
+bytes, `/tor/`, answers a GET (which is what `<script src>` sends) with 405 (audit, *Passing items*). `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'self'`
+close the plugin, `<base>`, form and framing routes.
+
+**What `connect-src *` still leaves open.** Any code that does run in the page — a bug in a
+built file, or a poisoned file on the server — may send what it reads (the seed, once unlocked) to
+any host with `fetch`, `XMLHttpRequest` or a WebSocket. That cannot be narrowed: the visitor
+points the wallet at a node of their own choosing. So the CSP keeps **foreign** code out; it does
+not stop the wallet's own code from talking. Integrity of that code rests on `script-src 'self'`,
+and the build manifest Status re-verifies (audit A-12), not on the CSP.
 
 ---
 
@@ -1417,7 +1451,7 @@ The swap is two renames, not an atomic one: a failed publish puts `<outdir>.prev
 
 Post-conditions before publishing: `index.html` non-empty; the file count equals the renderer's
 rendered + copied; **no** path from `src/site.json` → `build_only` (`site.json`, `i18n/`,
-`errors/pages.json`, `errors/_layout.html`, `errors/_maintenance.html`) reached it. When
+`errors/pages.json`, `errors/_layout.html`) reached it. When
 `/opt/grin/accio-<net>/standalone/current.html` exists, the standalone artefact is rebuilt right after.
 
 **A box that ran the PHP-era build** needs nothing by hand: Install / deploy (or key `2`) offers
@@ -2094,8 +2128,8 @@ those classes (2026-12-05).
 `styles/check_for_updates.css`, its notice bar and its always-hidden setting row), the
 maintenance notice (`scripts/maintenance_notification.js`, its stylesheet and `<section>`, the
 `MAINTENANCE_START_TIME` constant, two translation keys — it could never show, the constant was
-pinned to 1970; the nginx 503 page, `errors/_maintenance.html`, is a different thing and
-stays), and the add-on store / mobile-app release links in `Application.setVerifySource()`.
+pinned to 1970; the nginx 503 page, `errors/503.html` with `scripts/error_maintenance.js`, is a different
+thing and stays), and the add-on store / mobile-app release links in `Application.setVerifySource()`.
 
 **Not a leaf, kept: `scripts/extension.js`.** Its name says browser extension, but
 `Extension.initialize()` is also what processes `?Request=Start Transaction&Recipient
@@ -2464,11 +2498,11 @@ not have made. As ever: **nothing here has run on a VPS.**
 
 - **Look at the unlocked screen.** The whole flip depends on `main > div.unlocked > div > div > div`
   being the one rule that paints both content panels. Read from source; never rendered.
-- **Tab through it.** `:focus { outline: none !important }` is upstream's, in the inline `<style>`,
+- **Tab through it.** `:focus { outline: none !important }` is upstream's, in `styles/boot.css`,
   so every focus ring here is a `box-shadow`. If one group was missed, that control has no visible
   focus state at all.
 - **Open a message dialog** (send confirmation, or a seed phrase). Its container, its `h2` and its
-  `p` are styled in `index.html`'s inline `<style>`, not in `message.css` — a different override
+  `p` are styled in `styles/boot.css`, not in `message.css` — a different override
   path from everything else, and the screen where a seed is read.
 - **Force a 404 and a 503.** That is the only way to confirm the `errors/template.php` link
   resolves; the leading-dot idiom is upstream's, but ours is the first line to use it for a file

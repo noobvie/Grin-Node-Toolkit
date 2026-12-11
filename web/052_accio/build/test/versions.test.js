@@ -13,10 +13,11 @@ const BUILD = path.resolve(__dirname, "..");
 const SRC = path.resolve(BUILD, "../src");
 const INPUTS = ["--src", SRC, "--domain", "accio.example.com", "--https", "--year", "2026"];
 
-// The FILES table entry's version for one path, from a built index.html.
+// The FILES table entry's version for one path, from a built scripts/boot_globals.js
+// (the page's FILES table).
 function versionIn(outDir, file) {
-    const html = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
-    const m = html.match(new RegExp('"' + file.replace(/[./]/g, (c) => "\\" + (c === "/" ? "\\/" : c)) + '":\\{"Version":(\\d+)'));
+    const js = fs.readFileSync(path.join(outDir, "scripts/boot_globals.js"), "utf8");
+    const m = js.match(new RegExp('"' + file.replace(/[./]/g, (c) => "\\" + (c === "/" ? "\\/" : c)) + '":\\{"Version":(\\d+)'));
     assert.ok(m, "FILES has an entry for " + file);
     return m[1];
 }

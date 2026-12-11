@@ -181,31 +181,38 @@ add_header Cross-Origin-Opener-Policy   "same-origin"                   always;
 add_header Cross-Origin-Embedder-Policy "require-corp"                  always;
 
 # Upstream's policy, plus four directives this toolkit adds, minus
-# 'unsafe-eval'. Every loose-looking directive here is required by the page as
-# built, or by the visitor's right to point this wallet at their own node. Each
-# was measured on the built site (2026-12-10), not judged on how it reads:
-#   'unsafe-inline' script-src  REQUIRED today. index.html carries 3 inline
-#                   <script> blocks and 148 inline event handlers (onerror= /
-#                   onload= on every asset it loads); each error page carries
-#                   4-5 inline <script> blocks. Moving them into files is
-#                   what removes it.
-#   'unsafe-inline' style-src   REQUIRED today: 4 <style> blocks in index.html,
-#                   5 in each error page (no style= attribute anywhere).
+# 'unsafe-eval' and 'unsafe-inline'. Every loose-looking directive here is
+# required by the page as built, or by the visitor's right to point this wallet
+# at their own node. Each was measured on the built site (2026-12-10), not
+# judged on how it reads:
+#   no 'unsafe-inline'  no page carries an inline <script>, an on*= handler, a
+#                   <style> block or a style= attribute, and no script writes
+#                   one into markup (colours are set as style properties).
+#                   Their code and styles are files under scripts/ and styles/;
+#                   index.html checks each asset's loading with one listener
+#                   (scripts/loading_check.js). An error page's texts travel in
+#                   a <script type="application/json"> block, which is data,
+#                   not script.
 #   'wasm-unsafe-eval'  the WASM crypto (WebAssembly.instantiate in the four
 #                   emscripten wrappers). There is no eval() and no Function()
-#                   in the tree, so 'unsafe-eval' is not listed: the golden
-#                   harness (web/052_accio/test/golden/run.js) serves this exact
-#                   policy and fails on any violation, and it boots the wallet
-#                   and signs slates under it. A browser too old to know
-#                   'wasm-unsafe-eval' (before Chrome 97, Firefox 102, Safari 16)
-#                   cannot start the wallet.
-#   connect-src *   REQUIRED. The visitor chooses their own Grin node URL.
+#                   in the tree, so 'unsafe-eval' is not listed. A browser too
+#                   old to know 'wasm-unsafe-eval' (before Chrome 97, Firefox
+#                   102, Safari 16) cannot start the wallet.
+#   connect-src *   REQUIRED. The visitor chooses their own Grin node URL. It
+#                   is also what this policy leaves open: code running in the
+#                   page may send what it reads to any host, so the page's
+#                   integrity rests on script-src 'self' (only this host's
+#                   files run) and on those files.
+# The golden harness (web/052_accio/test/golden/run.js) serves this exact
+# policy, boots the wallet and signs slates under it, loads every error page
+# under it, and fails on any violation: in the page, a web worker, the service
+# worker or an error page.
 # The four additions cost nothing and close what default-src cannot:
 # object-src, base-uri, form-action and frame-ancestors do NOT fall back to
 # default-src, so without them they would be unrestricted. base-uri is 'self'
 # rather than 'none' because the rendered error pages legitimately carry a
 # <base href> pointing at this host (web/052_accio/src/errors/_layout.html).
-add_header Content-Security-Policy "default-src 'self'; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+add_header Content-Security-Policy "default-src 'self'; connect-src *; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
 # Everything this wallet legitimately asks for, and nothing else. `camera` is
 # the QR scanner; `clipboard-write` is how an address or a slatepack leaves the

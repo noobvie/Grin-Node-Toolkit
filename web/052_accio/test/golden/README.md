@@ -18,7 +18,7 @@ classes. For mainnet and testnet it records:
 | Addresses | address keys 0–2 → Ed25519 key, slatepack address, Tor address; a second seed's address |
 | Key ids | the first five ids as `Wallet.buildOutput` walks them, with and without a height (on Grin the height must not change them) |
 | Commitments | secret key + commitment for 3 amounts × 3 ids × 2 switch types; zero-blind commitment; two full range proofs |
-| Address parsing | valid / bad checksum / other network for slatepack and Tor; a 52-char proof address (the length an MQS address had) is rejected when a V4 slate is written, binary and JSON, sender and receiver; a V4 slate read back gives slatepack-length proof addresses |
+| Address parsing | valid / bad checksum / other network for slatepack and Tor; a 52-char proof address (the length an MQS address had) is rejected when a V4 slate is written, binary and JSON, sender and receiver; a V4 slate read back gives slatepack-length proof addresses, from the binary form (`read_back`) and from the JSON form (`read_back_json`: each proof address read from its hex public key, equal to the address it was written from) |
 | Slates | S1 → S2 → S3, A pays B 1.5 GRIN with a payment proof: S1 binary + JSON, S2 binary, the receiver's proof signature, S3 excess and transaction; the receiver's parse of S1 must re-serialise to the same bytes |
 | Slatepack | plain armour encode/decode round trip; the encrypted form (a known upstream gap, see below) |
 | Coinbase | the mining API's `build_coinbase` answer, rebuilt as `Wallet.buildCoinbase` does: reward, key id, and the output and kernel serialized at `Api.COINBASE_SLATE_VERSION` (V2) — the one caller left of the V2 serialize arms |
@@ -60,15 +60,31 @@ The hosted run serves the **production** security headers. X-Content-Type-Option
 the Content-Security-Policy are read from the `<< 'HDRS'` heredoc in
 `scripts/lib/052_lib_nginx.sh`, one line of each, and the run stops if any is missing or doubled.
 `ACCIO_GOLDEN_NGINX_LIB=<file>` points it at another copy, which is how a policy change is tried
-before it is made. Every CSP violation the page raises (CDP `Audits` issues and a
-`securitypolicyviolation` listener) is printed as `[net] CSP violations:` and **fails the run**, so
-the policy the box sends is the one the wallet was proved under. Both detectors watch the page
-only: the web workers and the service worker are separate DevTools targets the harness never
-attaches to, so a violation inside one is blocked but not reported (an `eval` added to the slate
-worker, or to the service worker, was blocked and the run stayed GREEN). A policy that breaks a
-worker outright still fails through the probes. A policy that would leave the wallet unable to
-boot (no `'unsafe-inline'` for scripts, no `'wasm-unsafe-eval'`) ends in "did not boot" (exit 2),
-not in a CSP line.
+before it is made. Every CSP violation is printed as `[net] CSP violations:` and **fails the run**,
+so the policy the box sends is the one the wallet was proved under. Three detectors feed that
+line: CDP `Audits` issues and a `securitypolicyviolation` listener in the page, and a
+`report-uri /__golden/csp-report` the harness appends to the served policy (it reports and
+enforces nothing; the run refuses a production policy that already reports somewhere). The browser
+sends a report from **every** context the policy governs, so a violation inside the slate, output
+or camera worker or the service worker fails the run too (an `eval` added to the slate worker, or
+to the service worker, turns it RED). A policy that leaves the wallet unable to boot ends in "did
+not boot" (exit 2), and the violations collected so far are printed with it.
+
+The hosted run then loads **every error page** under the same headers, the way nginx's
+`error_page` serves one: at a URL that failed (`/__golden/no-such-page/<page>`, status = the
+page's number), each in a fresh browser context so the wallet's service worker cannot answer for
+it. The page's `<base href>` names the production origin, so the harness points it at its own
+server (the one substitution it makes in a page). Each page must finish its own scripts (the
+FILES table and `Language` defined, the loading state cleared, a heading written) with no CSP
+violation and no exception, or the run fails. The two empty `proxy_error_*` pages only have to
+load.
+
+Last, a check on the built files with no browser: a page the service worker caches (`index.html`,
+`errors/error.html` where a fatal error sends the wallet, `errors/503.html`) is what the visitor
+gets when the server cannot be reached, so every script and stylesheet such a page loads must be
+cached too (`"Cache"` in the FILES table). The run fails on any that is not. A browser run cannot
+test that path itself: the worker serves from its cache only for the site's own host name, and
+golden serves on 127.0.0.1.
 
 `--write` records fixtures and refuses to overwrite; `--write --force` re-records. Re-record
 only when a change is **meant** to alter a value, and say which value and why.
@@ -110,6 +126,7 @@ the oracle does not move on 1 January.
 | 2026-12-06 | Node build, content versions | strings and branding: the licence copy renamed `MWC Wallet license.txt` → `Upstream wallet license.txt` (same bytes, so still 225 published), and 28 other entries moved, each explained: 13 edited scripts and `privacy_policy.txt` / `favicon.ico` equal to their new `src/` bytes; `languages.js` lost 14 keys and gained 7 in each translated catalog, with 2 values changed (en-US, the constants and the language order unchanged); `index.html` and the 8 error pages lost the boot scripts' extension locale blocks and gained the new copyright / author lines, cookie banner and `COPYRIGHT_YEAR`; the 3 workers are identical once versions, SRI hashes, checksums and the licence path are normalised. Standalone `ae784884…`, reproduced by a second snapshot (a last el-GR value fix moved only `languages.js` and the versions and SRI hashes that embed it, proven by the normalised compare). No fixture moved; golden GREEN on both, and mainnet now tries no host but the fixture onion (`api.coingecko.com` gone with prices off by default) (P9) |
 | 2026-12-09 | Node build, content versions | upstream's icon set: the 32 PNGs nothing named but the FILES table (`images/app_icons/app_icon-*.png` ×20, `images/touch_icons/` ×8, `images/tile_images/` ×4) deleted, so 225 → 193 published; `apple-touch-icon.png` (same path, iOS asks for it unprompted) is now the Accio mark, 180 × 180 on an opaque `BACKGROUND_COLOR` square. 16 surviving entries moved, each explained: `apple-touch-icon.png`, `scripts/node.js` (three dead node-list entries dropped) and `scripts/startup_images_creator.js` (one comment corrected) equal to their new `src/` bytes; `languages.js` lost 3 keys in each translated catalog (the extension's description, its API notice, "Website API integration") and three values changed, the two delete warnings in cs-CZ and the "This wallet" one in zh-CN, nothing else (compared key by key, order kept); `index.html`, the 8 error pages and the 3 workers are identical once versions, SRI hashes and checksums are normalised and the 32 FILES-table entries dropped (a comment in `build/lib/fragments.js` and a comment + log line in `build/lib/standalone.js` moved every template version, R5-1). Standalone `833b4bde…`, the same once the new `node.js` / `languages.js` and the corrected comment line are swapped in, reproduced by a second snapshot. No fixture moved; golden GREEN on both, blocked hosts = the fixture onion only (P9b) |
 | 2026-12-10 | Node build, content versions | SMAZ deleted (no caller since the compact slate format went), so 193 → 190 published: `scripts/SMAZ-0.0.31.js`, `SMAZ-0.0.31.wasm`, `SMAZ license.txt`. 18 surviving entries moved, each explained by `D:/tmp/accio_p11_tools/p11_moves.js` (a scratch tool, run against a snapshot of `0374d26`): `application.js`, `language.js`, `slate_kernel.js`, `transactions.js` and `privacy_policy.txt` equal to their new `src/` bytes; `languages.js` has the cookie-banner key renamed and its value changed in the five translated catalogs (en-US carries only its four meta keys; the English key is in `index.html`), nothing else (compared key by key, order kept); `index.html`, the 8 error pages, the slate and output workers and the service worker are identical once versions, SRI hashes and checksums are normalised, the three FILES-table entries and the attribution dropped, and the SMAZ `<script>` tag / `importScripts` line and `Smaz.initialize` entry plus the cookie-banner key accounted for. Standalone `3e27497d…`: the same edits, the two inlined SMAZ wrappers (page and slate worker) gone, nothing else (`p11_standalone.js`); reproduced by a second snapshot. A mutation of one byte in each kind of file makes both tools fail. No fixture moved; golden GREEN on both under the production CSP, now without `'unsafe-eval'`, 0 violations (P11) |
+| 2026-12-10 | Node build, content versions | the inline code moved out of the pages, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src` (D43), and 190 → 203 published. 13 files added, each explained by `D:/tmp/accio_p11b_tools/p11b_moves.js` (a scratch tool, run against a snapshot of `a3b6dab`): `scripts/boot.js`, `boot_loading_text.js`, `boot_globals.js`, `styles/boot.css` are the four blocks of `index.html`, dedented (`boot.css`'s five image URLs gain a `.` to resolve from `styles/`); `scripts/error_boot.js`, `error_heading.js`, `error_message.js`, `error_globals.js`, `error_maintenance.js`, `styles/error_page.css`, `error_page_overrides.css`, `noscript.css` are the error pages' blocks, dedented and identical in each page, the per-language text switches becoming lookups in a `<script type="application/json" class="pageText">` block (`errors_equiv.js`: 224 page × language × app/site cases, 0 differ); `scripts/loading_check.js` is new, the capture-phase listener that replaces the handlers. 15 entries changed: `language.js`, `unlocked.js` and `common.css` equal to their new `src/` bytes (the two run-time `style=` attributes, now a class and a CSSOM write); `index.html` and the 8 error pages identical once versions and SRI are normalised and each moved block is read as its tag (`index.html`: the 125 elements that carried `onerror` / `onload` carry `data-loading-check`, same elements, events and order, `handler_groups.js`); the slate, output and service workers identical but for the 13 new FILES-table entries and the template versions. `errors/_maintenance.html` (build-only, never published) is deleted. The files the error pages load are cached like the two error pages the service worker caches (golden's new precache check fails on the snapshot before that, 13 problems). Standalone `f4c0e375…`, explained by `p11b_standalone.js`: one more inline script (`loading_check.js`), the moved blocks dedented, the FILES tables + 13 entries, the same three source edits, and `boot.css`'s five image URLs now inlined as `data:` URIs: the old page left them relative (`url("./images/logo_small.svg")` ×4, `logo_big.svg` ×1), which resolves to nothing beside a standalone file. A mutation of one byte in each kind of file makes each tool fail. No fixture moved but the one added, below; golden GREEN on both under the tightened policy, 0 violations in the page, the workers, the service worker and the 10 error pages (P11b) |
 
 The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
 overlay; that tree became `src/` the same day.
@@ -120,6 +137,7 @@ overlay; that tree became `src/` the same day.
 |---|---|
 | 2026-12-03 | first recording, on the untouched tree (P2) |
 | 2026-12-06 | the compact slate format was deleted (P8b), so the three keys that pinned it went: `proof_address_compact`, `proof_address_uncompact_mqs_flag`, and `parse.lengths.mqs` (52). Two keys came in, each recorded on the **untouched** tree first and unchanged by the deletion: `proof_address_v4` (the 52-char rejection restated for V4) and `coinbase` (probe 9). No other key moved, byte for byte, on either network |
+| 2026-12-10 | one key added, `proof_address_v4.read_back_json` (the V4 slate as JSON: `raddr` / `saddr` in hex, read back to slatepack addresses), recorded on the **untouched** tree first and unchanged by the inline-code move. No other key moved, byte for byte, on either network (P11b) |
 
 ## The interop fixture
 

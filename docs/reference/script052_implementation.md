@@ -2030,12 +2030,12 @@ The P11 review (2026-12-10) left these open, in full in the audit:
 - **A-24 — the seed and the BIP39 25th word share an AES-GCM key and IV** (`wallet.js`
   `encryptSeedAndBip39Salt`). Whoever holds the IndexedDB record learns `seed ⊕ word` without the
   password; a word at least as long as the seed (16 bytes for 12 words) leaves the whole seed one
-  guess of the word away. Crypto: reported, not rewritten; the fix is a versioned store format with a
-  re-encrypt on unlock, its own part with an operator decision.
+  guess of the word away. Fix approved 2026-12-10, not built: a distinct IV per field and a versioned
+  store format with a re-encrypt on unlock, its own part, before mainnet acceptance.
 - **A-25 (accepted)** — after the first unlock, lock wipes only the password; the wallets stay
   open in memory until the tab closes.
 - **A-29** — the passphrase dialog's Copy button puts the recovery words on a clipboard that may
-  be synced or kept in history. Operator choice: drop it, warn, or clear on a timer.
+  be synced or kept in history. Deferred by the operator (2026-12-10); the options are to drop it, warn, or clear on a timer.
 - **A-32** — five unversioned files get the `immutable` asset policy.
 - **A-33** — `privacy_policy.txt` is published but linked from nothing.
 - **P11-7** — `/standalone.html` (`$ACC_DIR/standalone/current.html`) is outside the site dir,

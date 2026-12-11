@@ -922,7 +922,7 @@ the service worker, CSP and inline code, clipboard and QR, and what reaches a se
 and deploy edits were also in scope. The method was reading, plus the golden harness under the
 production headers. Every fix below was checked with a control that fails without it.
 
-### A-24 · MEDIUM · The seed and the BIP39 25th word are encrypted under the same AES-GCM key and IV · **OPEN (crypto — reported, not rewritten)**
+### A-24 · MEDIUM · The seed and the BIP39 25th word are encrypted under the same AES-GCM key and IV · **OPEN — fix approved 2026-12-10, not built**
 
 `wallet.js` `encryptSeedAndBip39Salt` (~:2304) derives one key (PBKDF2-SHA512, 200 000
 iterations, a 32-byte per-wallet salt and the per-browser pepper) and then encrypts **both** the
@@ -946,10 +946,11 @@ guesses the word has the seed, and each guess costs only the BIP39 derivation, n
 200 000-iteration password KDF. So the password protects nothing against a guessable long word.
 It has to be fixed: the 25th word exists to add protection, and here it removes some.
 
-**Fix (not done here, because we do not write wallet cryptography):** a distinct IV per field,
-or one encryption of `seed ‖ word`. Existing records need a versioned store format and a
-re-encrypt on the next unlock, which is a migration of key storage. That needs its own part and
-an operator decision (plan, P11 decisions).
+**Fix (approved 2026-12-10, not built yet):** a distinct IV per field, or one encryption of
+`seed ‖ word`, with a versioned store format so an older record still opens and is re-encrypted
+on its next unlock. The AES-GCM call stays the browser's WebCrypto; what changes is the IV and the
+record around it. It is its own part, scheduled before mainnet acceptance, so it lands before
+the first real record exists.
 
 ### A-25 · LOW · After the first unlock, "lock" keeps the wallets open in memory · **ACCEPTED (upstream design)**
 
@@ -993,7 +994,7 @@ writing or hashing it leaves the `.tmp` behind; nothing reads it, and the next b
 A failure to install it *after* the swap leaves the new site live with no current manifest (the old
 one is already at `.prev`), so the check then reports "No manifest", which fails closed.
 
-### A-29 · LOW · The passphrase dialog's Copy button puts the recovery words on the clipboard · **OPEN (→ P12, operator)**
+### A-29 · LOW · The passphrase dialog's Copy button puts the recovery words on the clipboard · **OPEN (deferred by the operator 2026-12-10)**
 
 `wallet_section.js` (~:1417) shows the passphrase with a **Copy** control. The copy is
 user-initiated, which is correct. But on Windows (Win+V history), macOS Universal Clipboard and

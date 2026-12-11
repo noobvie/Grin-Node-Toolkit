@@ -100,8 +100,11 @@ No change to this product may break these.
   change that turns prices back on by default turns it RED.
 - **The CSP is proved, not asserted.** Golden serves the headers from the `<< 'HDRS'` heredoc in
   `scripts/lib/052_lib_nginx.sh` (one line each of X-Content-Type-Options, COOP, COEP and CSP;
-  `ACCIO_GOLDEN_NGINX_LIB` points it elsewhere) and fails on any CSP violation, so a policy edit is
-  tested on the next run. `'unsafe-eval'` is not listed: only `'wasm-unsafe-eval'` is needed.
+  `ACCIO_GOLDEN_NGINX_LIB` points it elsewhere) and fails on any CSP violation the page raises, so a
+  policy edit is tested on the next run. `'unsafe-eval'` is not listed: only `'wasm-unsafe-eval'` is
+  needed. **Limit:** golden attaches to the page only. A violation inside a web worker or the service
+  worker is blocked but not reported, so one the worker's code swallows passes GREEN; a policy change
+  that touches what workers load needs its own check.
 - **Nothing but the build writes under the served site dir.** Status re-verifies every file against
   the build manifest both ways (`accio_verify_deployed`, audit A-12), so anything else that writes
   there (a certbot webroot, a cache) reads as tampering.
@@ -1328,7 +1331,7 @@ port back has to make first.
 
 ## Security audit
 
-**Status:** written 2026-08-11 and amended by the later reviews; **16 findings fixed, 6 open** — the table of record is [`script052_security_audit.md`](script052_security_audit.md).
+**Status:** written 2026-08-11 and amended by the later reviews; **22 fixed, 1 closed, 8 open or accepted, 2 informational** (2026-12-10) — the table of record is [`script052_security_audit.md`](script052_security_audit.md).
 
 **Deliverable: [script052_security_audit.md](script052_security_audit.md).** Scope was the
 gateway, the four libs, the nginx artefacts they generate, the unit, and the pin chain — not the
@@ -2026,7 +2029,8 @@ The P11 review (2026-12-10) left these open, in full in the audit:
 
 - **A-24 — the seed and the BIP39 25th word share an AES-GCM key and IV** (`wallet.js`
   `encryptSeedAndBip39Salt`). Whoever holds the IndexedDB record learns `seed ⊕ word` without the
-  password. Crypto: reported, not rewritten; the fix is a versioned store format with a
+  password; a word at least as long as the seed (16 bytes for 12 words) leaves the whole seed one
+  guess of the word away. Crypto: reported, not rewritten; the fix is a versioned store format with a
   re-encrypt on unlock, its own part with an operator decision.
 - **A-25 (accepted)** — after the first unlock, lock wipes only the password; the wallets stay
   open in memory until the tab closes.
@@ -2302,7 +2306,7 @@ Everything the build authored and reviewed owes a run on a box. Grouped by subje
 The real acceptance run — "Rebuild site" on a box **without** Node (accept the NodeSource offer;
 confirm `node --version` is v24), then "Rebuild site" **twice**, then
 `diff /opt/grin/accio-test/site.SHA256SUMS.prev /opt/grin/accio-test/site.SHA256SUMS`. The log
-should read `Rendered 25, copied 168, excluded 10` and `Built 193 files`, and the manifest should
+should read `Rendered 25, copied 165, excluded 10` and `Built 190 files`, and the manifest should
 equal `web/052_accio/test/golden/oracle/node_hosted.SHA256SUMS` only if the box's domain,
 scheme, onion and year are the oracle's (`oracle/inputs.env`) — otherwise the rendered files
 differ and the copied ones match.
@@ -2445,8 +2449,8 @@ not have made. As ever: **nothing here has run on a VPS.**
   confirmed. English proves nothing here — English was never broken.
 - **Open the standalone artefact with the network tab recording.** It must make no request to
   `api.github.com`, or to anything else it was not asked to.
-- **Read the cookie banner and the privacy policy** against the deployed gateway: two cookies
-  (`accio_session`, `Path=/listen`, and `__Host-Language`), the gateway's real session lifetime,
+- **Read the cookie banner and the privacy policy** against the deployed gateway: one cookie
+  (`accio_session`, `Path=/listen`; DevTools must show no other), the gateway's real session lifetime,
   and the relay sentence (a slate is readable by the server while it relays it).
 - **Fresh profile on mainnet: no request to `api.coingecko.com`** until *Display prices* is turned
   on in Settings, and prices appear once it is.

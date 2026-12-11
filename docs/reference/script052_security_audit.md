@@ -1,6 +1,6 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-10 (P11 review of the owned tree; S8–R8 sections cover 2026-08-16) · **Last verified:** never on a VPS
+> **Covers code as of:** 2026-12-10 (P11 review of the owned tree; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-10, PARTIAL — A-12 and A-24 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes); never on a VPS
 > **Product code last changed:** 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
@@ -934,12 +934,17 @@ AES-GCM is CTR mode underneath. Two plaintexts under one key and nonce share a k
 `encryptedSeed ⊕ encryptedBip39Salt = seed ⊕ word` over the word's length. **Whoever holds the
 IndexedDB record learns that without the password, the pepper or a single PBKDF2 iteration.**
 A guessable word then gives up that many leading bytes of the seed. Nonce reuse also exposes
-GCM's authentication subkey. Only wallets created or recovered with a 25th word are affected; for
-the rest, the second encryption never runs.
+GCM's authentication subkey. Only wallets created or recovered with a 25th word are affected, and
+the word is only read when "BIP39 wallet" is chosen; for the rest, the second encryption never
+runs.
 
-**Bounded by:** the rest of the seed stays behind the KDF, and a word of 8 characters exposes at
-most 8 of the seed's bytes. It still has to be fixed: the 25th word exists to add protection, and
-here it removes some.
+**How far it reaches:** the stored seed is the mnemonic's entropy, 16 to 32 bytes (12 to 24 words,
+`Seed.VALID_SEED_LENGTHS`), and the XOR covers as many of its bytes as the word has UTF-8 bytes.
+A short word exposes only the leading bytes; the rest stay behind the KDF. A word at least as long
+as the seed (16 bytes for a 12-word wallet) puts the **whole** seed under the XOR. Then anyone who
+guesses the word has the seed, and each guess costs only the BIP39 derivation, not the
+200 000-iteration password KDF. So the password protects nothing against a guessable long word.
+It has to be fixed: the 25th word exists to add protection, and here it removes some.
 
 **Fix (not done here, because we do not write wallet cryptography):** a distinct IV per field,
 or one encryption of `seed ‖ word`. Existing records need a versioned store format and a
@@ -983,7 +988,10 @@ When the swap failed, the new manifest certified a tree that was not being serve
 check would then report the *served* site as tampered.
 
 **Fix:** the manifest is written to `.tmp` and hashed first. It is installed with `BUILD_INFO`
-only after the swap succeeds, and every failure path removes the `.tmp`.
+only after the swap succeeds. Every failure of the swap itself removes the `.tmp`. A failure while
+writing or hashing it leaves the `.tmp` behind; nothing reads it, and the next build overwrites it.
+A failure to install it *after* the swap leaves the new site live with no current manifest (the old
+one is already at `.prev`), so the check then reports "No manifest", which fails closed.
 
 ### A-29 · LOW · The passphrase dialog's Copy button puts the recovery words on the clipboard · **OPEN (→ P12, operator)**
 
@@ -997,7 +1005,8 @@ mobile keyboards, the clipboard is synced and kept, so the words outlive the dia
 - clear the clipboard after a timeout. This is best-effort only: a page can overwrite the
   clipboard, but it cannot clear a history it never saw.
 
-No clipboard *read* exists anywhere in `src/`.
+No clipboard *read* API (`readText`, `read`) is called anywhere in `src/`. The one paste handler
+(`send_payment_section.js`, the recipient field) reads only what the user pastes into that field.
 
 ### A-30 · LOW · The build did not refuse `<!--` or `<script` inside an inline script · **FIXED**
 
@@ -1006,7 +1015,7 @@ No clipboard *read* exists anywhere in `src/`.
 double-escaped script-data state, where `</script>` no longer ends the element. The page's code
 after that point never runs, and a translation could cause it (R9-4).
 
-**Fix:** `JS_UNSAFE` refuses both, case-insensitively. `phpJson` writes their `<` as `<`,
+**Fix:** `JS_UNSAFE` refuses both, case-insensitively. `phpJson` writes their `<` as `\u003c`,
 which JSON reads back as the same character, so legitimate data still builds. Tests 35/35; reverting
 either half fails one test.
 
@@ -1092,8 +1101,11 @@ cookie notice.
 - **QR input is untrusted input (P11).** `send_payment_section.js` parses a decoded value and
   checks its `Recipient Address`, `Amount` and `Message` fields by type and format before writing
   any of them into the form, where the normal input validation runs again. The camera track is
-  stopped on the dialog's close path (`:1041`, `:1049`). P11 did not trace the *successful*-scan
-  path to a stop, so that is acceptance item 12. No code reads the clipboard.
+  stopped on the dialog's close path (`:1041`, `:1049`), and a successful scan reaches the same
+  stop: it calls `Message.hide()`, which fires `HIDE_EVENT`, and that resolves the dialog's
+  `show()` promise with `NOT_DISPLAYED_RESULT`, which is the `:1049` arm. The stream is video only
+  (`"audio": false`), so that one track is all of it. Acceptance item 12 is the device check of
+  this. No clipboard read API is called; the one paste handler sees only what the user pastes.
 - *History:* the two items below describe `052_lib_vendor.sh`, deleted with the vendor tree in
   `0374d26` (2026-12-10). A-12's `accio_verify_deployed` inherits both lessons: the manifest's
   own hash first, and the file set both ways with `! -type d`.
@@ -1124,8 +1136,10 @@ cookie notice.
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
 3. **That the production CSP does not break the wallet in Firefox and Safari.** `'unsafe-eval'`
    is already gone (A-8, P11), and golden proves Chromium boots, unlocks and signs under the
-   policy with 0 violations. Firefox and Safari have never run it: in each, boot, unlock, build
-   and sign a slate, and check the console for a CSP report.
+   policy with 0 violations **in the page**. Golden does not see a violation raised inside a web
+   worker or the service worker: an `eval` added to either was blocked and still ran GREEN. Firefox
+   and Safari have never run it: in each, boot, unlock, build and sign a slate, and check the
+   console for a CSP report, the workers' consoles included.
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's

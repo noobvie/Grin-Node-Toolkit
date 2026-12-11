@@ -641,19 +641,26 @@ accio_verify_deployed() {
         bad=$((bad + 1))
     }
 
-    listed=$(sed -E 's/^[0-9a-f]{64} [ *]//' "$manifest" | LC_ALL=C sort) || listed=""
-    actual=$(cd "$site" && find . ! -type d -print | LC_ALL=C sort) || actual=""
-    diffs=$(LC_ALL=C comm -13 <(printf '%s\n' "$listed") <(printf '%s\n' "$actual")) || diffs=""
-    if [[ -n "$diffs" ]]; then
-        error "Files in the served tree that the build never published:"
-        printf '%s\n' "$diffs" | head -n 20 | sed 's/^/      /' >&2
+    # A listing that fails is "cannot tell", never an empty tree: an empty
+    # listing compares clean and would hide an added file.
+    if ! listed=$(sed -E 's/^[0-9a-f]{64} [ *]//' "$manifest" | LC_ALL=C sort) \
+        || ! actual=$(cd "$site" && find . ! -type d -print | LC_ALL=C sort) \
+        || ! odd=$(cd "$site" && find . ! -type d ! -type f -print); then
+        error "Could not list the served tree or its manifest — the file set is unchecked."
         bad=$((bad + 1))
-    fi
-    odd=$(cd "$site" && find . ! -type d ! -type f -print | head -n 20) || odd=""
-    if [[ -n "$odd" ]]; then
-        error "Entries in the served tree that are not regular files:"
-        printf '%s\n' "$odd" | sed 's/^/      /' >&2
-        bad=$((bad + 1))
+    else
+        diffs=$(LC_ALL=C comm -13 <(printf '%s\n' "$listed") <(printf '%s\n' "$actual")) \
+            || diffs="(comm failed)"
+        if [[ -n "$diffs" ]]; then
+            error "Files in the served tree that the build never published:"
+            printf '%s\n' "$diffs" | head -n 20 | sed 's/^/      /' >&2
+            bad=$((bad + 1))
+        fi
+        if [[ -n "$odd" ]]; then
+            error "Entries in the served tree that are not regular files:"
+            printf '%s\n' "$odd" | head -n 20 | sed 's/^/      /' >&2
+            bad=$((bad + 1))
+        fi
     fi
 
     echo -e "    Manifest    ${DIM}sha256 ${got} — compare with your off-box copy${RESET}"

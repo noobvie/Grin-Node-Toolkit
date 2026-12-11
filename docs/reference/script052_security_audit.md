@@ -747,7 +747,10 @@ regenerated at commit time is the stronger version.
 >   3. the file set both ways (`comm` of the listed names against `find . ! -type d`), plus a refusal
 >      of any non-regular entry.
 >
->   A manifest holding an escaped (`\`) name is refused outright.
+>   A manifest holding an escaped (`\`) name is refused outright, and a listing that fails counts as
+>   a failed check, never as an empty tree. The P11 review found the first build of this check
+>   treating a failed `find` as "no files", which hid an added file; the control case below proves
+>   the fix.
 > - **It runs** on Status (menu 6) and at the end of an install.
 > - **The build writes the manifest to `.tmp`, hashes it, and installs it only after the
 >   site swap succeeds** (A-28), recording the hash in `BUILD_INFO`.
@@ -757,11 +760,13 @@ regenerated at commit time is the stronger version.
 > R8's trap about variable files does not apply: nothing else writes under the site dir
 > (certbot uses the nginx plugin, not a webroot), so no path is exempt.
 >
-> **Evidence:** `D:/tmp/accio_p11_tools/a12_control.sh`, 13/13 cases under WSL Ubuntu-24.04
+> **Evidence:** `D:/tmp/accio_p11_tools/a12_control.sh`, 14/14 cases under WSL Ubuntu-24.04
 > (clean; one byte appended; an added `.js`; a deleted file; tampered + manifest regenerated;
 > a listed file swapped for a symlink to identical bytes; no `manifest_sha256`; no manifest; an
-> escaped name; an added file with a newline in its name; an empty directory, which passes; clean
-> again; and tampered + manifest AND `BUILD_INFO` rewritten together). The last **passes on-box
+> escaped name; an added file with a newline in its name; an empty directory, which passes; `find`
+> failing while an added file sits in the tree; clean again; and tampered + manifest AND
+> `BUILD_INFO` rewritten together). Against the first build of the check, the `find` case FAILS
+> (13/14), as it should. The last **passes on-box
 > by design**: root can
 > rewrite both, and only the operator's off-box copy of the hash catches it. That is the property
 > R8 named, and the operator has to actually save the hash (acceptance item 11).
@@ -1002,7 +1007,7 @@ double-escaped script-data state, where `</script>` no longer ends the element. 
 after that point never runs, and a translation could cause it (R9-4).
 
 **Fix:** `JS_UNSAFE` refuses both, case-insensitively. `phpJson` writes their `<` as `<`,
-which the JSON-in-script output tolerates, so legitimate data still builds. Tests 35/35; reverting
+which JSON reads back as the same character, so legitimate data still builds. Tests 35/35; reverting
 either half fails one test.
 
 ### A-31 · LOW · The privacy policy understated what leaves the browser, and a cookie was set that nothing read · **FIXED**

@@ -111,7 +111,9 @@ No change to this product may break these.
   block is data, not script), no `on…=` handler, no `<style>`, no `style=` in markup — including
   markup a script builds at run time (`$("<x style=…>")`, `innerHTML`): set a style through the
   CSSOM (`.css()`, `el.style`) or a class instead. An element that loads during boot carries
-  `data-loading-check` instead of a handler. Golden fails on any of them.
+  `data-loading-check` instead of a handler. Golden fails on any of them on a path it drives (boot,
+  the probes, every error page); a screen it does not open is checked by hand (audit acceptance
+  item 3).
 - **Nothing but the build writes under the served site dir.** Status re-verifies every file against
   the build manifest both ways (`accio_verify_deployed`, audit A-12), so anything else that writes
   there (a certbot webroot, a cache) reads as tampering.
@@ -1412,9 +1414,11 @@ the crypto, and Firefox and Safari themselves are owed a boot + sign (audit acce
 **What this CSP now does.** Script runs only from files this origin serves, and only as files:
 markup that reaches the page (a translated string, a node's answer, a slate field written into
 `innerHTML`) can no longer run script through an inline `<script>`, an `on…=` attribute or a
-`javascript:` URL, and cannot restyle the page with a `<style>` or a `style=` attribute. Every
-same-origin URL is a built file or a gateway route, and the one route that relays a stranger's
-bytes, `/tor/`, answers a GET (which is what `<script src>` sends) with 405 (audit, *Passing items*). `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'self'`
+`javascript:` URL, and cannot restyle the page with a `<style>` or a `style=` attribute. It can
+still name what the origin serves (a `<script src>` or stylesheet of the site's own, its classes),
+so what it reaches is the site's own code. Every same-origin URL is a built file or a gateway route,
+and the routes that relay a stranger's bytes, `/tor/` and `/wallet/<suffix>`, answer a GET (which is
+what `<script src>` sends) with 405 (audit, *Passing items*). `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'self'`
 close the plugin, `<base>`, form and framing routes.
 
 **What `connect-src *` still leaves open.** Any code that does run in the page — a bug in a

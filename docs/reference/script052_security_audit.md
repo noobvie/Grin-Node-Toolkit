@@ -363,8 +363,8 @@ that is trying to establish a baseline. Add it after S2 is green.
 None of those four fall back to `default-src`, so `default-src 'self'` was not covering them.
 All four are now set (`object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors
 'self'`). `base-uri` is `'self'` rather than `'none'` because the rendered error pages
-legitimately carry a `<base href>` pointing at this host (`errors/template.php`), which `'none'`
-would break.
+legitimately carry a `<base href>` pointing at this host (`web/052_accio/src/errors/_layout.html`),
+which `'none'` would break.
 
 **This is also where S8 answers the question the design deferred to it** — "tightening the CSP
 is an S8 question, to be answered with the wallet in front of you". Measured against the
@@ -443,14 +443,22 @@ application** and must not be described as such. Its load-bearing job is `defaul
 > 224 page × language × app/site cases.
 >
 > *What it leaves.* A failure to load `boot.js` or `loading_check.js` themselves cannot be
-> reported (the listener is not there yet): the page stays on its spinner. That is new, since
+> reported as a "Loading Error" (the listener is not there yet). Measured for `loading_check.js` on
+> a first visit (R11b): the wallet comes up without it, and the service worker's install fails on
+> the missing file, so the app shows "Failed to install or update the service worker" instead;
+> a returning visitor's worker serves the file from its cache. That is new, since
 > inline code could not fail to load, and accepted: those two files are the first the page asks
 > for, and nothing could report their absence without inline code. Browsers without
 > `addEventListener` (IE 8 and older) lose the loading-error message.
 >
 > **The honest summary changes.** Script now runs only from files this origin serves: markup that
 > reaches the page can no longer run script through an inline `<script>`, an `on…=` attribute or a
-> `javascript:` URL, nor restyle it, so this CSP is now real containment for **injected markup**.
+> `javascript:` URL, nor restyle it with a `<style>` block or a `style=` attribute, so this CSP is
+> now real containment for **injected markup**. What such markup can still do is use what the origin
+> already serves: a `<script src>` or `<link rel="stylesheet">` naming one of the site's own files,
+> the site's own classes, a `data-loading-check` attribute (which only shows the loading error).
+> None of that runs foreign code: no same-origin URL answers a GET with a stranger's bytes (`/tor/`
+> and `/wallet/<suffix>` answer a GET with 405, see *Passing items*).
 > It is still not containment for **code that runs**: `connect-src *` stays (the visitor picks their
 > own node), so a bug in a built file or a poisoned file on the server can send what the page holds,
 > the unlocked seed included, to any host. The integrity of the code rests on `script-src 'self'`
@@ -1193,7 +1201,10 @@ cookie notice.
    unlock, build and sign a slate, open a 404 and the 503 page, and check the console for a CSP
    report, the workers' consoles included. Also force a loading error (block one script in the
    developer tools' network panel and reload): the "Loading Error" message must appear, which is
-   the capture-phase listener working in that engine.
+   the capture-phase listener working in that engine. Golden drives neither screen that sets a
+   style at run time, so check both here, in Chromium too: the wallet list (each wallet's button in
+   its own colour) and the Log section, whose entries carry the listener and node URLs as raw-data
+   arguments (`listener.js`, `node.js`; they break anywhere), with no `style-src` report.
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's

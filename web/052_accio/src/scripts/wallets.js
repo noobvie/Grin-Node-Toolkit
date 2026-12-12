@@ -1403,12 +1403,16 @@ class Wallets {
 					// Return checking if opening all wallets was successful
 					return Promise.all(openingWallets).then(function() {
 					
-						// Set password
-						self.password = passwordCandidate;
-					
-						// Resolve
-						resolve();
-					
+						// Return migrating the wallets' encryption before the password is set, so changing the password can't run until it's done. It resolves even if it fails
+						return self.migrateEncryption(passwordCandidate).then(function() {
+						
+							// Set password
+							self.password = passwordCandidate;
+							
+							// Resolve
+							resolve();
+						});
+						
 					// Catch errors
 					}).catch(function(error) {
 					
@@ -1419,6 +1423,140 @@ class Wallets {
 						reject(error);
 					});
 				}
+			});
+		}
+		
+		// Migrate encryption: re-encrypts every open wallet whose seed and BIP39 salt share an initialization vector, with the password they were opened with, a new salt and separate initialization vectors, in one transaction. Resolves whether or not it succeeds: a wallet it didn't migrate keeps its record and its fields, and is migrated at the next unlock
+		migrateEncryption(password) {
+		
+			// Set self
+			var self = this;
+			
+			// Return promise
+			return new Promise(function(resolve, reject) {
+			
+				// Initialize migrating wallets
+				var migratingWallets = [];
+				
+				// Go through all wallets
+				for(var keyPath in self.wallets) {
+				
+					if(self.wallets.hasOwnProperty(keyPath) === true) {
+					
+						// Check if wallet isn't in the separate initialization vectors encryption version
+						if(self.wallets[keyPath].getEncryptionVersion() !== Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION) {
+						
+							// Append wallet to migrating wallets
+							migratingWallets.push(self.wallets[keyPath]);
+						}
+					}
+				}
+				
+				// Check if no wallets need migrating
+				if(migratingWallets["length"] === 0) {
+				
+					// Resolve
+					resolve();
+					
+					// Return
+					return;
+				}
+				
+				// Initialize new encryption values
+				var newEncryptionValues = [];
+				
+				// Return getting every migrating wallet's new encryption values, all before the database transaction is created, since a transaction with nothing pending commits on its own
+				return Promise.all(migratingWallets.map(function(wallet, index) {
+				
+					// Return getting wallet's new encryption values
+					return Wallets.getNewEncryptionValues(wallet, password).then(function(encryptionValues) {
+					
+						// Set wallet's new encryption values
+						newEncryptionValues[index] = encryptionValues;
+					});
+					
+				})).then(function() {
+				
+					// Return creating a database transaction
+					return Database.createTransaction(Wallets.OBJECT_STORE_NAME, Database.READ_AND_WRITE_MODE, Database.STRICT_DURABILITY).then(function(databaseTransaction) {
+					
+						// Return saving every migrating wallet one after another, since aborting the database transaction while another wallet's save is still pending fails the abort with that save's abort error, which is a fatal error
+						return migratingWallets.reduce(function(previousSave, wallet, index) {
+						
+							// Return saving wallet after the previous save
+							return previousSave.then(function() {
+							
+								// Return saving wallet
+								return self.saveWallet(wallet, function() {
+								
+									// Return new values from the encryption values
+									return Wallets.encryptionValuesToNewValues(newEncryptionValues[index]);
+									
+								}, databaseTransaction);
+							});
+							
+						}, Promise.resolve()).then(function() {
+						
+							// Return committing database transaction
+							return Database.commitTransaction(databaseTransaction).then(function() {
+							
+								// Go through all migrating wallets, in the commit's continuation so that no save can read a wallet's fields between the commit and here
+								for(var i = 0; i < migratingWallets["length"]; ++i) {
+								
+									// Update wallet's encryption
+									Wallets.setEncryptionValues(migratingWallets[i], newEncryptionValues[i]);
+								}
+								
+								// Resolve
+								resolve();
+								
+							// Catch errors
+							}).catch(function(error) {
+							
+								// Return aborting database transaction
+								return Database.abortTransaction(databaseTransaction).then(function() {
+								
+									// Resolve
+									resolve();
+									
+								// Catch errors
+								}).catch(function(error) {
+								
+									// Trigger a fatal error
+									new FatalError(FatalError.DATABASE_ERROR);
+								});
+							});
+							
+						// Catch errors
+						}).catch(function(error) {
+						
+							// Return aborting database transaction
+							return Database.abortTransaction(databaseTransaction).then(function() {
+							
+								// Resolve
+								resolve();
+								
+							// Catch errors
+							}).catch(function(error) {
+							
+								// Trigger a fatal error
+								new FatalError(FatalError.DATABASE_ERROR);
+							});
+						});
+						
+					// Catch errors
+					}).catch(function(error) {
+					
+						// Resolve
+						resolve();
+					});
+					
+				// Catch errors
+				}).catch(function(error) {
+				
+					// Resolve
+					resolve();
+				});
 			});
 		}
 		
@@ -1495,37 +1633,12 @@ class Wallets {
 							// Append encrypting wallet to list
 							encryptWallets.push(new Promise(function(resolve, reject) {
 							
-								// Get random salt
-								var salt = crypto.getRandomValues(new Uint8Array(Wallet.SALT_LENGTH));
-								
-								// Get number of iterations
-								var numberOfIterations = Wallet.DEFAULT_NUMBER_OF_ITERATIONS;
-								
-								// Get random initialization vector
-								var initializationVector = crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH));
-							
-								// Return wallet's encrypting seed and BIP39 salt
-								return wallet.encryptSeedAndBip39Salt(passwordCandidate, salt, numberOfIterations, initializationVector).then(function(encryptedSeedAndBip39Salt) {
+								// Return getting wallet's new encryption values
+								return Wallets.getNewEncryptionValues(wallet, passwordCandidate).then(function(encryptionValues) {
 								
 									// Append values to new encryption values
-									newEncryptionValues[keyPath] = [
+									newEncryptionValues[keyPath] = encryptionValues;
 									
-										// Salt
-										salt,
-										
-										// Number of iterations
-										numberOfIterations,
-										
-										// Initialization vector
-										initializationVector,
-										
-										// Encrypted seed
-										encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX],
-										
-										// Encrypted BIP39 salt
-										encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]
-									];
-								
 									// Resolve
 									resolve();
 									
@@ -1567,25 +1680,9 @@ class Wallets {
 										
 											// Return saving wallet
 											return self.saveWallet(wallet, function() {
-										
-												// Return
-												return {
-												
-													// New salt value
-													[Wallets.NEW_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX],
-													
-													// New number of iterations
-													[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX],
-												
-													// New initialization vector value
-													[Wallets.NEW_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX],
-													
-													// New encrypted seed
-													[Wallets.NEW_ENCRYPTED_SEED_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX],
-													
-													// New encrypted BIP39 salt
-													[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]
-												};
+											
+												// Return new values from the encryption values
+												return Wallets.encryptionValuesToNewValues(encryptionValues);
 												
 											}, databaseTransaction).then(function() {
 											
@@ -1631,23 +1728,8 @@ class Wallets {
 												// Get wallet
 												var wallet = self.wallets[keyPath];
 												
-												// Get encryption values
-												var encryptionValues = newEncryptionValues[keyPath];
-											
-												// Update wallet's salt
-												wallet.setSalt(encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX]);
-												
-												// Update wallet's number of iterations
-												wallet.setNumberOfIterations(encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX]);
-												
-												// Update wallet's initialization vector
-												wallet.setInitializationVector(encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX]);
-											
-												// Update wallet's encrypted seed
-												wallet.setEncryptedSeed(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX]);
-												
-												// Update wallet's encrypted BIP39 salt
-												wallet.setEncryptedBip39Salt(encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX]);
+												// Update wallet's encryption
+												Wallets.setEncryptionValues(wallet, newEncryptionValues[keyPath]);
 											}
 											
 											// Otherwise
@@ -8672,6 +8754,20 @@ class Wallets {
 									// Set wallet's encrypted BIP39 salt to its new value
 									wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
 								}
+								
+								// Check if a new BIP39 salt initialization vector value is set
+								if(Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE in newValues === true) {
+								
+									// Set wallet's BIP39 salt initialization vector to its new value
+									wallet.setBip39SaltInitializationVector(newValues[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE]);
+								}
+								
+								// Check if a new encryption version value is set
+								if(Wallets.NEW_ENCRYPTION_VERSION_VALUE in newValues === true) {
+								
+									// Set wallet's encryption version to its new value
+									wallet.setEncryptionVersion(newValues[Wallets.NEW_ENCRYPTION_VERSION_VALUE]);
+								}
 							
 								// Resolve new values
 								resolve(newValues);
@@ -8798,7 +8894,13 @@ class Wallets {
 									[Database.toKeyPath(Wallets.DATABASE_ACCOUNT_NUMBER_NAME)]: wallet.getAccountNumber(),
 									
 									// Payment proof index
-									[Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME)]: wallet.getPaymentProofIndex()
+									[Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME)]: wallet.getPaymentProofIndex(),
+									
+									// BIP39 salt initialization vector
+									[Database.toKeyPath(Wallets.DATABASE_BIP39_SALT_INITIALIZATION_VECTOR_NAME)]: (Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE in newValues === true) ? newValues[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE] : wallet.getBip39SaltInitializationVector(),
+									
+									// Encryption version
+									[Database.toKeyPath(Wallets.DATABASE_ENCRYPTION_VERSION_NAME)]: (Wallets.NEW_ENCRYPTION_VERSION_VALUE in newValues === true) ? newValues[Wallets.NEW_ENCRYPTION_VERSION_VALUE] : wallet.getEncryptionVersion()
 									
 								}, (creatingNewKeyPath === true) ? Database.CREATE_NEW_KEY_PATH : wallet.getKeyPath(), databaseTransaction, Database.STRICT_DURABILITY).then(function(keyPath) {
 								
@@ -8944,6 +9046,20 @@ class Wallets {
 											
 												// Set wallet's encrypted BIP39 salt to its new value
 												wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
+											}
+											
+											// Check if a new BIP39 salt initialization vector value is set
+											if(Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE in newValues === true) {
+											
+												// Set wallet's BIP39 salt initialization vector to its new value
+												wallet.setBip39SaltInitializationVector(newValues[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE]);
+											}
+											
+											// Check if a new encryption version value is set
+											if(Wallets.NEW_ENCRYPTION_VERSION_VALUE in newValues === true) {
+											
+												// Set wallet's encryption version to its new value
+												wallet.setEncryptionVersion(newValues[Wallets.NEW_ENCRYPTION_VERSION_VALUE]);
 											}
 											
 											// Resolve new values
@@ -9097,7 +9213,13 @@ class Wallets {
 								[Database.toKeyPath(Wallets.DATABASE_ACCOUNT_NUMBER_NAME)]: wallet.getAccountNumber(),
 								
 								// Payment proof index
-								[Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME)]: wallet.getPaymentProofIndex()
+								[Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME)]: wallet.getPaymentProofIndex(),
+								
+								// BIP39 salt initialization vector
+								[Database.toKeyPath(Wallets.DATABASE_BIP39_SALT_INITIALIZATION_VECTOR_NAME)]: (Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE in newValues === true) ? newValues[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE] : wallet.getBip39SaltInitializationVector(),
+								
+								// Encryption version
+								[Database.toKeyPath(Wallets.DATABASE_ENCRYPTION_VERSION_NAME)]: (Wallets.NEW_ENCRYPTION_VERSION_VALUE in newValues === true) ? newValues[Wallets.NEW_ENCRYPTION_VERSION_VALUE] : wallet.getEncryptionVersion()
 								
 							}, (creatingNewKeyPath === true) ? Database.CREATE_NEW_KEY_PATH : wallet.getKeyPath(), databaseTransaction, Database.STRICT_DURABILITY).then(function(keyPath) {
 							
@@ -9239,6 +9361,20 @@ class Wallets {
 											wallet.setEncryptedBip39Salt(newValues[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]);
 										}
 										
+										// Check if a new BIP39 salt initialization vector value is set
+										if(Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE in newValues === true) {
+										
+											// Set wallet's BIP39 salt initialization vector to its new value
+											wallet.setBip39SaltInitializationVector(newValues[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE]);
+										}
+										
+										// Check if a new encryption version value is set
+										if(Wallets.NEW_ENCRYPTION_VERSION_VALUE in newValues === true) {
+										
+											// Set wallet's encryption version to its new value
+											wallet.setEncryptionVersion(newValues[Wallets.NEW_ENCRYPTION_VERSION_VALUE]);
+										}
+										
 										// Resolve new values
 										resolve(newValues);
 									
@@ -9375,8 +9511,96 @@ class Wallets {
 				(Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME) in result === true) ? result[Database.toKeyPath(Wallets.DATABASE_PAYMENT_PROOF_INDEX_NAME)] : 0,
 				
 				// Key path
-				result[Database.KEY_PATH_NAME]
+				result[Database.KEY_PATH_NAME],
+				
+				// BIP39 salt initialization vector
+				(Database.toKeyPath(Wallets.DATABASE_BIP39_SALT_INITIALIZATION_VECTOR_NAME) in result === true) ? result[Database.toKeyPath(Wallets.DATABASE_BIP39_SALT_INITIALIZATION_VECTOR_NAME)] : Wallet.NO_BIP39_SALT_INITIALIZATION_VECTOR,
+				
+				// Encryption version, which a record without one is the shared initialization vector version of
+				(Database.toKeyPath(Wallets.DATABASE_ENCRYPTION_VERSION_NAME) in result === true) ? result[Database.toKeyPath(Wallets.DATABASE_ENCRYPTION_VERSION_NAME)] : Wallet.SHARED_INITIALIZATION_VECTOR_ENCRYPTION_VERSION
 			);
+		}
+		
+		// Get new encryption values: the wallet's seed and BIP39 salt encrypted with the password and new encryption parameters, as the values a record stores. What changing the password and migrating the encryption both write
+		static getNewEncryptionValues(wallet, password) {
+		
+			// Return promise
+			return new Promise(function(resolve, reject) {
+			
+				// Get new encryption parameters
+				var encryptionParameters = Wallet.newEncryptionParameters();
+				
+				// Return wallet's encrypting seed and BIP39 salt
+				return wallet.encryptSeedAndBip39Salt(password, encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME], encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME], encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME], encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME]).then(function(encryptedSeedAndBip39Salt) {
+				
+					// Resolve encryption values
+					resolve([
+					
+						// Salt
+						encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME],
+						
+						// Number of iterations
+						encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME],
+						
+						// Initialization vector
+						encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME],
+						
+						// Encrypted seed
+						encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX],
+						
+						// Encrypted BIP39 salt
+						encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX],
+						
+						// BIP39 salt initialization vector if there's an encrypted BIP39 salt or no BIP39 salt initialization vector otherwise
+						(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX] !== Wallet.NO_ENCRYPTED_BIP39_SALT) ? encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME] : Wallet.NO_BIP39_SALT_INITIALIZATION_VECTOR,
+						
+						// Encryption version
+						Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION
+					]);
+					
+				// Catch errors
+				}).catch(function(error) {
+				
+					// Reject error
+					reject(error);
+				});
+			});
+		}
+		
+		// Encryption values to new values
+		static encryptionValuesToNewValues(encryptionValues) {
+		
+			// Return new values
+			return {
+			
+				// New salt value
+				[Wallets.NEW_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX],
+				
+				// New number of iterations
+				[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX],
+				
+				// New initialization vector value
+				[Wallets.NEW_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX],
+				
+				// New encrypted seed
+				[Wallets.NEW_ENCRYPTED_SEED_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX],
+				
+				// New encrypted BIP39 salt
+				[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX],
+				
+				// New BIP39 salt initialization vector value
+				[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_BIP39_SALT_INITIALIZATION_VECTOR_INDEX],
+				
+				// New encryption version value
+				[Wallets.NEW_ENCRYPTION_VERSION_VALUE]: encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTION_VERSION_INDEX]
+			};
+		}
+		
+		// Set encryption values: all of the wallet's encryption fields in one call
+		static setEncryptionValues(wallet, encryptionValues) {
+		
+			// Set wallet's encryption
+			wallet.setEncryption(encryptionValues[Wallets.CHANGE_PASSWORD_SALT_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_NUMBER_OF_ITERATIONS_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_INITIALIZATION_VECTOR_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_BIP39_SALT_INITIALIZATION_VECTOR_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX], encryptionValues[Wallets.CHANGE_PASSWORD_ENCRYPTION_VERSION_INDEX]);
 		}
 	
 		// No password
@@ -9559,6 +9783,20 @@ class Wallets {
 		
 			// Return database payment proof index name
 			return "Payment Proof Index";
+		}
+		
+		// Database BIP39 salt initialization vector name
+		static get DATABASE_BIP39_SALT_INITIALIZATION_VECTOR_NAME() {
+		
+			// Return database BIP39 salt initialization vector name
+			return "BIP39 Salt Initialization Vector";
+		}
+		
+		// Database encryption version name
+		static get DATABASE_ENCRYPTION_VERSION_NAME() {
+		
+			// Return database encryption version name
+			return "Encryption Version";
 		}
 		
 		// Database wallet type, network type, and address suffix name
@@ -9828,6 +10066,20 @@ class Wallets {
 			return "New Encrypted BIP39 Salt Value";
 		}
 		
+		// New BIP39 salt initialization vector value
+		static get NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE() {
+		
+			// Return new BIP39 salt initialization vector value
+			return "New BIP39 Salt Initialization Vector Value";
+		}
+		
+		// New encryption version value
+		static get NEW_ENCRYPTION_VERSION_VALUE() {
+		
+			// Return new encryption version value
+			return "New Encryption Version Value";
+		}
+		
 		// Change password salt index
 		static get CHANGE_PASSWORD_SALT_INDEX() {
 		
@@ -9861,6 +10113,20 @@ class Wallets {
 		
 			// Return change password encrypted BIP39 salt index
 			return Wallets.CHANGE_PASSWORD_ENCRYPTED_SEED_INDEX + 1;
+		}
+		
+		// Change password BIP39 salt initialization vector index
+		static get CHANGE_PASSWORD_BIP39_SALT_INITIALIZATION_VECTOR_INDEX() {
+		
+			// Return change password BIP39 salt initialization vector index
+			return Wallets.CHANGE_PASSWORD_ENCRYPTED_BIP39_SALT_INDEX + 1;
+		}
+		
+		// Change password encryption version index
+		static get CHANGE_PASSWORD_ENCRYPTION_VERSION_INDEX() {
+		
+			// Return change password encryption version index
+			return Wallets.CHANGE_PASSWORD_BIP39_SALT_INITIALIZATION_VECTOR_INDEX + 1;
 		}
 		
 		// Settings number of confirmations name

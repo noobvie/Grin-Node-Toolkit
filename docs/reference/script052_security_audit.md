@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-10 (P11 review of the owned tree, then the P11b CSP inline-code move; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-10, PARTIAL — A-12 and A-24 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes); never on a VPS
-> **Product code last changed:** 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
+> **Covers code as of:** 2026-12-11 (P11 review of the owned tree, the P11b CSP inline-code move, then the P11c key-store fix; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-11, PARTIAL — A-24's FIXED text written against the P11c working tree with its own golden controls (local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; never on a VPS
+> **Product code last changed:** 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -36,7 +36,13 @@ the service worker, CSP + inline code, clipboard + QR, and what reaches a server
 **built A-12**, and finished **A-8** (`'unsafe-eval'` is gone, proved by the golden harness under
 the production header). **P11b, the same day, finished it**: no inline code is left in a served
 page, so `'unsafe-inline'` left `script-src` and `style-src` (A-8, *Finished by P11b*). **We do not write wallet cryptography**: A-24 is a finding in the crypto and
-is reported, not rewritten.
+P11 reported it, not rewrote it.
+
+**Amended 2026-12-11 by P11c** (its own part, design approved by a fresh review): **A-24 is FIXED**.
+The word has its own IV and the record a format version; version-1 records still open and are
+re-encrypted at the next unlock. PBKDF2, AES-GCM and the random source stay the browser's
+WebCrypto; what changed is which IV is passed and the record around it. A residual is stated in
+A-24, and the acceptance session gains item 13.
 
 > ⚠ **NOTHING IN THIS PRODUCT HAS EVER RUN ON A VPS.** Not one build, deploy, send or receive.
 > Every finding below is code-reading plus local execution of the modules in isolation. Findings
@@ -55,11 +61,11 @@ is reported, not rewritten.
 | **nginx front** (clearnet + onion) | generated, never loaded by a real nginx | 🔍 audited — 2 findings, both fixed |
 | **systemd unit** | written, never started | 🔍 audited — 1 hardening finding, fixed |
 | **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is not yet covered (P11-7) |
-| **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 5 fixed, 1 accepted, 3 open, 1 informational (A-24 is crypto: reported, not rewritten) |
+| **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 6 fixed, 1 accepted, 2 open, 1 informational (A-24 fixed by **P11c**, 2026-12-11: a separate IV for the 25th word, version-1 records migrated at unlock) |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
 | **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
-| **Wallet cryptography** (WASM modules + `secp256k1-zkp` / slate signing JS) | inherited, unchanged | ⛔ **not audited** — see the closing section; P11 reports A-24 from reading the storage path, it does not rewrite crypto |
+| **Wallet cryptography** (WASM modules + `secp256k1-zkp` / slate signing JS) | inherited, unchanged | ⛔ **not audited** — see the closing section; P11 found A-24 by reading the storage path; P11c fixed it by changing which IV the storage path passes to the same WebCrypto call, not the cipher |
 
 ## Verdict
 
@@ -113,11 +119,11 @@ stated. **Running total after R8: 16 fixed, 6 open.**
 **The P11 review (2026-12-10) is the first to read the wallet as code we own.** Its most serious
 finding is in the one place this product promised not to write: **A-24, the seed and the BIP39
 25th word are encrypted under the same AES-GCM key and the same IV**, so anyone holding the stored
-record learns their XOR without the password. It is reported, not fixed, because the fix is a
-storage-format migration of wallet cryptography and needs its own part. The rest is the pin chain
+record learns their XOR without the password. P11 reported it rather than fixed it, because the fix is a
+storage-format migration of wallet cryptography and needed its own part (**P11c, 2026-12-11: FIXED**). The rest is the pin chain
 finally closing: A-12, which R8 called "the single highest-value piece of unwritten work in the
-product", is built, and A-11's subject no longer exists. **Running total: 22 fixed, 1 closed,
-8 open or accepted** (A-9, A-10, A-13, A-14, A-24, A-25, A-29, A-32), and two informational (A-15;
+product", is built, and A-11's subject no longer exists. **Running total after P11c: 23 fixed, 1 closed,
+7 open or accepted** (A-9, A-10, A-13, A-14, A-25, A-29, A-32), and two informational (A-15;
 A-33, open).
 
 **Nothing here changes the custody story.** The gateway holds no key, no seed and no balance,
@@ -981,12 +987,12 @@ the service worker, CSP and inline code, clipboard and QR, and what reaches a se
 and deploy edits were also in scope. The method was reading, plus the golden harness under the
 production headers. Every fix below was checked with a control that fails without it.
 
-### A-24 · MEDIUM · The seed and the BIP39 25th word are encrypted under the same AES-GCM key and IV · **OPEN — fix approved 2026-12-10, not built**
+### A-24 · MEDIUM · The seed and the BIP39 25th word were encrypted under the same AES-GCM key and IV · **FIXED** (P11c, 2026-12-11; residual below)
 
-`wallet.js` `encryptSeedAndBip39Salt` (~:2304) derives one key (PBKDF2-SHA512, 200 000
-iterations, a 32-byte per-wallet salt and the per-browser pepper) and then encrypts **both** the
+`wallet.js` `encryptSeedAndBip39Salt` (then ~:2304) derived one key (PBKDF2-SHA512, 200 000
+iterations, a 32-byte per-wallet salt and the per-browser pepper) and then encrypted **both** the
 seed and the BIP39 salt with **the same `initializationVector`**. Change-password
-(`wallets.js:1453` → :1508) draws a fresh salt and IV per wallet but still uses that one IV for
+(then `wallets.js:1453` → :1508) drew a fresh salt and IV per wallet but still used that one IV for
 both fields. The BIP39 salt is the UTF-8 of the 25th word (`unlocked.js:1672`).
 
 AES-GCM is CTR mode underneath. Two plaintexts under one key and nonce share a keystream, so
@@ -1005,11 +1011,62 @@ guesses the word has the seed, and each guess costs only the BIP39 derivation, n
 200 000-iteration password KDF. So the password protects nothing against a guessable long word.
 It has to be fixed: the 25th word exists to add protection, and here it removes some.
 
-**Fix (approved 2026-12-10, not built yet):** a distinct IV per field, or one encryption of
-`seed ‖ word`, with a versioned store format so an older record still opens and is re-encrypted
-on its next unlock. The AES-GCM call stays the browser's WebCrypto; what changes is the IV and the
-record around it. It is its own part, scheduled before mainnet acceptance, so it lands before
-the first real record exists.
+**Fix:** the word has its own IV. Same key, same WebCrypto AES-GCM call, same PBKDF2, pepper,
+salt and IV lengths; no cryptography was written.
+
+- **The record.** Two fields: `BIP39 Salt Initialization Vector` (32 random bytes, present
+  exactly when an encrypted word is) and `Encryption Version` (absent or `1` = the shared-IV
+  format, `2` = separate IVs). One place draws salt, seed IV and word IV
+  (`Wallet.newEncryptionParameters()`, `wallet.js:2196`); `encryptSeedAndBip39Salt` (`:2491`)
+  refuses a word IV equal to the seed IV ("Invalid BIP39 salt initialization vector.", a tripwire
+  for a dead RNG) and **sets no field of the wallet**: its caller writes the record, then memory.
+- **The reader picks the word's IV by the version, never by whether a field is present**
+  (`open()`, `wallet.js:460`): version 2 reads the word IV, version 1 the seed IV. A record whose
+  shape does not fit its version (a word without a word IV, a word IV without a word or equal to
+  the seed IV, any other version) is refused with "Invalid wallet." **before** anything is
+  decrypted, outside the chain whose failures read "Incorrect password.".
+- **Migration at unlock.** `Wallets.unlock` (`wallets.js:1407`) awaits `migrateEncryption`
+  (`:1430`) after every wallet of this network has opened and before the password is set. It
+  re-encrypts each version-1 wallet (with or without a word) under a fresh salt and two fresh IVs,
+  all of the encryption **before** the transaction is created (an IndexedDB transaction with
+  nothing pending commits on its own), writes every record in **one** strict-durability
+  transaction, one wallet after another, and only after the commit sets the new values in memory.
+  The saves are sequential because the app's `Database.abortTransaction` fails, and the caller
+  then raises a fatal error, if another save is still pending when it aborts. A failure anywhere aborts
+  the transaction and the unlock still succeeds, with memory and records both left at version 1
+  and retried at the next unlock: refusing the unlock would lock a user out of funds over an
+  IndexedDB write. Change password writes version 2 through the same helpers.
+- **Every save carries both fields.** `saveWallet`'s two record literals (`:8896`, `:9215`) write
+  the new value when one is passed, the in-memory one otherwise; `getWalletFromResult` (`:9435`)
+  reads an absent field as version 1 with no word IV. `build/test/keystore_fields.test.js` fails
+  if one literal drops a field.
+
+**Evidence (2026-12-11, local, headless Chromium; never on a VPS).** The version-1 records are the
+untouched app's own: recorded through its create and Recover screens at `c06b8f3`
+(`test/golden/fixtures/keystore_v1_<net>.json`), and golden's check that their ciphertexts XOR to
+seed ⊕ word is **true** for both word wallets, a 40-byte word covering the whole 32-byte seed. Golden
+probe 10 and its keystore phase then prove, on both networks: version-1 records open exactly as
+before; after one unlock every record reads version 2 **at the moment unlock resolves**, with a
+fresh salt, a word IV iff a word, all IVs distinct, the XOR property **false**, and each opens to
+the seed, word and address it held; a second unlock moves nothing; a rename writes the encryption
+back unchanged; a wallet created and recovered on the fixed build is version 2 and gives golden's
+seed-B address; the four malformed shapes answer "Invalid wallet."; and a save made to fail
+during the unlock leaves the unlock working, all four records byte-equal version 1, and the next
+unlock migrates them. Each of those checks was watched fail: twelve mutations of the fix (the
+word under the seed IV, the version set inside the encrypt, the shape check moved into the decrypt chain, either literal's word-IV fallback, the
+version left out of a new wallet, the migration not awaited, a literal dropping the version, the
+reader's version test inverted, the two IVs or the two version numbers swapped, the saves issued
+in parallel) and the phase run on the untouched tree all turn golden or the field test RED. The
+parallel saves were the first build's: the failed-save check found them, the unlock ending on the
+fatal-error page.
+
+**Residual (stated, not fixed):** migration and change password overwrite the record in place.
+A copy taken before that (a browser-profile backup, IndexedDB pages the storage engine has not yet
+compacted) keeps the version-1 record and its leak; the fix protects every copy made after the
+first unlock under the fixed build, not earlier ones. No real record existed when it landed: the
+product had never been deployed. A build from before this fix opens a version-2 word wallet with
+the wrong IV, so the profile stays locked ("Incorrect password."), undamaged, until a fixed build
+is served again; rolling back across it is unsupported (implementation, *Build and roll back*).
 
 ### A-25 · LOW · After the first unlock, "lock" keeps the wallets open in memory · **ACCEPTED (upstream design)**
 
@@ -1154,7 +1211,8 @@ cookie notice.
 - **Key storage (P11).** The seed is stored only encrypted: AES-GCM under a PBKDF2-SHA512 key
   (200 000 iterations, a random 32-byte salt per wallet), with the password mixed with a random
   per-browser pepper kept in `localStorage`. Nothing secret is in `localStorage`, `sessionStorage`
-  or a cookie: the pepper is useless without the password and the record. The one flaw is A-24.
+  or a cookie: the pepper is useless without the password and the record. The one flaw was A-24
+  (the seed and the 25th word under one IV), fixed by P11c: each has its own IV now.
 - **The service worker cannot serve a different file than the one asked for (P11).** HTML is
   network-first; assets are cache-first, keyed by a content-hash version, and loaded with SRI.
   The fixed worker URL was the gap, closed by A-26.
@@ -1238,6 +1296,13 @@ cookie notice.
     Restore it by rebuilding.
 12. **That the camera turns off after a successful QR scan**, not only after Cancel. Scan a valid
     address QR and confirm the camera indicator goes out as the form fills.
+13. **That every wallet record is version 2 after the first unlock** (A-24). A failed migration is
+    silent by design (the unlock still succeeds), so look: after the first unlock on the deployed
+    build, open DevTools → Application → IndexedDB → `Database` → `Wallets`. Every record of that
+    network must read `EncryptionVersion: 2`, and a record with an `EncryptedBIP39Salt` must carry a
+    `BIP39SaltInitializationVector`. A record still without them is a migration that keeps failing,
+    and A-24 is not fixed for that wallet. Records of the other network migrate at their own
+    network's unlock.
 
 ## What this audit did NOT cover
 

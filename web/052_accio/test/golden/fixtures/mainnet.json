@@ -339,5 +339,283 @@
 			"output": "{\"features\":\"Coinbase\",\"commit\":\"09b54f74093dbac5fc45012436aacc8cb2ff4f1e5c4f16fd2efdbcd83354003fcc\",\"proof\":\"e6e7ab031e8cc982e5e6a011721ce1b3cd624b6c4ba44667feaa62f971a7a428c1c3acaba87a867a7cf09e5792d83c05091642d27b0a582da40fe7ef542470ec04b5913fa14ced231c0f301fc699d661d7114ce3a12d11027eff0a9b438edfd42ebb9bb537ecc16828b8ef623d14104377c2fb125892cd672692ac0339f9bb445a9d726734f1bcebc58a686b7acb3b2c3fa0d7f24a307595f7ae5cba8253d035beb1d94754faecbcd4850a20c69c8acddebc9ecef3ed79f9737aa4059b78fcb33c5f3ef8d442d4c53d1afb67bbb84dd67bb221c4db2fd6ac9c9f1d1801b4689432c2864354b8041851a028256334983ee20af094da63d00ba73458f21190650d60bb9a77cf7b1e8675d0b6dbe9a4c79367c4704059b8fc120e474e26efe214d8a5e388d1bb1d018eb64bea87a9e01c3d3ff232422c73e02391f75f4788c29bfd52d00904599888609a567435daa3e57acbc7299068502838f68e26d27dbcd429d507039b75cce1bf525feeccc452f85258dfcc74b56c76cfcce299b0147cd29562fca31a312d93ffe7575a42504db5e5c69a162d2140eec3d35ae6e4c662eda7b6f8ace6d4822bea692ed6ad8d3896819c81584b1cc4b9a435c6d2178aeb70f79817bf640ddc5c8211c6f43add1f3b353bf37639d48a33d6b5be2875b2914f906ff9f58c209a973c7e0fb3be97b4c3385228e7a9c7932a97cae8fae1d8b259843907e7ecbd7907ae62452292edce411b41e8f115c1f21b60b6eb1243f0907eb8cbac59b3e84efa2805225ba7e35578d1054fef6afbe07d4f4d549fad6e1b29fcd229dfe05e4873a04988fffd70496f4a6e88df664c06c779dcc9cd1cae7e423b40291981a6e679b5981cc4137f05ceb709d5ab19bc879960655ae06d09170b4d07ae8b52dcf1ccdda47fe8f1bd19ad775c67417218f061b1caa5e7303782eba1dcd395\"}",
 			"kernel": "{\"features\":\"Coinbase\",\"excess_sig\":\"bc135c58f03a137a08d734e7277fa8e4e368eaf89916578a8e900fcd63af30f9db7e253644edbe4f42e50af9ad7c545e30122ab5821028a928c55f4d2b000bf8\",\"excess\":\"08611bc871c23079d0993f4f35664fc5a4dcb548b4777d80eab884f745d6e87514\",\"fee\":\"0\",\"lock_height\":\"0\"}"
 		}
+	},
+	"keystore": {
+		"v1_open": {
+			"created": {
+				"ok": {
+					"seed": "4b6a64b58339423e103dfe317e855d7d573a22c511c6bf70e5aedbb3d5713c61",
+					"word": null,
+					"extended_private_key": "1e725ca2f88519bd652bfd1ded6fe716fdd7a0f3ed4d937028b5293d238208d4b35ec439856fc488b6874f7a7056a51b6650df079b931ccdc1bfe74ba3f7abd4",
+					"address": "grin12mw6z79gdr0crq0v5y22u654gshu6mn4aq7cfjc422t8xy6a9v4qr9v2g0"
+				}
+			},
+			"a_long_word": {
+				"ok": {
+					"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+					"word": "416363696f476f6c64656e4b657973746f72652d34302d62797465732d6f662d41534349492d6f6b",
+					"extended_private_key": "31388b9b21a68285abb339426d256745103b3de4fb30cd5be64b0377ed4adf6554d3d4ae0feb1be20e6a761382ce196eb6f281e2b7196b291d584eae240b9019",
+					"address": "grin1mlzqpncxd5cvurd5f9um5k652tnjtgenzx6rgrn43pqdyrm3959qwuw7yl"
+				}
+			},
+			"a_short_word": {
+				"ok": {
+					"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+					"word": "6772c3af6ee282ac",
+					"extended_private_key": "d84600db9bc1ed238f02d5e48d57d416bedc14a582c8914a42aff7c5a2ad6983980627b43f96947139743d198cc9f3e6ee7629dd1670efde5fd7a326eb48cb82",
+					"address": "grin1hfth7t2kxe8cefjevtd72x8pyqnmhr00apd8tp8h0u3dqx5wdwrqun9x8w"
+				}
+			},
+			"b_no_word": {
+				"ok": {
+					"seed": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+					"word": null,
+					"extended_private_key": "f5e8edb7129e5d652693ece20de8494389669acec9661440289a5ad51e223174a0011c311738c41ba181e044cfbde82cd031a14c9a8fed48ad1373aed229d6e6",
+					"address": "grin1kq7gf4lhsx6ndjtxdrvnkdmk33up9dmyf8qh4tc2n5g6qq7rcumsqgj2a4"
+				}
+			}
+		},
+		"v2_encrypt": {
+			"created": {
+				"ok": {
+					"salt": "27e1d8c9c52365d683bdadc38faf1ab8b879e1167193f166bf51387aff6efdf8",
+					"number_of_iterations": 200000,
+					"initialization_vector": "2511f89c8357cf4c22a6622ff82271c36407d876233b364b7be5558ab6c95607",
+					"bip39_salt_initialization_vector": "6dafce19916a10739f27dc7a926c9d4e1ebded1f6cb678f2a8abb31c60407ede",
+					"encrypted_seed": "ffd59a948ac8c0055e2908fa67ceecf077d44be3eaad80bff6af313705c1d47151f490f6df8a3c1378328169b79dce03",
+					"encrypted_bip39_salt": null,
+					"memory_before": {
+						"version": 1,
+						"salt": "6036df6205a02c2721649daa0fdf0c82e2ff3b3e068279a5ea2dc533358d5961",
+						"initialization_vector": "241ed4002b5f3d5ccaa83dcc185dfa7b0c99ed085add76b0263fbb3f701cca0a",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "c52638a86432264cbd9364459dc456adb16d32c62ac210f33ad593f499b0e676afc8518a868bdced67a92d294451f46b",
+						"encrypted_bip39_salt": null
+					},
+					"memory_after": {
+						"version": 1,
+						"salt": "6036df6205a02c2721649daa0fdf0c82e2ff3b3e068279a5ea2dc533358d5961",
+						"initialization_vector": "241ed4002b5f3d5ccaa83dcc185dfa7b0c99ed085add76b0263fbb3f701cca0a",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "c52638a86432264cbd9364459dc456adb16d32c62ac210f33ad593f499b0e676afc8518a868bdced67a92d294451f46b",
+						"encrypted_bip39_salt": null
+					}
+				}
+			},
+			"a_long_word": {
+				"ok": {
+					"salt": "bde19846debc3578b1168cf171e1bbd90baff979d795150fdcb35dfeb6499964",
+					"number_of_iterations": 200000,
+					"initialization_vector": "e13b4827352aa72d063828502a023730eb120ee2f6c1f97ee3bb308314f92bdd",
+					"bip39_salt_initialization_vector": "ca8c64951ca3c4c427fed3db2d228cd76987260a872a64b65746a1c2a2c6edc1",
+					"encrypted_seed": "8f67bf4a2a27d21698e6ea0a2f9da7af6e6a93befac0a59f87f2d449395b4591890fe38a9c9baa733fc50a06efb55a25",
+					"encrypted_bip39_salt": "cc705e3e53feee7691745dc96300c2d53399447128ce6c08049c4101e9000883c835dcb0ad779d4adf47fba25342935c602bffd533652a92",
+					"memory_before": {
+						"version": 1,
+						"salt": "0c2122e5e52473adcf1857f501886714e0fad1b95b940168e10c7d314881f7b1",
+						"initialization_vector": "925eeddbc5920c77f04bdeea3bf0c6054a0bb7160e09bc62425e73578eb18fa5",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "5d699e628cd5a8896fe1f6bbb5909c98071b472bcdf13b381fbbc8784a42d32b553789787374e0c2b66d3c6df1d50740",
+						"encrypted_bip39_salt": "1c0afd0be392c7e50b8498f0d0e9efec68692206f9c1165a66cfad0b672db506887bab6553dff1992af2f4dc47cd3aed0f123b387b2ff2bc"
+					},
+					"memory_after": {
+						"version": 1,
+						"salt": "0c2122e5e52473adcf1857f501886714e0fad1b95b940168e10c7d314881f7b1",
+						"initialization_vector": "925eeddbc5920c77f04bdeea3bf0c6054a0bb7160e09bc62425e73578eb18fa5",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "5d699e628cd5a8896fe1f6bbb5909c98071b472bcdf13b381fbbc8784a42d32b553789787374e0c2b66d3c6df1d50740",
+						"encrypted_bip39_salt": "1c0afd0be392c7e50b8498f0d0e9efec68692206f9c1165a66cfad0b672db506887bab6553dff1992af2f4dc47cd3aed0f123b387b2ff2bc"
+					}
+				}
+			},
+			"a_short_word": {
+				"ok": {
+					"salt": "cabad838b8a7d86dc50711ffdaff8486861240999eb3a906585e6b04a0920248",
+					"number_of_iterations": 200000,
+					"initialization_vector": "66e25c8b88cd05a0d64fffcef58713da8e2a85e04b7d3f6c3ab79836674f54e0",
+					"bip39_salt_initialization_vector": "ca271ba2ac56d97a3c0f6b256fbf5d9460031b5678aadba538f976605285bacc",
+					"encrypted_seed": "0f48a4676987c3c8565d5488e00e2256e72586869a9cb1caaa262f0535b9ee2677254e8827d4b65903e2d631a9287c8a",
+					"encrypted_bip39_salt": "36f3eeb94cc79e91246b00e435c7127f503d187d9fc96603",
+					"memory_before": {
+						"version": 1,
+						"salt": "3d46c69e2713eeee457e5a3eecbb201660216c3b4382edbe1aef852df9737322",
+						"initialization_vector": "0a8f78c50277aedb339ca48501340c9a131e67789131d352f5393467babd32c8",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "f93ef0956b60b2752a09586b5f3b5953f8158a656f69b21f27fd430a2be63b3cbb12b5ce6c7919e534a54d1b45efcfa4",
+						"encrypted_bip39_salt": "9e4c333a058230d9811461fdd05117901bef99ebc537effd"
+					},
+					"memory_after": {
+						"version": 1,
+						"salt": "3d46c69e2713eeee457e5a3eecbb201660216c3b4382edbe1aef852df9737322",
+						"initialization_vector": "0a8f78c50277aedb339ca48501340c9a131e67789131d352f5393467babd32c8",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "f93ef0956b60b2752a09586b5f3b5953f8158a656f69b21f27fd430a2be63b3cbb12b5ce6c7919e534a54d1b45efcfa4",
+						"encrypted_bip39_salt": "9e4c333a058230d9811461fdd05117901bef99ebc537effd"
+					}
+				}
+			},
+			"b_no_word": {
+				"ok": {
+					"salt": "7f116e21718ee282e23c35b2a368e45b4eed6f59044cee72382d5f5f076ee0f9",
+					"number_of_iterations": 200000,
+					"initialization_vector": "76e9e79f4ffd50553545d6a29883f383fbdfee5503be93ad3f712e0eccbbd80f",
+					"bip39_salt_initialization_vector": "c48f0152d5fdc51f5814d6e2560e624c7f6af46d0a125f04310ad7f6bf259151",
+					"encrypted_seed": "27b144de8146ebe9f46bf345ee01214a43b1e5e4c16039d2a5e92f5903a4b8174b3fba0fce11a04e12f5ae3ace6fcee3",
+					"encrypted_bip39_salt": null,
+					"memory_before": {
+						"version": 1,
+						"salt": "89ab28fe2237b36b305e9dd19ad79a5f9179cdf7a38bdbc591e5842dd53de9a2",
+						"initialization_vector": "63c0b8a054eff515b3b02057a77a73ca36d70183304c2225d32b2da13145dab1",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "b8c703249710c91e5859a9f45b1dac192e44634595cc3e27f3ceabe0910d69f5fc064082104582942d1ea33d1269a725",
+						"encrypted_bip39_salt": null
+					},
+					"memory_after": {
+						"version": 1,
+						"salt": "89ab28fe2237b36b305e9dd19ad79a5f9179cdf7a38bdbc591e5842dd53de9a2",
+						"initialization_vector": "63c0b8a054eff515b3b02057a77a73ca36d70183304c2225d32b2da13145dab1",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "b8c703249710c91e5859a9f45b1dac192e44634595cc3e27f3ceabe0910d69f5fc064082104582942d1ea33d1269a725",
+						"encrypted_bip39_salt": null
+					}
+				}
+			}
+		},
+		"v2_open": {
+			"created": {
+				"ok": {
+					"seed": "4b6a64b58339423e103dfe317e855d7d573a22c511c6bf70e5aedbb3d5713c61",
+					"word": null,
+					"extended_private_key": "1e725ca2f88519bd652bfd1ded6fe716fdd7a0f3ed4d937028b5293d238208d4b35ec439856fc488b6874f7a7056a51b6650df079b931ccdc1bfe74ba3f7abd4",
+					"address": "grin12mw6z79gdr0crq0v5y22u654gshu6mn4aq7cfjc422t8xy6a9v4qr9v2g0"
+				}
+			},
+			"a_long_word": {
+				"ok": {
+					"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+					"word": "416363696f476f6c64656e4b657973746f72652d34302d62797465732d6f662d41534349492d6f6b",
+					"extended_private_key": "31388b9b21a68285abb339426d256745103b3de4fb30cd5be64b0377ed4adf6554d3d4ae0feb1be20e6a761382ce196eb6f281e2b7196b291d584eae240b9019",
+					"address": "grin1mlzqpncxd5cvurd5f9um5k652tnjtgenzx6rgrn43pqdyrm3959qwuw7yl"
+				}
+			},
+			"a_short_word": {
+				"ok": {
+					"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+					"word": "6772c3af6ee282ac",
+					"extended_private_key": "d84600db9bc1ed238f02d5e48d57d416bedc14a582c8914a42aff7c5a2ad6983980627b43f96947139743d198cc9f3e6ee7629dd1670efde5fd7a326eb48cb82",
+					"address": "grin1hfth7t2kxe8cefjevtd72x8pyqnmhr00apd8tp8h0u3dqx5wdwrqun9x8w"
+				}
+			},
+			"b_no_word": {
+				"ok": {
+					"seed": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+					"word": null,
+					"extended_private_key": "f5e8edb7129e5d652693ece20de8494389669acec9661440289a5ad51e223174a0011c311738c41ba181e044cfbde82cd031a14c9a8fed48ad1373aed229d6e6",
+					"address": "grin1kq7gf4lhsx6ndjtxdrvnkdmk33up9dmyf8qh4tc2n5g6qq7rcumsqgj2a4"
+				}
+			}
+		},
+		"migrate": {
+			"created": {
+				"ok": {
+					"record": {
+						"version": 2,
+						"salt": "090885486a60146954fb66e0d06dcac5c5783e7140e961cd3fbe147e5c6685eb",
+						"number_of_iterations": 200000,
+						"initialization_vector": "9e9fad78ba9f45756293ec1173e0d03b9d7aae5a42aca87f8b46bf27ee6f224b",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "ad682b46a3d20102a7ab66d0d8ae25836e593e04262a6bd8e031d296c27ef12b06c0ac72fbde51e26f3c53c6d64af507",
+						"encrypted_bip39_salt": null
+					},
+					"opened": {
+						"seed": "4b6a64b58339423e103dfe317e855d7d573a22c511c6bf70e5aedbb3d5713c61",
+						"word": null,
+						"extended_private_key": "1e725ca2f88519bd652bfd1ded6fe716fdd7a0f3ed4d937028b5293d238208d4b35ec439856fc488b6874f7a7056a51b6650df079b931ccdc1bfe74ba3f7abd4",
+						"address": "grin12mw6z79gdr0crq0v5y22u654gshu6mn4aq7cfjc422t8xy6a9v4qr9v2g0"
+					},
+					"migrated_again": false
+				}
+			},
+			"a_long_word": {
+				"ok": {
+					"record": {
+						"version": 2,
+						"salt": "4e51c5f63d6662e75270341fc28c1cecb5077c7298acc98363bdb5886f22bdf4",
+						"number_of_iterations": 200000,
+						"initialization_vector": "52dfe3759fa7ced5c1552756d5320e89867c650d190031c73ecd3ad88fa3b8f0",
+						"bip39_salt_initialization_vector": "8b031228c6bd958084f51942ab2e54fb8b945c6be265c4b15394a60de0fc4feb",
+						"encrypted_seed": "e05f13d07b11b0a23b779165fde73cea593bb60ab806dce3b26b6cb12066f0bb5d82069514b85015587cf1ea62b29e85",
+						"encrypted_bip39_salt": "441d109145776b7c1c61abe47ad540b05cfb0c1dc82a4c7e596ddeb2594724c874b71bc175a754e451a9985241b5b7de9faab4c36a6207d6"
+					},
+					"opened": {
+						"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+						"word": "416363696f476f6c64656e4b657973746f72652d34302d62797465732d6f662d41534349492d6f6b",
+						"extended_private_key": "31388b9b21a68285abb339426d256745103b3de4fb30cd5be64b0377ed4adf6554d3d4ae0feb1be20e6a761382ce196eb6f281e2b7196b291d584eae240b9019",
+						"address": "grin1mlzqpncxd5cvurd5f9um5k652tnjtgenzx6rgrn43pqdyrm3959qwuw7yl"
+					},
+					"migrated_again": false
+				}
+			},
+			"a_short_word": {
+				"ok": {
+					"record": {
+						"version": 2,
+						"salt": "7d22365d9b1fd652c5f86aec250c1c3557c79d326f75de8d6fe5de8fa2937562",
+						"number_of_iterations": 200000,
+						"initialization_vector": "58b9fd8cf2c948be20f1caf0e73cdeeb718d349c00e7469d055eada9c440454e",
+						"bip39_salt_initialization_vector": "48acb686b9383307ff6519649c5ab1b13121ebf1cabc9052923c2eddb0945842",
+						"encrypted_seed": "18f948c08ee3f0c19707dba0166473d66237aa2515c8d07caf7438f103c0e371c264e28f35e64c5caec7623d18793d9b",
+						"encrypted_bip39_salt": "e34224fa4664d586df951960c0011a55e3d2e1487fc34b4e"
+					},
+					"opened": {
+						"seed": "0000000000000000000000000000000000000000000000000000000000000000",
+						"word": "6772c3af6ee282ac",
+						"extended_private_key": "d84600db9bc1ed238f02d5e48d57d416bedc14a582c8914a42aff7c5a2ad6983980627b43f96947139743d198cc9f3e6ee7629dd1670efde5fd7a326eb48cb82",
+						"address": "grin1hfth7t2kxe8cefjevtd72x8pyqnmhr00apd8tp8h0u3dqx5wdwrqun9x8w"
+					},
+					"migrated_again": false
+				}
+			},
+			"b_no_word": {
+				"ok": {
+					"record": {
+						"version": 2,
+						"salt": "27abeb5cad88ffebb41695470d34b24d40269e840876f8862e136b92fbef7c2a",
+						"number_of_iterations": 200000,
+						"initialization_vector": "318e1fec4a532874f4f96f18e8177ed631d2d282f5fe5cbfd1e6a54e9de20999",
+						"bip39_salt_initialization_vector": null,
+						"encrypted_seed": "1e16474316afcd49d0adf6e88d0649fd52a3dde4c8f184bc2084bc46f7443cc3973edefad790ae7eb688acaec2cd06e7",
+						"encrypted_bip39_salt": null
+					},
+					"opened": {
+						"seed": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+						"word": null,
+						"extended_private_key": "f5e8edb7129e5d652693ece20de8494389669acec9661440289a5ad51e223174a0011c311738c41ba181e044cfbde82cd031a14c9a8fed48ad1373aed229d6e6",
+						"address": "grin1kq7gf4lhsx6ndjtxdrvnkdmk33up9dmyf8qh4tc2n5g6qq7rcumsqgj2a4"
+					},
+					"migrated_again": false
+				}
+			}
+		},
+		"reject": {
+			"word_without_word_iv": {
+				"error": "Invalid wallet."
+			},
+			"version_3": {
+				"error": "Invalid wallet."
+			},
+			"version_absent_is_v1": {
+				"error": "Incorrect password."
+			},
+			"word_iv_equals_seed_iv": {
+				"error": "Invalid wallet."
+			},
+			"word_iv_without_word": {
+				"error": "Invalid wallet."
+			},
+			"encrypt_with_one_iv": {
+				"error": "Invalid BIP39 salt initialization vector."
+			}
+		}
 	}
 }

@@ -51,7 +51,7 @@ class Wallet {
 		}
 		
 		// Constructor
-		constructor(name, color, salt, initializationVector, numberOfIterations, encryptedSeed, addressSuffix, order, syncedHeight, spentAmount, unspentAmount, unconfirmedAmount, lockedAmount, pendingAmount, expiredAmount, walletType, networkType, lastIdentifier, encryptedRootPublicKey, useBip39, encryptedBip39Salt, accountNumber, paymentProofIndex, keyPath) {
+		constructor(name, color, salt, initializationVector, numberOfIterations, encryptedSeed, addressSuffix, order, syncedHeight, spentAmount, unspentAmount, unconfirmedAmount, lockedAmount, pendingAmount, expiredAmount, walletType, networkType, lastIdentifier, encryptedRootPublicKey, useBip39, encryptedBip39Salt, accountNumber, paymentProofIndex, keyPath, bip39SaltInitializationVector, encryptionVersion) {
 		
 			// Set performing address suffix operation
 			this.setPerformingAddressSuffixOperation(false);
@@ -158,6 +158,12 @@ class Wallet {
 				// Set key path
 				this.setKeyPath(keyPath);
 				
+				// Set BIP39 salt initialization vector
+				this.setBip39SaltInitializationVector(bip39SaltInitializationVector);
+				
+				// Set encryption version
+				this.setEncryptionVersion(encryptionVersion);
+				
 				// Set starting sync height
 				this.setStartingSyncHeight(syncedHeight);
 			}
@@ -172,14 +178,17 @@ class Wallet {
 			// Set color to random color
 			this.setColor(Wallet.getRandomColor());
 			
-			// Set salt to a random salt
-			this.setSalt(crypto.getRandomValues(new Uint8Array(Wallet.SALT_LENGTH)));
+			// Get new encryption parameters
+			var encryptionParameters = Wallet.newEncryptionParameters();
 			
-			// Set initialization vector to a random initialization vector
-			this.setInitializationVector(crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH)));
+			// Set salt to the new salt
+			this.setSalt(encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME]);
+			
+			// Set initialization vector to the new seed initialization vector
+			this.setInitializationVector(encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME]);
 			
 			// Set number of iterations
-			this.setNumberOfIterations(Wallet.DEFAULT_NUMBER_OF_ITERATIONS);
+			this.setNumberOfIterations(encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME]);
 			
 			// Set address suffix
 			this.setAddressSuffix(Wallet.NO_ADDRESS_SUFFIX);
@@ -267,8 +276,8 @@ class Wallet {
 					self.bip39Salt = bip39Salt;
 				
 					// Return encrypting seed and BIP39 salt
-					return self.encryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(encryptedSeedAndBip39Salt) {
-				
+					return self.encryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector(), encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME]).then(function(encryptedSeedAndBip39Salt) {
+					
 						// Set encrypted seed to the encrypted seed
 						self.setEncryptedSeed(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX]);
 						
@@ -277,6 +286,12 @@ class Wallet {
 						
 						// Set encrypted BIP39 salt to the encrypted BIP39 salt
 						self.setEncryptedBip39Salt(encryptedSeedAndBip39Salt[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]);
+						
+						// Set BIP39 salt initialization vector to the one the BIP39 salt was encrypted with, or none when there's no BIP39 salt
+						self.setBip39SaltInitializationVector((self.getEncryptedBip39Salt() !== Wallet.NO_ENCRYPTED_BIP39_SALT) ? encryptionParameters[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME] : Wallet.NO_BIP39_SALT_INITIALIZATION_VECTOR);
+						
+						// Set encryption version to the version the encrypted seed and BIP39 salt were written in
+						self.setEncryptionVersion(Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION);
 						
 						// Return getting extended private key from seed
 						return self.seed.getExtendedPrivateKey(Wallet.SEED_KEY, self.getUseBip39(), self.bip39Salt).then(function(extendedPrivateKey) {
@@ -440,9 +455,22 @@ class Wallet {
 			
 			// Return promise
 			return new Promise(function(resolve, reject) {
-		
+			
+				// Check if the encryption fields don't have a shape this wallet writes, before decrypting, so a rejection here isn't reported as an incorrect password
+				if(self.hasValidEncryptionShape() === false) {
+				
+					// Reject error
+					reject(Language.getDefaultTranslation('Invalid wallet.'));
+					
+					// Return
+					return;
+				}
+				
+				// Get the BIP39 salt's initialization vector from the encryption version: the seed's initialization vector in the shared version and its own in the separate version
+				var bip39SaltInitializationVector = (self.getEncryptionVersion() === Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION) ? self.getBip39SaltInitializationVector() : self.getInitializationVector();
+				
 				// Return decrypting seed and BIP39 salt
-				return self.decryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector()).then(function(decryptedSeedAndBip39Salt) {
+				return self.decryptSeedAndBip39Salt(password, self.getSalt(), self.getNumberOfIterations(), self.getInitializationVector(), bip39SaltInitializationVector).then(function(decryptedSeedAndBip39Salt) {
 				
 					// Check if seed exists
 					if(self.seed !== Wallet.NO_SEED) {
@@ -499,9 +527,13 @@ class Wallet {
 						// Securely clear decrypted seed
 						decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_SEED_INDEX].fill(0);
 						
-						// Securely clear decrypted BIP39 salt
-						decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX].fill(0);
-					
+						// Check if decrypted BIP39 salt exists
+						if(decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX] !== Wallet.NO_BIP39_SALT) {
+						
+							// Securely clear decrypted BIP39 salt
+							decryptedSeedAndBip39Salt[Wallet.DECRYPT_SEED_AND_BIP39_SALT_DECRYPTED_BIP39_SALT_INDEX].fill(0);
+						}
+						
 						// Close
 						self.close();
 						
@@ -1769,6 +1801,92 @@ class Wallet {
 			this.encryptedBip39Salt = encryptedBip39Salt;
 		}
 		
+		// Get BIP39 salt initialization vector
+		getBip39SaltInitializationVector() {
+		
+			// Return BIP39 salt initialization vector
+			return this.bip39SaltInitializationVector;
+		}
+		
+		// Set BIP39 salt initialization vector
+		setBip39SaltInitializationVector(bip39SaltInitializationVector) {
+		
+			// Set BIP39 salt initialization vector
+			this.bip39SaltInitializationVector = bip39SaltInitializationVector;
+		}
+		
+		// Get encryption version
+		getEncryptionVersion() {
+		
+			// Return encryption version
+			return this.encryptionVersion;
+		}
+		
+		// Set encryption version
+		setEncryptionVersion(encryptionVersion) {
+		
+			// Set encryption version
+			this.encryptionVersion = encryptionVersion;
+		}
+		
+		// Set encryption: every field the encrypted seed and BIP39 salt are read with, in one call, so a save that reads the wallet's fields reads all old values or all new ones
+		setEncryption(salt, numberOfIterations, initializationVector, bip39SaltInitializationVector, encryptedSeed, encryptedBip39Salt, encryptionVersion) {
+		
+			// Set salt
+			this.setSalt(salt);
+			
+			// Set number of iterations
+			this.setNumberOfIterations(numberOfIterations);
+			
+			// Set initialization vector
+			this.setInitializationVector(initializationVector);
+			
+			// Set BIP39 salt initialization vector
+			this.setBip39SaltInitializationVector(bip39SaltInitializationVector);
+			
+			// Set encrypted seed
+			this.setEncryptedSeed(encryptedSeed);
+			
+			// Set encrypted BIP39 salt
+			this.setEncryptedBip39Salt(encryptedBip39Salt);
+			
+			// Set encryption version
+			this.setEncryptionVersion(encryptionVersion);
+		}
+		
+		// Has valid encryption shape: the shared initialization vector version, or the separate initialization vectors version with a BIP39 salt initialization vector if and only if there's an encrypted BIP39 salt, and that initialization vector not the same as the seed's
+		hasValidEncryptionShape() {
+		
+			// Check encryption version
+			switch(this.getEncryptionVersion()) {
+			
+				// Shared initialization vector encryption version
+				case Wallet.SHARED_INITIALIZATION_VECTOR_ENCRYPTION_VERSION:
+				
+					// Return true
+					return true;
+					
+				// Separate initialization vectors encryption version
+				case Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION:
+				
+					// Check if there's no encrypted BIP39 salt
+					if(this.getEncryptedBip39Salt() === Wallet.NO_ENCRYPTED_BIP39_SALT) {
+					
+						// Return if there's no BIP39 salt initialization vector
+						return this.getBip39SaltInitializationVector() === Wallet.NO_BIP39_SALT_INITIALIZATION_VECTOR;
+					}
+					
+					// Return if the BIP39 salt initialization vector exists and isn't the same as the seed's
+					return this.getBip39SaltInitializationVector() instanceof Uint8Array === true && Common.arraysAreEqual(this.getBip39SaltInitializationVector(), this.getInitializationVector()) === false;
+					
+				// Default
+				default:
+				
+					// Return false
+					return false;
+			}
+		}
+		
 		// Get account number
 		getAccountNumber() {
 		
@@ -2053,6 +2171,75 @@ class Wallet {
 			return null;
 		}
 		
+		// No BIP39 salt initialization vector
+		static get NO_BIP39_SALT_INITIALIZATION_VECTOR() {
+		
+			// Return no BIP39 salt initialization vector
+			return null;
+		}
+		
+		// Shared initialization vector encryption version: the seed and the BIP39 salt encrypted with the same initialization vector, which a record without an encryption version is
+		static get SHARED_INITIALIZATION_VECTOR_ENCRYPTION_VERSION() {
+		
+			// Return shared initialization vector encryption version
+			return 1;
+		}
+		
+		// Separate initialization vectors encryption version: the seed and the BIP39 salt each encrypted with its own initialization vector, the only version this wallet writes
+		static get SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION() {
+		
+			// Return separate initialization vectors encryption version
+			return 2;
+		}
+		
+		// New encryption parameters: a random salt, a random initialization vector for the seed and an independent one for the BIP39 salt, and the number of iterations. The one place these are drawn
+		static newEncryptionParameters() {
+		
+			// Return new encryption parameters
+			return {
+			
+				// Salt
+				[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME]: crypto.getRandomValues(new Uint8Array(Wallet.SALT_LENGTH)),
+				
+				// Number of iterations
+				[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME]: Wallet.DEFAULT_NUMBER_OF_ITERATIONS,
+				
+				// Initialization vector
+				[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME]: crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH)),
+				
+				// BIP39 salt initialization vector
+				[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME]: crypto.getRandomValues(new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH))
+			};
+		}
+		
+		// Encryption parameters salt name
+		static get ENCRYPTION_PARAMETERS_SALT_NAME() {
+		
+			// Return encryption parameters salt name
+			return "Salt";
+		}
+		
+		// Encryption parameters number of iterations name
+		static get ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME() {
+		
+			// Return encryption parameters number of iterations name
+			return "Number Of Iterations";
+		}
+		
+		// Encryption parameters initialization vector name
+		static get ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME() {
+		
+			// Return encryption parameters initialization vector name
+			return "Initialization Vector";
+		}
+		
+		// Encryption parameters BIP39 salt initialization vector name
+		static get ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME() {
+		
+			// Return encryption parameters BIP39 salt initialization vector name
+			return "BIP39 Salt Initialization Vector";
+		}
+		
 		// Current height
 		static get CURRENT_HEIGHT() {
 		
@@ -2300,12 +2487,12 @@ class Wallet {
 			return TOR_SERVER_ADDRESS + "/wallet/" + this.getAddressSuffix();
 		}
 		
-		// Encrypt seed and BIP39 salt
-		encryptSeedAndBip39Salt(password, salt, numberOfIterations, initializationVector) {
+		// Encrypt seed and BIP39 salt: the seed with the initialization vector and the BIP39 salt with the BIP39 salt initialization vector, under one key. Sets no field of the wallet: the caller stores the result with both initialization vectors as the separate initialization vectors encryption version
+		encryptSeedAndBip39Salt(password, salt, numberOfIterations, initializationVector, bip39SaltInitializationVector) {
 		
 			// Set self
 			var self = this;
-		
+			
 			// Return promise
 			return new Promise(function(resolve, reject) {
 			
@@ -2314,6 +2501,13 @@ class Wallet {
 				
 					// Reject error
 					reject("Wallet closed.");
+				}
+				
+				// Otherwise check if BIP39 salt exists and its initialization vector is missing or the same as the seed's, which would make the two encryptions share a keystream
+				else if(self.bip39Salt !== Wallet.NO_BIP39_SALT && (bip39SaltInitializationVector instanceof Uint8Array === false || Common.arraysAreEqual(bip39SaltInitializationVector, initializationVector) === true)) {
+				
+					// Reject error
+					reject("Invalid BIP39 salt initialization vector.");
 				}
 				
 				// Otherwise
@@ -2339,14 +2533,14 @@ class Wallet {
 							// Check if BIP39 salt exists
 							if(self.bip39Salt !== Wallet.NO_BIP39_SALT) {
 						
-								// Return encrypting the BIP39 salt using key and initialization vector
+								// Return encrypting the BIP39 salt using key and BIP39 salt initialization vector
 								return crypto["subtle"].encrypt({
 								
 									// Name
 									"name": Wallet.ENCRYPTION_ALGORITHM,
 									
 									// Initialization vector
-									"iv": initializationVector
+									"iv": bip39SaltInitializationVector
 									
 								}, key, self.bip39Salt).then(function(encryptedBip39Salt) {
 							
@@ -2413,8 +2607,8 @@ class Wallet {
 			});
 		}
 		
-		// Decrypt seed and BIP39 salt
-		decryptSeedAndBip39Salt(password, salt, numberOfIterations, initializationVector) {
+		// Decrypt seed and BIP39 salt: the seed with the initialization vector and the BIP39 salt with the BIP39 salt initialization vector
+		decryptSeedAndBip39Salt(password, salt, numberOfIterations, initializationVector, bip39SaltInitializationVector) {
 		
 			// Set self
 			var self = this;
@@ -2442,14 +2636,14 @@ class Wallet {
 						// Check if encrypted BIP39 salt exists
 						if(self.getEncryptedBip39Salt() !== Wallet.NO_ENCRYPTED_BIP39_SALT) {
 						
-							// Return decrypting the encrypted BIP39 salt using key and initialization vector
+							// Return decrypting the encrypted BIP39 salt using key and BIP39 salt initialization vector
 							return crypto["subtle"].decrypt({
 							
 								// Name
 								"name": Wallet.ENCRYPTION_ALGORITHM,
 								
 								// Initialization vector
-								"iv": initializationVector
+								"iv": bip39SaltInitializationVector
 								
 							}, key, self.getEncryptedBip39Salt()).then(function(decryptedBip39Salt) {
 							

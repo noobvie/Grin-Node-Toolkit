@@ -421,6 +421,11 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf, server) {
 	const s2File = path.join(FIXTURES, 'interop', `${net}_s2.slatepack`);
 	if (fs.existsSync(s2File)) interop[net] = fs.readFileSync(s2File, 'utf8').trim();
 	await cdp.send('Runtime.evaluate', { expression: `window.__goldenInterop = ${JSON.stringify(interop)};` }, sessionId);
+	// Wallet records the untouched app wrote (keystore.js); probe 10 opens them.
+	const keystore = {};
+	const ksFile = path.join(FIXTURES, `keystore_v1_${net}.json`);
+	if (fs.existsSync(ksFile)) keystore[net] = JSON.parse(fs.readFileSync(ksFile, 'utf8'));
+	await cdp.send('Runtime.evaluate', { expression: `window.__goldenKeystore = ${JSON.stringify(keystore)};` }, sessionId);
 	const inj = await cdp.send('Runtime.evaluate', { expression: probesSrc }, sessionId);
 	if (inj.exceptionDetails) throw new Error(`${net}: probes.js failed to load: ${inj.exceptionDetails.exception && inj.exceptionDetails.exception.description}`);
 	const res = await cdp.send('Runtime.evaluate', { expression: '__goldenProbes()', awaitPromise: true, returnByValue: true, timeout: 300000 }, sessionId);
@@ -555,6 +560,248 @@ function externalChecks(net, values) {
 	for (const [p, v] of must) {
 		if (at(p) !== v) fails.push(`invariant: ${p} must be ${JSON.stringify(v)}, got ${JSON.stringify(at(p))}`);
 	}
+	return fails.concat(keystoreChecks(net, values));
+}
+
+// The first `n` bytes of a XOR b, as hex.
+function xorHex(a, b, n) {
+	const x = Buffer.from(a, 'hex'), y = Buffer.from(b, 'hex');
+	const out = Buffer.alloc(n);
+	for (let i = 0; i < n; ++i) out[i] = x[i] ^ y[i];
+	return out.toString('hex');
+}
+
+// Audit A-24: under one key, AES-GCM with ONE IV for the seed and the 25th
+// word gives one keystream, so the XOR of the two ciphertexts is the XOR of
+// the two plaintexts (over the shorter length). That is what a record leaks.
+function a24Shaped(record, opened) {
+	const encSeed = record.value.EncryptedSeed.hex, encWord = record.value.EncryptedBIP39Salt.hex;
+	const n = Math.min(opened.seed.length, opened.word.length) / 2;
+	return xorHex(encSeed, encWord, n) === xorHex(opened.seed, opened.word, n);
+}
+
+// Key-store properties that hold outright (probe 10 + fixtures/keystore_v1_<net>.json):
+// each fixture record opens; each word is the word the Recover screen was
+// given; the untouched app's records ARE A-24-shaped (which also proves the
+// XOR test can see the leak); and the seed-B record derives golden's own
+// seed-B address, so a record restored from that seed gives golden's address.
+function keystoreChecks(net, values) {
+	const file = path.join(FIXTURES, `keystore_v1_${net}.json`);
+	if (!fs.existsSync(file)) return [];
+	const fx = JSON.parse(fs.readFileSync(file, 'utf8'));
+	const fails = [];
+	const v1 = (values.keystore || {}).v1_open || {};
+	const words = Object.fromEntries(fx.recovers.map((r) => [r.role, r.word_hex]));
+	for (const rec of fx.records) {
+		const got = v1[rec.role];
+		if (!got || !got.ok) { fails.push(`keystore: v1 record ${rec.role} did not open: ${JSON.stringify(got)}`); continue; }
+		if (rec.role in words && got.ok.word !== words[rec.role]) fails.push(`keystore: ${rec.role} opened to word ${got.ok.word}, the Recover screen was given ${words[rec.role]}`);
+		if (got.ok.word !== null && !a24Shaped(rec, got.ok)) fails.push(`keystore: v1 record ${rec.role} is not A-24-shaped (the fixture is not what the untouched app writes)`);
+	}
+	const b = v1.b_no_word && v1.b_no_word.ok;
+	if (!b || !values.address_b0 || b.address !== values.address_b0.slatepack) fails.push(`keystore: seed B's record derives ${b && b.address}, golden's seed-B address is ${values.address_b0 && values.address_b0.slatepack}`);
+	if (!v1.a_long_word || !v1.a_long_word.ok || (v1.a_long_word.ok.word || '').length <= v1.a_long_word.ok.seed.length) fails.push('keystore: the long word must be longer than the seed');
+	if (values.keystore && values.keystore.migrate) fails.push(...keystoreV2Checks(fx, values.keystore));
+	return fails;
+}
+
+// The separate-IV format (the A-24 fix), checked outright: encrypt sets no
+// field in memory; each re-encrypted record opens to what its v1 record
+// opened to; the migration writes version 2, a fresh salt, a word IV that is
+// not the seed IV (none without a word), and records whose two ciphertexts
+// no longer XOR to seed XOR word; and every malformed shape is refused as
+// 'Invalid wallet.' before decrypting.
+function keystoreV2Checks(fx, ks) {
+	const fails = [];
+	const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+	for (const rec of fx.records) {
+		const role = rec.role, v1 = ks.v1_open[role] && ks.v1_open[role].ok;
+		const enc = ks.v2_encrypt[role], open2 = ks.v2_open[role], mig = ks.migrate[role];
+		if (!enc || !enc.ok) { fails.push(`keystore: v2_encrypt ${role} failed: ${JSON.stringify(enc)}`); continue; }
+		if (!same(enc.ok.memory_before, enc.ok.memory_after)) fails.push(`keystore: encryptSeedAndBip39Salt changed ${role}'s fields in memory (it must set none)`);
+		if (enc.ok.bip39_salt_initialization_vector === enc.ok.initialization_vector) fails.push(`keystore: v2_encrypt ${role} drew one IV twice`);
+		if (!open2 || !same(open2.ok, v1)) fails.push(`keystore: the v2 record of ${role} does not open to its v1 values: ${JSON.stringify(open2)}`);
+		if (!mig || !mig.ok) { fails.push(`keystore: migrate ${role} failed: ${JSON.stringify(mig)}`); continue; }
+		const m = mig.ok.record;
+		if (m.version !== 2) fails.push(`keystore: migrated ${role} has version ${m.version}`);
+		if (m.salt === rec.value.Salt.hex) fails.push(`keystore: migrated ${role} kept the v1 salt`);
+		if ((m.encrypted_bip39_salt === null) !== (m.bip39_salt_initialization_vector === null)) fails.push(`keystore: migrated ${role} has a word IV without a word or a word without a word IV`);
+		if (m.bip39_salt_initialization_vector !== null && m.bip39_salt_initialization_vector === m.initialization_vector) fails.push(`keystore: migrated ${role} uses the seed IV for the word`);
+		if (m.encrypted_bip39_salt !== null && a24Shaped({ value: { EncryptedSeed: { hex: m.encrypted_seed }, EncryptedBIP39Salt: { hex: m.encrypted_bip39_salt } } }, v1)) fails.push(`keystore: migrated ${role} is still A-24-shaped (its ciphertexts XOR to seed XOR word)`);
+		if (!same(mig.ok.opened, v1)) fails.push(`keystore: migrated ${role} does not open to its v1 values`);
+		if (mig.ok.migrated_again !== false) fails.push(`keystore: a migrated ${role} would be migrated again`);
+	}
+	const want = {
+		word_without_word_iv: 'Invalid wallet.', version_3: 'Invalid wallet.', word_iv_equals_seed_iv: 'Invalid wallet.',
+		word_iv_without_word: 'Invalid wallet.', version_absent_is_v1: 'Incorrect password.', encrypt_with_one_iv: 'Invalid BIP39 salt initialization vector.',
+	};
+	for (const [k, e] of Object.entries(want)) {
+		const got = ks.reject && ks.reject[k];
+		if (!got || got.error !== e) fails.push(`keystore: reject.${k} must fail with ${JSON.stringify(e)}, got ${JSON.stringify(got)}`);
+	}
+	return fails;
+}
+
+// ── keystore phase ──────────────────────────────────────────────────────────
+// The key store as the app uses it, through its screens (keystore.js), in
+// fresh browser contexts:
+//   1. the v1 fixture records + pepper put into IndexedDB, reload, unlock: the
+//      unlock migrates every record (read the moment unlock resolves, so a
+//      migration left running in the background fails), each opens to the
+//      values its v1 record opened to (probe 10);
+//   2. reload + unlock again: nothing moves (no second migration);
+//   3. rename a wallet, reload, unlock: a save with no new crypto values
+//      writes the same crypto fields back (saveWallet's getter half);
+//   4. a fresh profile: create + the three Recovers on THIS build, reload,
+//      unlock: the create path writes v2 records that open to the same seeds,
+//      words and addresses, and seed B's address is golden's;
+//   5. a fresh profile with the v1 records, one save made to fail during the
+//      unlock: the unlock still succeeds, every record is still byte-equal v1
+//      (one transaction), and the next unlock migrates them. A failed
+//      migration must never lock the user out.
+const K = require('./keystore.js');
+const CRYPTO_FIELDS = ['EncryptionVersion', 'Salt', 'NumberOfIterations', 'InitializationVector', 'BIP39SaltInitializationVector', 'EncryptedSeed', 'EncryptedBIP39Salt'];
+
+function hexOf(v) { return v && v.$type === 'Uint8Array' ? v.hex : v; }
+function cryptoOf(rec) { return Object.fromEntries(CRYPTO_FIELDS.map((f) => [f, f in rec.value ? hexOf(rec.value[f]) : '(absent)'])); }
+
+// Each record: version 2, the word IV present iff a word is, not the seed IV,
+// the two ciphertexts not XORing to seed XOR word; and it opens to `want`.
+function v2RecordChecks(label, records, opened, wantByKey) {
+	const fails = [];
+	const salts = new Set(), ivs = new Set();
+	for (const r of records) {
+		const c = cryptoOf(r), at = `${label} record ${r.key}`;
+		if (c.EncryptionVersion !== 2) fails.push(`${at}: EncryptionVersion ${JSON.stringify(c.EncryptionVersion)}, expected 2`);
+		const wordIv = c.BIP39SaltInitializationVector;
+		if (wordIv === '(absent)') fails.push(`${at}: no BIP39SaltInitializationVector field`);
+		else if ((c.EncryptedBIP39Salt === null) !== (wordIv === null)) fails.push(`${at}: word IV ${wordIv === null ? 'missing for' : 'present without'} a word`);
+		if (typeof wordIv === 'string' && wordIv !== '(absent)' && wordIv === c.InitializationVector) fails.push(`${at}: the word uses the seed IV`);
+		salts.add(c.Salt); ivs.add(c.InitializationVector); if (typeof wordIv === 'string' && wordIv !== '(absent)') ivs.add(wordIv);
+		const o = opened[r.key];
+		if (!o || !o.ok) { fails.push(`${at}: does not open: ${JSON.stringify(o)}`); continue; }
+		if (c.EncryptedBIP39Salt !== null && a24Shaped({ value: { EncryptedSeed: { hex: c.EncryptedSeed }, EncryptedBIP39Salt: { hex: c.EncryptedBIP39Salt } } }, o.ok)) fails.push(`${at}: A-24-shaped (its ciphertexts XOR to seed XOR word)`);
+		const want = wantByKey[r.key];
+		if (want && JSON.stringify(o.ok) !== JSON.stringify(want)) fails.push(`${at}: opens to ${JSON.stringify(o.ok).slice(0, 160)}, expected ${JSON.stringify(want).slice(0, 160)}`);
+	}
+	if (salts.size !== records.length) fails.push(`${label}: two records share a salt`);
+	const ivCount = records.reduce((n, r) => { const w = cryptoOf(r).BIP39SaltInitializationVector; return n + 1 + (typeof w === 'string' && w !== '(absent)' ? 1 : 0); }, 0);
+	if (ivs.size !== ivCount) fails.push(`${label}: two IVs are equal`);
+	return fails;
+}
+
+async function keystoreTab(cdp, url) {
+	const tab = await openTab(cdp, RNG_SHIM + FIRST_VISIT_SHIM + CSP_SHIM);
+	tab.goto = async () => {
+		await cdp.send('Page.navigate', { url }, tab.sessionId);
+		const t0 = Date.now();
+		for (;;) {
+			const r = await cdp.send('Runtime.evaluate', { expression: READY_EXPR, returnByValue: true }, tab.sessionId).catch(() => null);
+			if (r && r.result && r.result.value === true) break;
+			if (Date.now() - t0 > BOOT_TIMEOUT_MS) throw new Error('keystore phase: the wallet did not boot');
+			await new Promise((r2) => setTimeout(r2, 300));
+		}
+		await K.hookUnlock(cdp, tab.sessionId);
+	};
+	return tab;
+}
+
+async function keystorePhase(cdp, base, net) {
+	const fxFile = path.join(FIXTURES, `keystore_v1_${net}.json`);
+	if (!fs.existsSync(fxFile)) return ['keystore phase: no ' + fxFile];
+	const fx = JSON.parse(fs.readFileSync(fxFile, 'utf8'));
+	const golden = JSON.parse(fs.readFileSync(path.join(FIXTURES, `${net}.json`), 'utf8'));
+	const v1 = golden.keystore.v1_open;
+	const wantByKey = Object.fromEntries(fx.records.map((r) => [r.key, v1[r.role].ok]));
+	const url = base + (net === 'testnet' ? '?Override+Network+Type=Testnet' : '');
+	const fails = [];
+	const step = (name, f) => { for (const x of f) fails.push(`${name}: ${x}`); };
+
+	// 1-3: the fixture's v1 records in a fresh profile.
+	let tab = await keystoreTab(cdp, url);
+	const sid = tab.sessionId;
+	try {
+		await tab.goto();
+		await K.waitFor(cdp, sid, 'the create screen', (s) => s.create);
+		await K.loadRecords(cdp, sid, fx);
+		const loaded = await K.dumpRecords(cdp, sid);
+		if (JSON.stringify(loaded) !== JSON.stringify(fx.records.map((r) => ({ key: r.key, value: r.value })))) step('load', ['the records read back differ from the fixture']);
+		await tab.goto();
+		await K.unlock(cdp, sid);
+		const migrated = await K.afterUnlock(cdp, sid);
+		step('1 migrate (read when unlock resolved)', v2RecordChecks('migrated', migrated, await K.openRecords(cdp, sid, migrated), wantByKey));
+		for (const r of migrated) {
+			const old = fx.records.find((x) => x.key === r.key);
+			if (cryptoOf(r).Salt === hexOf(old.value.Salt)) step('1 migrate', [`record ${r.key} kept its v1 salt`]);
+			const rest = (rec) => JSON.stringify(Object.fromEntries(Object.entries(rec.value).filter(([k]) => !CRYPTO_FIELDS.includes(k))));
+			if (rest(r) !== rest(old)) step('1 migrate', [`record ${r.key}: a field other than the encryption moved`]);
+		}
+		await tab.goto();
+		await K.unlock(cdp, sid);
+		const again = await K.afterUnlock(cdp, sid);
+		if (JSON.stringify(again.map(cryptoOf)) !== JSON.stringify(migrated.map(cryptoOf))) step('2 second unlock', ['the encryption moved again']);
+		await K.rename(cdp, sid, 1, 'golden renamed');
+		await tab.goto();
+		await K.unlock(cdp, sid);
+		const renamed = await K.afterUnlock(cdp, sid);
+		if (JSON.stringify(renamed.map(cryptoOf)) !== JSON.stringify(migrated.map(cryptoOf))) step('3 rename', ['a save with no new crypto values changed the crypto fields: ' + JSON.stringify(renamed.map(cryptoOf)).slice(0, 300)]);
+		const names = renamed.map((r) => r.value.Name);
+		if (names.filter((n) => n === 'golden renamed').length !== 1) step('3 rename', [`the rename did not land on one record: ${JSON.stringify(names)}`]);
+		step('3 rename', v2RecordChecks('renamed', renamed, await K.openRecords(cdp, sid, renamed), wantByKey));
+	} catch (e) {
+		step('1-3 v1 records', [e.message]);
+	} finally {
+		await closeTab(cdp, tab);
+	}
+
+	// 4: the create path, a fresh profile, this build.
+	tab = await keystoreTab(cdp, url);
+	try {
+		const s4 = tab.sessionId;
+		await tab.goto();
+		await K.evaluate(cdp, s4, '__goldenRng.reseed("keystore-create")');
+		await K.createPassword(cdp, s4);
+		for (const rec of K.RECOVERS) await K.recover(cdp, s4, rec);
+		await tab.goto();
+		await K.unlock(cdp, s4);
+		const created = await K.afterUnlock(cdp, s4);
+		if (created.length !== K.ROLES.length) step('4 create', [`${created.length} records, expected ${K.ROLES.length}`]);
+		// The created wallet has a fresh seed; the recovered ones must open to probe 10's values.
+		const want4 = Object.fromEntries(created.map((r, i) => [r.key, K.ROLES[i] === 'created' ? undefined : v1[K.ROLES[i]].ok]));
+		const opened = await K.openRecords(cdp, s4, created);
+		step('4 create', v2RecordChecks('created', created, opened, want4));
+		const b = created[K.ROLES.indexOf('b_no_word')];
+		if (!b || !opened[b.key] || !opened[b.key].ok || opened[b.key].ok.address !== golden.address_b0.slatepack) step('4 create', [`seed B recovered on this build derives ${b && opened[b.key] && JSON.stringify(opened[b.key])}, golden's seed-B address is ${golden.address_b0.slatepack}`]);
+		for (const x of tab.exceptions) step('4 create', ['page exception: ' + x]);
+	} catch (e) {
+		step('4 create', [e.message]);
+	} finally {
+		await closeTab(cdp, tab);
+	}
+
+	// 5: a migration whose save fails, a fresh profile.
+	tab = await keystoreTab(cdp, url);
+	try {
+		const s5 = tab.sessionId;
+		await tab.goto();
+		await K.waitFor(cdp, s5, 'the create screen', (s) => s.create);
+		await K.loadRecords(cdp, s5, fx);
+		await tab.goto();
+		await K.failNextSave(cdp, s5);
+		await K.unlock(cdp, s5);
+		const kept = await K.afterUnlock(cdp, s5);
+		if (await K.evaluate(cdp, s5, 'window.__goldenSaveFailures') !== 1) step('5 failed migration', ['the injected save failure did not fire exactly once']);
+		if (JSON.stringify(kept) !== JSON.stringify(fx.records.map((r) => ({ key: r.key, value: r.value })))) step('5 failed migration', ['the records are not byte-equal v1 when the unlock resolves']);
+		await tab.goto();
+		await K.unlock(cdp, s5);
+		const retried = await K.afterUnlock(cdp, s5);
+		step('5 failed migration, next unlock', v2RecordChecks('retried', retried, await K.openRecords(cdp, s5, retried), wantByKey));
+		for (const x of tab.exceptions) step('5 failed migration', ['page exception: ' + x]);
+	} catch (e) {
+		step('5 failed migration', [e.message]);
+	} finally {
+		await closeTab(cdp, tab);
+	}
 	return fails;
 }
 
@@ -645,6 +892,18 @@ async function main() {
 				console.log(`[${net}] PASS — every recorded value matches`);
 			}
 		}
+		for (const net of NETS) {
+			const t0 = Date.now();
+			const k = await keystorePhase(cdp, base, net);
+			if (k.length) {
+				failed += k.length;
+				console.log(`\n[${net}] keystore FAIL — ${k.length} problem(s):`);
+				for (const line of k) console.log(`  ${line}`);
+			} else {
+				console.log(`\n[${net}] keystore PASS — v1 records migrate at unlock, once; a rename keeps the encryption; the create path writes v2; a failed migration keeps the unlock (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+			}
+		}
+		if (K.dismissed.length) console.log(`[keystore] offline notices dismissed: ${K.dismissed.length} (${[...new Set(K.dismissed)].join(', ')})`);
 		if (!single) {
 			console.log('');
 			const e = await checkErrorPages(cdp, server, a.site);
@@ -671,4 +930,10 @@ async function main() {
 	}
 }
 
-main().then((code) => { process.exitCode = code; }, (err) => { console.error(`golden: ${err.message}`); process.exitCode = 2; });
+// Run as a script; required as a module, it lends its server, browser and
+// DevTools helpers to a tool that records fixtures (keystore_v1_<net>.json).
+if (require.main === module) {
+	main().then((code) => { process.exitCode = code; }, (err) => { console.error(`golden: ${err.message}`); process.exitCode = 2; });
+} else {
+	module.exports = { findChrome, startServer, launchChrome, killTree, Cdp, openTab, closeTab, RNG_SHIM, FIRST_VISIT_SHIM, CSP_SHIM, READY_EXPR };
+}

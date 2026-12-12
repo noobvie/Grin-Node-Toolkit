@@ -21,7 +21,7 @@
 
 /* global Seed, Crypto, Identifier, Slate, SlateInput, SlateOutput, SlateKernel, SlateParticipant,
    Slatepack, Tor, Consensus, Common, BigNumber, Secp256k1Zkp, Ed25519,
-   NewProofBuilder, Wallet, Api, __goldenRng */
+   NewProofBuilder, Wallet, Wallets, Database, Api, __goldenRng */
 
 (function() {
 	"use strict";
@@ -408,6 +408,228 @@
 			};
 		});
 
+		// ── 10. Key store: a wallet record opens to its seed and 25th word ──
+		// fixtures/keystore_v1_<net>.json holds wallet records the untouched app
+		// wrote through its own create and Recover screens (keystore.js), with
+		// the password pepper of that profile and the password. run.js hands
+		// this network's file to the page. Each record is read the way the app
+		// loads one (Wallets.getWalletFromResult) and opened with the password
+		// under the fixture's pepper; the page's own pepper is put back after.
+		// The values are test vectors, secret to nobody.
+		var ks = (window.__goldenKeystore || {})[isMainnet ? "mainnet" : "testnet"];
+		if (ks) {
+			out.keystore = await keystoreProbe(ks);
+		}
+
 		return out;
+	};
+
+	// A fixture value as the app stored it: tagged Uint8Array / undefined back
+	// to themselves (keystore.js writes the tags).
+	var untag = function(v) {
+		if (v !== null && typeof v === "object") {
+			if (v.$type === "Uint8Array") { return Common.fromHexString(v.hex); }
+			if (v.$type === "undefined") { return undefined; }
+			throw "unknown tag";
+		}
+		return v;
+	};
+
+	var recordOf = function(r) {
+		var result = {};
+		for (var k of Object.keys(r.value)) { result[k] = untag(r.value[k]); }
+		result[Database.KEY_PATH_NAME] = r.key;
+		return result;
+	};
+
+	// Everything an opened wallet derives from its record: the seed, the 25th
+	// word (null when there is none), the extended private key and the key-0
+	// slatepack address.
+	var openedValues = async function(wallet) {
+		var addressKey = await Crypto.addressKey(wallet.extendedPrivateKey, 0);
+		return {
+			seed: hex(wallet.seed.getSeed()),
+			word: (wallet.bip39Salt === Wallet.NO_BIP39_SALT) ? null : hex(wallet.bip39Salt),
+			extended_private_key: hex(wallet.extendedPrivateKey),
+			address: Slatepack.publicKeyToSlatepackAddress(Ed25519.publicKeyFromSecretKey(addressKey))
+		};
+	};
+
+	var keystoreProbe = async function(ks) {
+		var password = (new TextEncoder()).encode(ks.password);
+		var oldPepper = localStorage.getItem(ks.pepper_local_storage_name);
+		localStorage.setItem(ks.pepper_local_storage_name, ks.pepper);
+		var r = { v1_open: {} };
+		try {
+			for (var rec of ks.records) {
+				r.v1_open[rec.role] = await settle(async function() {
+					__goldenRng.reseed("keystore-v1-open-" + rec.role);
+					var wallet = Wallets.getWalletFromResult(recordOf(rec));
+					await wallet.open(password);
+					try {
+						return await openedValues(wallet);
+					} finally {
+						wallet.close();
+					}
+				});
+			}
+			if (typeof Wallet.newEncryptionParameters === "function") {
+				await keystoreV2(ks, password, r);
+			}
+		} finally {
+			if (oldPepper === null) { localStorage.removeItem(ks.pepper_local_storage_name); }
+			else { localStorage.setItem(ks.pepper_local_storage_name, oldPepper); }
+		}
+		return r;
+	};
+
+	// The record fields that hold the encryption, by record name.
+	var field = function(name) { return Database.toKeyPath(Wallets["DATABASE_" + name + "_NAME"]); };
+	var hexOrNull = function(v) { return (v === null) ? null : hex(v); };
+
+	// A wallet's encryption fields as they sit in memory.
+	var encryptionFields = function(wallet) {
+		return {
+			version: (wallet.getEncryptionVersion() === undefined) ? "undefined" : wallet.getEncryptionVersion(),
+			salt: hex(wallet.getSalt()),
+			initialization_vector: hex(wallet.getInitializationVector()),
+			bip39_salt_initialization_vector: (wallet.getBip39SaltInitializationVector() === undefined) ? "undefined" : hexOrNull(wallet.getBip39SaltInitializationVector()),
+			encrypted_seed: hex(wallet.getEncryptedSeed()),
+			encrypted_bip39_salt: hexOrNull(wallet.getEncryptedBip39Salt())
+		};
+	};
+
+	// A record with the values Wallets.getNewEncryptionValues returns in place
+	// of its encryption fields, the fields saveWallet writes them to.
+	var recordWithEncryption = function(rec, values) {
+		var result = recordOf(rec);
+		var nv = Wallets.encryptionValuesToNewValues(values);
+		result[field("SALT")] = nv[Wallets.NEW_SALT_VALUE];
+		result[field("NUMBER_OF_ITERATIONS")] = nv[Wallets.NEW_NUMBER_OF_ITERATIONS_VALUE];
+		result[field("INITIALIZATION_VECTOR")] = nv[Wallets.NEW_INITIALIZATION_VECTOR_VALUE];
+		result[field("ENCRYPTED_SEED")] = nv[Wallets.NEW_ENCRYPTED_SEED_VALUE];
+		result[field("ENCRYPTED_BIP39_SALT")] = nv[Wallets.NEW_ENCRYPTED_BIP39_SALT_VALUE];
+		result[field("BIP39_SALT_INITIALIZATION_VECTOR")] = nv[Wallets.NEW_BIP39_SALT_INITIALIZATION_VECTOR_VALUE];
+		result[field("ENCRYPTION_VERSION")] = nv[Wallets.NEW_ENCRYPTION_VERSION_VALUE];
+		return result;
+	};
+
+	var openRecord = async function(result, password) {
+		var wallet = Wallets.getWalletFromResult(result);
+		await wallet.open(password);
+		try {
+			return await openedValues(wallet);
+		} finally {
+			wallet.close();
+		}
+	};
+
+	// The separate-IV format (audit A-24's fix): each v1 record opened, then
+	// re-encrypted the way the migration and change password do it.
+	var keystoreV2 = async function(ks, password, r) {
+		r.v2_encrypt = {};
+		r.v2_open = {};
+		r.migrate = {};
+		var migrated = {};
+		for (var rec of ks.records) {
+			// The format byte for byte: new parameters, then the encrypt call.
+			// The wallet's fields are read before and after it: encrypt sets none.
+			var enc = await settle(async function() {
+				__goldenRng.reseed("keystore-v2-encrypt-" + rec.role);
+				var wallet = Wallets.getWalletFromResult(recordOf(rec));
+				await wallet.open(password);
+				try {
+					var before = encryptionFields(wallet);
+					var p = Wallet.newEncryptionParameters();
+					var c = await wallet.encryptSeedAndBip39Salt(password, p[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME], p[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME], p[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME], p[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME]);
+					var after = encryptionFields(wallet);
+					return {
+						salt: hex(p[Wallet.ENCRYPTION_PARAMETERS_SALT_NAME]),
+						number_of_iterations: p[Wallet.ENCRYPTION_PARAMETERS_NUMBER_OF_ITERATIONS_NAME],
+						initialization_vector: hex(p[Wallet.ENCRYPTION_PARAMETERS_INITIALIZATION_VECTOR_NAME]),
+						bip39_salt_initialization_vector: hex(p[Wallet.ENCRYPTION_PARAMETERS_BIP39_SALT_INITIALIZATION_VECTOR_NAME]),
+						encrypted_seed: hex(c[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_SEED_INDEX]),
+						encrypted_bip39_salt: hexOrNull(c[Wallet.ENCRYPT_SEED_AND_BIP39_SALT_ENCRYPTED_BIP39_SALT_INDEX]),
+						memory_before: before,
+						memory_after: after
+					};
+				} finally {
+					wallet.close();
+				}
+			});
+			r.v2_encrypt[rec.role] = enc;
+
+			// That ciphertext stored as a v2 record (word IV only with a word) opens to the same values.
+			r.v2_open[rec.role] = await settle(async function() {
+				if (!enc.ok) { throw "no v2_encrypt"; }
+				var e = enc.ok;
+				return await openRecord(recordWithEncryption(rec, [
+					Common.fromHexString(e.salt), e.number_of_iterations, Common.fromHexString(e.initialization_vector),
+					Common.fromHexString(e.encrypted_seed), (e.encrypted_bip39_salt === null) ? null : Common.fromHexString(e.encrypted_bip39_salt),
+					(e.encrypted_bip39_salt === null) ? null : Common.fromHexString(e.bip39_salt_initialization_vector), 2
+				]), password);
+			});
+
+			// The migration's own value computation (Wallets.getNewEncryptionValues)
+			// on the opened v1 wallet, as the record it writes; it opens to the
+			// same values, and a v2 wallet is not chosen for migration again.
+			r.migrate[rec.role] = await settle(async function() {
+				__goldenRng.reseed("keystore-migrate-" + rec.role);
+				var wallet = Wallets.getWalletFromResult(recordOf(rec));
+				await wallet.open(password);
+				var values;
+				try {
+					values = await Wallets.getNewEncryptionValues(wallet, password);
+				} finally {
+					wallet.close();
+				}
+				var result = recordWithEncryption(rec, values);
+				migrated[rec.role] = result;
+				var reopened = Wallets.getWalletFromResult(result);
+				return {
+					record: {
+						version: result[field("ENCRYPTION_VERSION")],
+						salt: hex(result[field("SALT")]),
+						number_of_iterations: result[field("NUMBER_OF_ITERATIONS")],
+						initialization_vector: hex(result[field("INITIALIZATION_VECTOR")]),
+						bip39_salt_initialization_vector: hexOrNull(result[field("BIP39_SALT_INITIALIZATION_VECTOR")]),
+						encrypted_seed: hex(result[field("ENCRYPTED_SEED")]),
+						encrypted_bip39_salt: hexOrNull(result[field("ENCRYPTED_BIP39_SALT")])
+					},
+					opened: await openRecord(result, password),
+					migrated_again: reopened.getEncryptionVersion() !== Wallet.SEPARATE_INITIALIZATION_VECTORS_ENCRYPTION_VERSION
+				};
+			});
+		}
+
+		// Shapes the reader must refuse before it decrypts ('Invalid wallet.',
+		// never 'Incorrect password.'), and an encrypt with one IV for both.
+		var variant = function(role, change) {
+			return settle(async function() {
+				if (!migrated[role]) { throw "no migrated record"; }
+				var result = Object.assign({}, migrated[role]);
+				change(result);
+				return await openRecord(result, password);
+			});
+		};
+		r.reject = {
+			word_without_word_iv: await variant("a_long_word", function(x) { x[field("BIP39_SALT_INITIALIZATION_VECTOR")] = null; }),
+			version_3: await variant("a_long_word", function(x) { x[field("ENCRYPTION_VERSION")] = 3; }),
+			version_absent_is_v1: await variant("a_long_word", function(x) { delete x[field("ENCRYPTION_VERSION")]; }),
+			word_iv_equals_seed_iv: await variant("a_long_word", function(x) { x[field("BIP39_SALT_INITIALIZATION_VECTOR")] = new Uint8Array(x[field("INITIALIZATION_VECTOR")]); }),
+			word_iv_without_word: await variant("b_no_word", function(x) { x[field("BIP39_SALT_INITIALIZATION_VECTOR")] = new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH).fill(7); }),
+			encrypt_with_one_iv: await settle(async function() {
+				var rec = ks.records.filter(function(x) { return x.role === "a_long_word"; })[0];
+				var wallet = Wallets.getWalletFromResult(recordOf(rec));
+				await wallet.open(password);
+				try {
+					var iv = new Uint8Array(Wallet.INITIALIZATION_VECTOR_LENGTH).fill(9);
+					await wallet.encryptSeedAndBip39Salt(password, new Uint8Array(Wallet.SALT_LENGTH), Wallet.DEFAULT_NUMBER_OF_ITERATIONS, iv, new Uint8Array(iv));
+					return "encrypted";
+				} finally {
+					wallet.close();
+				}
+			})
+		};
 	};
 })();

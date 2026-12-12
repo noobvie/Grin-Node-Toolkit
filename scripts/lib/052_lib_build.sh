@@ -30,6 +30,7 @@
 #     accio_build [net] [domain] [outdir]   full build, then swap the site in
 #     accio_build_standalone [net]          the offline single-HTML artefact
 #     accio_verify_deployed [site dir]      re-check the served tree (A-12)
+#     accio_verify_standalone [dir]         re-check /standalone.html (A-12)
 #
 #     The first two are thin wrappers whose only job is to clean up after the run
 #     (_acb_build_run / _acb_standalone_run do the work). A build can fail from
@@ -480,9 +481,11 @@ _acb_build_run() {
     local manifest="${outdir}.SHA256SUMS" msum
     ( cd "$new" && find . -type f -print0 | LC_ALL=C sort -z \
         | xargs -0 sha256sum ) > "${manifest}.tmp" || {
-        error "Failed to write the build manifest."; return 1; }
+        error "Failed to write the build manifest."
+        _acb_drop_manifest_tmp "$manifest"; return 1; }
     msum=$(sha256sum "${manifest}.tmp" | cut -d' ' -f1) && [[ -n "$msum" ]] || {
-        error "Failed to hash the build manifest."; return 1; }
+        error "Failed to hash the build manifest."
+        _acb_drop_manifest_tmp "$manifest"; return 1; }
     local srcsum
     srcsum="$(_acb_source_sha256 "$stage")" || srcsum="unknown"
 
@@ -497,14 +500,14 @@ _acb_build_run() {
     #   if the publish fails.
     rm -rf -- "${prev:?}" || {
         error "Could not clear $prev — not swapping. The old site is untouched."
-        rm -f -- "${manifest}.tmp"
+        _acb_drop_manifest_tmp "$manifest"
         return 1
     }
     if [[ -d "$outdir" ]]; then
         mv -- "$outdir" "$prev" || {
             error "Could not rotate $outdir aside — not swapping."
             error "The previous site is untouched and still served."
-            rm -f -- "${manifest}.tmp"
+            _acb_drop_manifest_tmp "$manifest"
             return 1
         }
     fi
@@ -517,14 +520,22 @@ _acb_build_run() {
                 error "ROLLBACK FAILED. The previous tree is at: $prev"
             fi
         fi
-        rm -f -- "${manifest}.tmp"
+        _acb_drop_manifest_tmp "$manifest"
         return 1
     fi
     rm -rf -- "${stage:?}" || warn "Could not remove the staging dir $stage"
 
     # ── 6. the manifest and BUILD_INFO, for the tree now served ──────────────
-    # A failure here leaves the new site live with the previous manifest beside
-    # it: Verify (Status) then reports a mismatch, which is the truth.
+    # The new site is live from here on. Each failure below leaves it served
+    # with records that no longer describe it, and Verify (Status) fails
+    # closed on every one of them, never open:
+    #   • the old manifest cannot be rotated aside → it stays, beside the new
+    #     tree, and Verify names the files that differ;
+    #   • the new manifest cannot be installed → there is none ("No manifest");
+    #   • BUILD_INFO cannot be written → it keeps the previous build's hash, or
+    #     loses it, and Verify reports the manifest as changed or unrecorded.
+    # The .tmp stays in the first two cases: it is the true manifest of the
+    # served tree. A rebuild repairs all three.
     if [[ -f "$manifest" ]]; then
         mv -f "$manifest" "${manifest}.prev" || {
             error "The new site is live, but the previous manifest could not be rotated aside."
@@ -569,11 +580,22 @@ _acb_build_run() {
     return 0
 }
 
+# _acb_drop_manifest_tmp <manifest path> — every failure BEFORE the swap removes
+# the manifest it had started, so a failed build leaves nothing beside the site
+# that looks like a manifest. (Failures after the swap keep it on purpose: see
+# step 6.) Called only on a path that is already returning 1.
+_acb_drop_manifest_tmp() {
+    rm -f -- "$1.tmp" \
+        || warn "Could not remove $1.tmp (nothing reads it; the next build replaces it)."
+}
+
 # =============================================================================
-# Verify the deployed site (audit A-12)
+# Verify the deployed site and the standalone download (audit A-12)
 # =============================================================================
 # Whatever $ACC_SITE_DIR serves is what signs a visitor's transactions, so the
-# served tree is re-checked against the manifest the build wrote beside it.
+# served tree is re-checked against the manifest the build wrote beside it. The
+# page at /standalone.html signs them too, once downloaded, so it is re-checked
+# against the hash its build recorded (accio_verify_standalone).
 
 # _acb_offbox_hash <manifest sha256> <manifest path> — the one value that
 # resists someone with root on this box, printed in Provider Access Watch's
@@ -606,12 +628,19 @@ _acb_offbox_hash() {
 # copied off the server after the build is what root cannot rewrite; it is
 # printed here for that comparison. Nothing else writes under the site dir
 # (certbot uses the nginx plugin, not a webroot), so no path is exempt.
+#
+# The site dir is made absolute first. The manifest is found by appending to
+# the path ("site" → "site.SHA256SUMS") and read from inside the tree, so a
+# relative path, "./site/" or a trailing slash would otherwise read as a site
+# with no manifest, or with every file missing: a false alarm.
 accio_verify_deployed() {
     local site="${1:-${ACC_SITE_DIR:-}}" manifest info want got fails listed actual odd diffs
     local bad=0
     if [[ -z "$site" || ! -d "$site" ]]; then
         error "No built site at ${site:-(unset)} — nothing to verify."; return 1
     fi
+    site=$(CDPATH= cd -- "$site" && pwd) && [[ -n "$site" ]] || {
+        error "Cannot resolve the site directory — nothing was verified."; return 1; }
     manifest="${site}.SHA256SUMS"; info="${site}.BUILD_INFO"
     if [[ ! -s "$manifest" ]]; then
         error "No manifest at $manifest — the site cannot be verified."; return 1
@@ -670,6 +699,46 @@ accio_verify_deployed() {
     fi
     success "The served site matches its build:" \
         "$(printf '%s\n' "$listed" | grep -c .) files, none added, none changed."
+    return 0
+}
+
+# accio_verify_standalone [standalone dir] — 0 when the page nginx serves at
+# /standalone.html is the one its build published, or when none is published;
+# 1 otherwise (including "cannot tell").
+#
+# The standalone build records current.html's sha256 in current.html.sha256
+# once the page is published, and prints it for an off-box copy, as the site
+# build does with its manifest. The same limit holds: root can rewrite the page
+# and the record together, and only that off-box copy catches it. A symlink is
+# refused even when its target matches: nginx serves whatever it points at next.
+accio_verify_standalone() {
+    local dir="${1:-${ACC_DIR:+$ACC_DIR/standalone}}" page rec want got
+    if [[ -z "$dir" ]]; then
+        error "accio_verify_standalone: no directory (was acc_set_network run?)."; return 1
+    fi
+    page="$dir/current.html"; rec="$page.sha256"
+    if [[ ! -e "$page" && ! -L "$page" ]]; then
+        info "No standalone page published — nothing to verify."; return 0
+    fi
+    if [[ -L "$page" || ! -f "$page" ]]; then
+        error "$page is not a regular file — refusing to verify it."; return 1
+    fi
+    if [[ ! -s "$rec" ]]; then
+        error "No hash record at $rec — /standalone.html cannot be verified (rebuild it: menu 5)."
+        return 1
+    fi
+    want=$(sed -nE '1s/^([0-9a-f]{64})  current\.html$/\1/p' "$rec") || want=""
+    if [[ -z "$want" || "$(wc -l < "$rec")" -ne 1 ]]; then
+        error "The hash record $rec is malformed — refusing to verify."; return 1
+    fi
+    got=$(sha256sum "$page" | cut -d' ' -f1) || got=""
+    if [[ -z "$got" ]]; then error "Cannot hash $page."; return 1; fi
+    echo -e "    Download    ${DIM}sha256 ${got} — compare with your off-box copy${RESET}"
+    if [[ "$got" != "$want" ]]; then
+        error "/standalone.html does NOT match its build (built: ${want:0:16}…, now: ${got:0:16}…)."
+        return 1
+    fi
+    success "/standalone.html matches its build."
     return 0
 }
 
@@ -838,6 +907,24 @@ _acb_standalone_run() {
     }
     chmod 755 "$outdir" || warn "Could not chmod 755 $outdir"
 
+    # The record accio_verify_standalone checks the served page against.
+    # Written after the page is published, for the reason the site build
+    # installs its manifest after the swap: a record written first names a page
+    # nobody serves if the publish then fails. A failure here leaves the new page
+    # live beside the previous record (or none), which Status refuses until a
+    # rebuild: it fails closed.
+    local sasum
+    sasum=$(sha256sum "$outdir/current.html" | cut -d' ' -f1) && [[ -n "$sasum" ]] || {
+        error "/standalone.html is live, but it could not be hashed — Status will refuse it."
+        return 1; }
+    { printf '%s  current.html\n' "$sasum" > "$outdir/current.html.sha256.tmp" \
+        && mv -f "$outdir/current.html.sha256.tmp" "$outdir/current.html.sha256"; } || {
+        error "/standalone.html is live, but its hash record could not be written" \
+            "— Status will refuse it."
+        rm -f -- "$outdir/current.html.sha256.tmp" \
+            || warn "Could not remove current.html.sha256.tmp"
+        return 1; }
+
     # Hashed by BASENAME from inside $outdir: `sha256sum "$final"` records the
     # absolute path, so `sha256sum -c` on the operator's machine only verifies
     # if run from / with the same directory layout.
@@ -854,6 +941,8 @@ _acb_standalone_run() {
     echo -e "  ${DIM}Receiving needs a listening socket; a browser tab has none, and the${RESET}"
     echo -e "  ${DIM}thing that lends it one is this box's gateway. Offline it can still${RESET}"
     echo -e "  ${DIM}build, sign and broadcast payments — that is the whole of it.${RESET}"
+    echo ""
+    _acb_offbox_hash "$sasum" "$outdir/current.html"
     log "accio_build_standalone: net=$ACC_NETWORK version=$version file=$final"
     return 0
 }

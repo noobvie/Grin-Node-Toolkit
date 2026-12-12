@@ -43,6 +43,8 @@ mouse over it, and once with keyboard focus on it. It reports:
 | `teal` | a teal background |
 | `light` | a near-white background on anything larger than 40 × 24 px |
 | `leak` | text painted inside the viewport under an ancestor that is `visibility: hidden` |
+| `inline` | a colour set in an element's own style (a script's `.css()` or `style.x` write), which outranks every stylesheet. A colour the theme should show is handed over as a custom property instead (`--wallet-color`). Found whatever the colour is |
+| `scheme` | the page's root `color-scheme` is not dark, so the browser draws its own parts (scrollbars, a select's list) light. Checked once per screen, not per control |
 
 Exempt, on purpose: disabled controls (WCAG exempts them; the wallet list is disabled while a
 dialog is open), a toggle's knob (smaller than the `light` threshold), and anything faded below
@@ -55,6 +57,8 @@ dialog is open), a toggle's knob (smaller than the `light` threshold), and anyth
   person.
 - A wallet's colour is random (`Wallet.getRandomColor`), so each run sees a different one. The
   theme shows it as a stripe of fixed lightness where the browser supports relative colours.
+  On a build that fills the row with it, the `contrast` and `violet` findings there depend on
+  the colour drawn, so their number changes from run to run; `inline` fails on every run.
 - Contrast against an image (the dawn gradient behind the lock screen is a `body` background) is
   taken against the page colour under it, not the gradient.
 - It checks colour and visibility, not layout: overlaps and clipping need the screenshots

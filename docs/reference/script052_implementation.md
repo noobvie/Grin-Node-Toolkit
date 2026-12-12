@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-12 — the UI pass (P12): the theme was rendered for the first time and fixed where it failed (a wallet's colour is a stripe handed over as `--wallet-color`, button ink on the focused and pressed fills, placeholders and timestamps on `--acc-hint`, a dark scrollbar via `color-scheme`, a label that showed through a hidden row), `index.html` gained the experimental badge (D19) and privacy-policy links in About and the cookie notice (audit A-33), the IE conditional comments left `index.html` and the error pages, and `web/052_accio/test/ui/` renders every screen at three widths and fails on low contrast (see *Theme — "Orbital Dawn"*, *Invariants*). Before that, 2026-12-11 — the 25th word has its own AES-GCM IV (audit A-24): wallet records carry `Encryption Version` and `BIP39 Salt Initialization Vector`, `Wallet.open` picks the word's IV by the version and refuses a malformed shape, and `Wallets.unlock` re-encrypts every older record before it sets the password, in one transaction (`src/scripts/wallet.js`, `wallets.js`; see *Invariants*, *Build and roll back*). Before that, 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-12 — integrity and caching (P12b), shell only, no build byte changed: `/standalone.html` is verified like the site (the build records `current.html.sha256` and prints the page's hash for an off-box copy; `accio_verify_standalone` re-checks it on Status and after an install; audit A-12), the files reached at fixed URLs (`robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png`, every `*license.txt`) are `no-cache` instead of `immutable` in both vhosts (audit A-32), a failed pre-swap build step removes its manifest `.tmp`, and Verify canonicalises a relative site path (see *Build and roll back*, *Nginx, TLS and the onion service*). Earlier the same day — the UI pass (P12): the theme was rendered for the first time and fixed where it failed (a wallet's colour is a stripe handed over as `--wallet-color`, button ink on the focused and pressed fills, placeholders and timestamps on `--acc-hint`, a dark scrollbar via `color-scheme`, a label that showed through a hidden row), `index.html` gained the experimental badge (D19) and privacy-policy links in About and the cookie notice (audit A-33), the IE conditional comments left `index.html` and the error pages, and `web/052_accio/test/ui/` renders every screen at three widths and fails on low contrast (see *Theme — "Orbital Dawn"*, *Invariants*). Before that, 2026-12-11 — the 25th word has its own AES-GCM IV (audit A-24): wallet records carry `Encryption Version` and `BIP39 Salt Initialization Vector`, `Wallet.open` picks the word's IV by the version and refuses a malformed shape, and `Wallets.unlock` re-encrypts every older record before it sets the password, in one transaction (`src/scripts/wallet.js`, `wallets.js`; see *Invariants*, *Build and roll back*). Before that, 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -62,7 +62,8 @@ No change to this product may break these.
   widths) and it must stay GREEN: `styles/accio.css` overrides 21 base sheets on source order, so a
   base selector it no longer matches fails only on screen. A wallet's colour reaches the page only
   as the `--wallet-color` custom property on its button; never write it as a `background-color`
-  again, an inline colour beats every sheet.
+  again, an inline colour beats every sheet. `test/ui` fails on any inline colour (kind `inline`) and
+  on a page whose `color-scheme` is not dark (kind `scheme`), whatever the random wallet colour.
 - **SRI hashes and `?N` versions are computed from the bytes, never stored.** Edit a file under
   `src/` and touch nothing else. A new file needs a `files` entry in `src/site.json`
   (`versioned`/`cache`/`sri`); a file with `{{` tags must be listed in `templates` or the build
@@ -141,7 +142,9 @@ No change to this product may break these.
   (`web/052_accio/test/golden/README.md`).
 - **Nothing but the build writes under the served site dir.** Status re-verifies every file against
   the build manifest both ways (`accio_verify_deployed`, audit A-12), so anything else that writes
-  there (a certbot webroot, a cache) reads as tampering.
+  there (a certbot webroot, a cache) reads as tampering. The download is checked the same way:
+  `standalone/current.html` against `current.html.sha256` (`accio_verify_standalone`), so the
+  page and its record change only together, through a build.
 - **nginx `add_header` in a child block discards the parent's set** — every block that adds
   any header of its own must include the headers snippet.
 - **`TOR_SERVER_ADDRESS` is baked in at BUILD time** — minting an onion without a rebuild
@@ -376,7 +379,9 @@ swap.
 | Function | Job |
 |---|---|
 | `accio_build [net] [domain] [outdir]` | hosted build; a wrapper so one cleanup covers every failure (`.stage` removed, `.new` kept as evidence) |
-| `accio_build_standalone [net]` | the offline artefact → `$ACC_DIR/standalone/accio-wallet-<net>-v<version>.html` + `.sha256` + `current.html` |
+| `accio_build_standalone [net]` | the offline artefact → `$ACC_DIR/standalone/accio-wallet-<net>-v<version>.html` + `.sha256` + `current.html` + `current.html.sha256` (the record Verify reads); prints the page's hash for an off-box copy |
+| `accio_verify_deployed [site dir]` | the served site against its manifest and `BUILD_INFO`'s hash (*Build and roll back*) |
+| `accio_verify_standalone [dir]` | `current.html` against `current.html.sha256`; nothing published is not a failure |
 | `acb_check_deps` | Node ≥ 20, `sha256sum find xargs diff`, `build.js` present |
 | `_acb_assert_output` | `index.html`, the count, the `build_only` set (*Site build (Node)*) |
 
@@ -835,6 +840,17 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
      `Cache-Control: no-cache, no-transform`: the worker is registered at a fixed URL with no
      version, so an `immutable` copy in a CDN would keep serving the old worker after a new build
      (audit A-26). `test/golden/run.js` sends the same header, so the tests boot the same way.
+   - **The files reached at a fixed URL are `no-cache` too** (audit A-32):
+     `robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png` and every
+     `*license.txt` (28 files). The location sits after the worker's and **before** the asset
+     regex, since regex locations match in source order; it includes the header snippet, plus
+     the TLS one on clearnet.
+
+     These files carry no `?<version>`. Browsers and crawlers ask for the first three by name,
+     and About links the 24 licences bare. Under `immutable` a changed one would not reach a
+     returning visitor, and the service worker, which installs them through the HTTP cache, would
+     re-cache the stale copy on every deploy. A `?<version>` on our own links could not fix the
+     requests by name, so the exemption is in nginx and no build byte changed.
    - **CSP is upstream's plus four directives** (`object-src`, `base-uri`, `form-action`,
      `frame-ancestors`, which do not fall back to `default-src`) and the `'wasm-unsafe-eval'`
      token; `'unsafe-eval'` and `'unsafe-inline'` are gone (2026-12-10, golden-proven) and
@@ -906,7 +922,9 @@ hub 05 key `2` switched to `run_sub "052_grin_accio.sh" || true`.
    broken. `location = /standalone.html` aliases `$ACC_DIR/standalone/current.html` and sets
    `Content-Disposition: attachment`. `current.html` is a **copy, not a symlink** — nginx can
    be configured with `disable_symlinks on`, and a download that 403s on some boxes and not
-   others is worse than 10 MB of disk.
+   others is worse than 10 MB of disk. Its hash is recorded beside it and re-checked on Status
+   (`accio_verify_standalone`, *Build and roll back*), because it lies outside the site dir that
+   `accio_verify_deployed` covers.
 
 ### Port map of the onion path
 
@@ -1358,8 +1376,10 @@ colour-bearing base sheet for no change on screen. What makes "loaded last" safe
 not a promise: `web/052_accio/test/ui/run.js` builds nothing, serves a build on 127.0.0.1 with
 the production CSP, walks every screen (wallets, send, recover, unlock, settings, log, about,
 the error pages) at desktop, 390 px and 320 px, and fails on text under 4.5:1 (3:1 for large
-text and icon glyphs), upstream violet, a teal fill, a light panel or a label leaking out of a
-hidden row. Its negative control is the pre-P12 build: 47 distinct findings. Method and
+text and icon glyphs), upstream violet, a teal fill, a light panel, a label leaking out of a
+hidden row, a colour set inline, or a page not in dark `color-scheme`. Its negative control is the
+pre-P12 build (`ad10d21`), which fails; how many distinct findings it reports depends on the random
+wallet colour (P12 counted 47, a second run 28, with the same 23 off the wallet row). Method and
 exemptions → `web/052_accio/test/ui/README.md`.
 
 The **experimental badge** (D19) is the first child of `<main>`, fixed at the top left, one line
@@ -1509,6 +1529,33 @@ with other vhosts, live certs and a running gateway. Rollback: `<outdir>.prev`. 
 The build reports "byte-identical to the previous build" itself, so the first acceptance step is one action.
 
 The swap is two renames, not an atomic one: a failed publish puts `<outdir>.prev` back.
+
+**The manifest's `.tmp` and the order around the swap.** The manifest is written to
+`<outdir>.SHA256SUMS.tmp` and hashed before the swap. A failure there (write, hash, clearing
+`.prev`, the rotate, the publish) removes the `.tmp`, because the live tree is untouched and
+nothing will read it. After the swap the `.tmp` stays on purpose, and each of the three later
+failures fails closed:
+- the manifest rotate fails: the old manifest stays, and Verify names the files that differ;
+- the install fails: Verify reads "No manifest";
+- `BUILD_INFO` fails: the manifest reads as changed, or as unrecorded.
+
+**Verify** (`accio_verify_deployed`, on Status and at the end of an install) resolves the site dir
+to an absolute path first. A relative one used to fail closed on a clean tree, because `find`
+and the manifest named the files differently.
+
+**The download has its own record.** After `current.html` is published, the standalone build
+hashes it and writes `current.html.sha256` (one line, `<hash>  current.html`) through a `.tmp`
+and an `mv`, then prints that hash under the same "COPY THIS HASH OFF THE SERVER" line as the
+site's manifest. That is a second hash for the operator to keep. `accio_verify_standalone`
+re-hashes the page against the record on Status and after an install, when a page is published.
+It refuses:
+- a symlink, a non-regular page, or a missing or empty record;
+- a record that is not one line naming `current.html`.
+
+The record is written after the publish, so a failure between the two fails the build, prints no
+hash and leaves a record that no longer matches. Verify then refuses until the next build
+(menu 5), which is the honest answer, since the served bytes are new and unrecorded. A download
+published before this record existed has none and is refused the same way.
 
 **Never roll back to a build from before the key-store fix** (audit A-24) once a browser has
 unlocked under the fixed build. An older build reads a version-2 word wallet's word with the seed
@@ -2135,18 +2182,16 @@ into `src/`, which the golden oracle pins) and A-12 is built — `accio_verify_d
 `052_lib_build.sh` re-checks the served tree against the build manifest on Status and after an
 install, and every build prints the manifest's hash for the operator to keep off the box.
 
-The P11 review (2026-12-10) left these open, in full in the audit (its A-24, the seed and the 25th
-word under one IV, is fixed: see *Invariants*; what the fix cannot reach, copies of a record taken
-before its first unlock under the fixed build, is stated in the audit's A-24):
+The P11 review (2026-12-10) left these open, in full in the audit. The rest of what it found is
+fixed: A-24, the seed and the 25th word under one IV (see *Invariants*; what the fix cannot reach,
+copies of a record taken before its first unlock under the fixed build, is stated in the audit's
+A-24); A-33, the unlinked privacy policy; A-32, fixed-URL files served `immutable`; and P11-7, the
+download outside A-12 (see *Build and roll back*).
 
 - **A-25 (accepted)** — after the first unlock, lock wipes only the password; the wallets stay
   open in memory until the tab closes.
 - **A-29** — the passphrase dialog's Copy button puts the recovery words on a clipboard that may
   be synced or kept in history. Deferred by the operator (2026-12-10); the options are to drop it, warn, or clear on a timer.
-- **A-32** — five unversioned files get the `immutable` asset policy.
-- **A-33** — `privacy_policy.txt` is published but linked from nothing.
-- **P11-7** — `/standalone.html` (`$ACC_DIR/standalone/current.html`) is outside the site dir,
-  so A-12 does not cover the download, and its hash is not printed for an off-box copy.
 
 The A-11 / A-12 mechanisms as R8 specified them are kept in the audit as the record.
 
@@ -2155,9 +2200,7 @@ The A-11 / A-12 mechanisms as R8 specified them are kept in the audit as the rec
 - `ACC_ADDR_HRP` and `ACC_STANDALONE_SRC` are set and read by nobody (`ACC_STANDALONE_SRC` is the only pointer to the second pinned upstream). Nothing in the shell layer ever checks an address HRP, so `tgrin`/`grin` separation rests entirely on the browser wallet's chain type.
 - A hostile hidden service's **response** body has no size cap on the `/tor/` rail, only the 180 s deadline — tolerable because the pipe applies backpressure and the bytes go to the browser that asked.
 
-**Worth knowing before the first content edit after launch:** a `Version 0` entry (upstream's "emit no `?query`") is not cache-busted, so a later change to `privacy_policy.txt` will not reach
-a browser that already has it. Harmless now (nothing has ever been served), but bump that entry
-to 1 the first time the policy changes in anger.
+**Worth knowing before the first content edit after launch:** a `Version 0` entry (upstream's "emit no `?query`") is not cache-busted. nginx answers the fixed-URL ones with `no-cache` (audit A-32), so `privacy_policy.txt` and `robots.txt` revalidate on every fetch. The three the service worker caches (`favicon.ico`, `apple-touch-icon.png`, the upstream licence) change for a returning visitor only when a deploy installs a new worker. Any change under `src/` does that: template versions hash the whole tree, and the worker's `FILES` table carries them, so its bytes change. At install it fetches each unversioned file through the HTTP cache (`fetch(url, {})`), which now revalidates instead of handing back an `immutable` copy.
 
 **`logo_big.svg` is placeholder-quality.** It is a geometric stroked *ACCIO*, built by hand
 because there is no drawing tool in this loop: the letterforms are correct, nothing clips the

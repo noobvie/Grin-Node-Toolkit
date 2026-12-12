@@ -469,11 +469,25 @@ $gw_include
         add_header Service-Worker-Allowed "/" always;
     }
 
-    # Content-addressed by the ?v= query the build stamps on every reference, so
-    # a two-year immutable lifetime is safe: a changed file gets a new URL. Five
-    # files are published without one (site.json "versioned": false — robots.txt,
-    # privacy_policy.txt, favicon.ico, apple-touch-icon.png and the upstream
-    # licence), so a browser that has one keeps it after it changes.
+    # Files reached at a URL that never changes, so they REVALIDATE instead of
+    # taking the immutable rule below (which would match them by extension).
+    # robots.txt, favicon.ico and apple-touch-icon.png are asked for by name
+    # (crawlers, browsers, iOS), privacy_policy.txt is the policy's address, and
+    # every licence is linked from About by its bare path (the attribution
+    # table), without the ?<version> the build stamps. Under a two-year immutable
+    # lifetime a browser keeps the copy it has after the file changes, and the
+    # service worker would cache that stale copy again at every update: it
+    # fetches an unversioned file through the browser's HTTP cache. A regex, so
+    # it must stay ABOVE that rule: regex locations match in source order.
+    location ~ ^/(?:robots\.txt|privacy_policy\.txt|favicon\.ico|apple-touch-icon\.png|.*license\.txt)\$ {
+        include $hdrs;
+        include $tls_hdrs;
+        add_header Cache-Control "no-cache, no-transform" always;
+    }
+
+    # Content-addressed by the ?<version> query the build stamps on every
+    # reference (site.json "versioned"), so a two-year immutable lifetime is
+    # safe: a changed file gets a new URL. The files above are the exceptions.
     #
     # max-age is written into this one header rather than left to an "expires"
     # directive. Both would emit a Cache-Control, and nginx does not merge them
@@ -583,6 +597,13 @@ $gw_include
         include $hdrs;
         add_header Cache-Control "no-cache, no-transform" always;
         add_header Service-Worker-Allowed "/" always;
+    }
+
+    # Same as the clearnet vhost: fixed URLs revalidate, and stay above the
+    # immutable rule.
+    location ~ ^/(?:robots\.txt|privacy_policy\.txt|favicon\.ico|apple-touch-icon\.png|.*license\.txt)\$ {
+        include $hdrs;
+        add_header Cache-Control "no-cache, no-transform" always;
     }
 
     location ~* \.(?:js|css|json|wasm|png|ico|svg|txt|woff|woff2|vert|frag)\$ {

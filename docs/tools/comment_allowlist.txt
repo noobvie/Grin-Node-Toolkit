@@ -16,7 +16,6 @@ scripts/lib/grin_wallet_install.sh:v5\.4\.1  STALE_TERM  example tag format / th
 scripts/051_grin_fidelius.sh:only\sFidelius\sstays  STALE_TERM  statement is current: shared pin v5.5.0, Fidelius alone on v5.4.1
 scripts/051_grin_fidelius.sh:directive\swere\sremoved  DIARY_DATE  false positive — hypothetical, not history
 scripts/05_grin_wallet_service.sh:Drop(.s\smove\sfrom|\s052\s→\s059|\soff\s052)  STALE_TERM  durable rationale for the fixed-slot rule; 052 is Accio now and the text says so
-scripts/lib/052_lib_build.sh:scripts/(x|service)\.js  DEAD_PATH  false positive — example worker filenames inside the vendored upstream tree, not repo paths
 scripts/lib/07_lib_gateway.sh:SATELLITE  STALE_TERM  states there is no satellite role (a trap guard against reintroducing one)
 scripts/lib/07_lib_hub.sh:satellite  STALE_TERM  states there is NO satellite ingestion API (a trap guard)
 scripts/lib/07_lib_pool_migrate.sh:never\s/v1/  STALE_TERM  correct rule: the comment forbids /v1/
@@ -80,3 +79,14 @@ web/052_accio/gateway/test/store.test.js:release\(\)  COMMENTED_CODE  names the 
 web/07_mining_pool_solo/index.html:panel/chart  DEAD_PATH  prose "panel/chart", not a path
 web/07_mining_pool_solo/index.html:2026-06-27\s14:30\sUTC  DIARY_DATE  format example for the dual-zone stamp, not history
 web/06_stats_map/stats/js/stats.js:00:00\sUTC\s\(seconds\)  DIARY_DATE  chain fact (mainnet launch timestamp), not history; moved from stats.html
+web/052_accio/src/scripts/jQuery-3.6.4.js:.  *  third-party library vendored as released (jQuery, its licence file beside it): its comments are jQuery's, and every byte is served
+web/052_accio/src/scripts/base64.js-3.7.5.js:.  *  third-party library vendored as released (js-base64, its licence file beside it): its comments are its authors', and every byte is served
+web/052_accio/src/scripts/bignumber.js-9.1.1.js:.  *  third-party library vendored as released (bignumber.js, its licence file beside it): its comments are its authors', and every byte is served
+web/052_accio/src/scripts/jsQR-1.4.0.js:.  *  third-party library vendored as released (jsQR, its licence file beside it): its comments are its authors', and every byte is served
+web/052_accio/src/scripts/JSONBigNumber-1.1.1.js:.  *  third-party library vendored as released (JSONBigNumber, its licence file beside it): its comments are its authors', and every byte is served
+web/052_accio/src/scripts/bech32-2.0.0.js:.  *  third-party library vendored as released (bech32, its licence file beside it): its comments are its authors', and every byte is served
+web/052_accio/src/scripts/*.js:TODO\sSecurely\sclear  TODO  upstream's marker of a real limit: JavaScript cannot wipe a string, key or buffer from memory; each marks where a secret lives (a served byte: editing it moves the golden oracle)
+web/052_accio/src/scripts/*.js:TODO\sStore\s  TODO  upstream's note that a wallet-record field keeps its old storage type; changing it is a key-store format change with a migration (as A-24's was), not a comment edit
+web/052_accio/src/scripts/*.js:TODO\sSupport\s(encrypted\sGrin\sSlatepacks|no\srecent\sduplicate\skernels)  TODO  real gaps, open: encrypted slatepacks (golden "Known gap recorded") and NRD kernels
+web/052_accio/src/scripts/*.js:(was|were)\schanged  DIARY_DATE  false positive — "check if X was changed" names the storage event the handler reacts to, not history
+web/052_accio/src/scripts/*.js:(was\sused\sto\sconnect|previously\sunlocked|was\spreviously\sused|confirmed\son\sthe\schain\spreviously)  DIARY_DATE  false positive — a condition the code tests now, not history

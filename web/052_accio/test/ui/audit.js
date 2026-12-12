@@ -13,13 +13,22 @@
 //             a toggle's knob is smaller).
 //   leak      text painted inside the viewport under an ancestor that is
 //             visibility: hidden.
+//   inline    a colour set in an element's own style (a script's .css() or
+//             style.x write): it outranks every stylesheet, so the theme cannot
+//             restyle it. A value the theme should show is handed over as a
+//             custom property instead (--wallet-color). Seen whatever colour it
+//             is, unlike a contrast failure, which depends on the colour drawn.
+//   scheme    the root's color-scheme is not dark: the browser then draws its
+//             own parts (scrollbars, a select's list) light on the navy page.
+//             Whole-page passes only.
 // auditExpr() audits the whole body; auditExpr(selector) only the element
 // matching selector and its descendants (the hover and focus passes).
 function auditExpr(selector) {
 	const scope = selector
 		? '(() => { const r = document.querySelector(' + JSON.stringify(selector) + '); return r ? [r, ...r.querySelectorAll("*")] : []; })()'
 		: 'document.querySelectorAll("body *")';
-	return BODY.replace('for (const el of SCOPE) {', 'for (const el of ' + scope + ') {');
+	return BODY.replace('for (const el of SCOPE) {', 'for (const el of ' + scope + ') {')
+		.replace('const WHOLE_PAGE = WHOLE;', 'const WHOLE_PAGE = ' + !selector + ';');
 }
 
 const BODY = `(() => {
@@ -140,6 +149,16 @@ const BODY = `(() => {
 			if (teal(c) && prop === 'background') add('teal', el, prop + ' ' + hex(c));
 		}
 		if (bg && bg.a > 0.5 && lum(bg) > 0.8 && r.width > 40 && r.height > 24) add('light', el, 'background ' + hex(bg));
+		for (let i = 0; i < el.style.length; i++) {
+			const p = el.style[i], val = el.style.getPropertyValue(p);
+			if (p.startsWith('--') || !val) continue;
+			if (/(^|-)color$|^(fill|stroke|box-shadow|text-shadow)$/.test(p) || (p === 'background-image' && val.includes('gradient'))) add('inline', el, p + ': ' + val);
+		}
+	}
+	const WHOLE_PAGE = WHOLE;
+	if (WHOLE_PAGE) {
+		const scheme = getComputedStyle(document.documentElement).colorScheme;
+		if (!/\\bdark\\b/.test(scheme)) add('scheme', document.documentElement, 'color-scheme "' + scheme + '": the browser draws its own parts light');
 	}
 	return { findings };
 })()`;

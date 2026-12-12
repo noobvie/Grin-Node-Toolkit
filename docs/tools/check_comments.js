@@ -21,8 +21,8 @@
  *
  * Allowlist: docs/tools/comment_allowlist.txt, `file-glob:regex  CLASS|*  reason` (reason mandatory).
  * Stale terms: docs/tools/comment_stale_terms.txt, `js-regex => reason` (each a CANDIDATE).
- * Excluded: vendor/, node_modules, *.min.*, 0z0_media, patches/, and web/052_accio/src/ (the
- *           wallet derived from upstream mwcwallet.com: its comments are upstream's, not ours).
+ * Excluded: vendor/, node_modules, *.min.*, 0z0_media, patches/. web/052_accio/src/ IS scanned (it
+ *           is ours); its vendored libraries and upstream's own markers are allowlisted by name.
  * Exit: 0 clean, 1 findings, 2 tool error. Zero dependencies.
  */
 const fs = require('fs');
@@ -42,7 +42,7 @@ function git(args, opts) {
 const EXT = { sh: 'sh', js: 'js', mjs: 'js', cjs: 'js', css: 'css', html: 'html', htm: 'html', php: 'php', py: 'py' };
 function langOf(f) { return EXT[(f.split('.').pop() || '').toLowerCase()] || null; }
 function excluded(f) {
-  return /(^|\/)(vendor|node_modules|0z0_media)\//.test(f) || /^web\/052_accio\/src\//.test(f) ||
+  return /(^|\/)(vendor|node_modules|0z0_media)\//.test(f) ||
     /\.min\./.test(f) || SELF.test(f) ||
     /package-lock\.json$/.test(f);
 }
@@ -153,7 +153,11 @@ function cLine(st, s, flavor, base) {
       code += s.slice(i, Math.min(j + 1, n)); i = Math.min(j + 1, n); last = c; continue;
     }
     if (c === '`' && flavor !== 'css') { st.tpl = true; code += c; i++; continue; }
-    if (flavor === 'js' && c === '/' && (last === '' || '(,=:[!&|?{};+-*%<>~^'.includes(last))) {
+    // A regex literal follows an operator or one of the keywords below; after
+    // anything else "/" divides. Without the keywords, `return /a\//` read as a
+    // division whose "\//" opened a comment, hiding the rest of the line from diffgate.
+    if (flavor === 'js' && c === '/' && (last === '' || '(,=:[!&|?{};+-*%<>~^'.includes(last) ||
+        /(?:^|[^\w$.])(?:return|typeof|case|in|of|void|delete|throw|else|do|yield|await|instanceof|new)$/.test(code.replace(/\s+$/, '')))) {
       let j = i + 1, cls = false, ok = false;
       while (j < n) {
         if (s[j] === '\\') { j += 2; continue; }

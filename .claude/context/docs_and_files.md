@@ -19,9 +19,11 @@
      line summary + pointer. A trap never leaves the code. Add a comment only for a provable trap.
   7. A comment-only change must pass `check_comments.js diffgate`; a comment inside a heredoc is
      file CONTENT written onto the VPS, i.e. behaviour — not a comment edit.
-     `web/052_accio/src/` is outside the scan: its comments are upstream's. A comment
-     there is often a PUBLISHED byte (HTML, CSS, JS are served as-is), so editing one
-     changes the build output the golden oracle pins.
+     `web/052_accio/src/` IS scanned (it is ours); its vendored libraries and upstream's
+     own markers (`TODO Securely clear …`) are allowlisted by name, each with a reason. A
+     comment there is often a PUBLISHED byte (HTML, CSS, JS are served as-is), so editing
+     one changes the build output the golden oracle pins: allowlist an upstream comment
+     rather than edit it, unless the edit is worth an explained oracle move.
 
 ## Generated & Temporary Files
 ALL generated docs go to `docs/reference/` — never scatter into `web/` etc. The old

@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-12 (P11 review of the owned tree, the P11b CSP inline-code move, the P11c key-store fix, then the P12 UI pass; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; A-33's FIXED text checked by P12 on 2026-12-12 (the links rendered at three widths, the standalone `data:` link opened in local headless Chromium only); never on a VPS
-> **Product code last changed:** 2026-12-12 — `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
+> **Covers code as of:** 2026-12-12 (P11 review of the owned tree, the P11b CSP inline-code move, the P11c key-store fix, the P12 UI pass, then P12b's A-32 and A-12 standalone work, uncommitted; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; A-33's FIXED text checked by P12 on 2026-12-12 (the links rendered at three widths, the standalone `data:` link opened in local headless Chromium only); A-32 and A-12's standalone half checked by P12b on 2026-12-12 against the working tree on top of `385c988` (a rendered-config diff and a location simulator for A-32, no real nginx; WSL controls for A-12); never on a VPS
+> **Product code last changed:** 2026-12-12 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh` (A-32; A-12 covers `/standalone.html`); the same day, `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -60,8 +60,8 @@ A-24, and the acceptance session gains item 13.
 | **Gateway** — `/listen` + `/wallet/` inbound | code complete, never run on a VPS | 🔍 audited — **1 HIGH, 1 HIGH, 2 MEDIUM**, all fixed; 2 accepted. Re-audited by **R7**, 2026-08-12 — **1 HIGH (A-18), 2 MEDIUM, 2 LOW**, all fixed |
 | **nginx front** (clearnet + onion) | generated, never loaded by a real nginx | 🔍 audited — 2 findings, both fixed |
 | **systemd unit** | written, never started | 🔍 audited — 1 hardening finding, fixed |
-| **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is not yet covered (P11-7) |
-| **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 6 fixed, 1 accepted, 2 open, 1 informational (A-24 fixed by **P11c**, 2026-12-11: a separate IV for the 25th word, version-1 records migrated at unlock) |
+| **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is covered by **P12b** (`accio_verify_standalone` + its own off-box hash) |
+| **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 7 fixed, 1 accepted, 1 open, 1 informational (A-24 fixed by **P11c**, 2026-12-11: a separate IV for the 25th word, version-1 records migrated at unlock; A-32 fixed by **P12b**, 2026-12-12) |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
 | **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
@@ -122,9 +122,9 @@ finding is in the one place this product promised not to write: **A-24, the seed
 record learns their XOR without the password. P11 reported it rather than fixed it, because the fix is a
 storage-format migration of wallet cryptography and needed its own part (**P11c, 2026-12-11: FIXED**). The rest is the pin chain
 finally closing: A-12, which R8 called "the single highest-value piece of unwritten work in the
-product", is built, and A-11's subject no longer exists. **Running total after P11c: 23 fixed, 1 closed,
-7 open or accepted** (A-9, A-10, A-13, A-14, A-25, A-29, A-32), and two informational (A-15;
-A-33, fixed by P12 on 2026-12-12).
+product", is built, and A-11's subject no longer exists. **Running total after P12b: 24 fixed, 1 closed,
+6 open or accepted** (A-9, A-10, A-13, A-14, A-25, A-29), and two informational (A-15;
+A-33, fixed by P12 on 2026-12-12). P12b fixed A-32 and brought `/standalone.html` under A-12.
 
 **Nothing here changes the custody story.** The gateway holds no key, no seed and no balance,
 and no finding in this audit put one there. The money risk in A-1 is redirection of an *inbound*
@@ -836,10 +836,39 @@ regenerated at commit time is the stronger version.
 > rewrite both, and only the operator's off-box copy of the hash catches it. That is the property
 > R8 named, and the operator has to actually save the hash (acceptance item 11).
 >
-> **Residual (P11-7, → P12):** `/standalone.html` is served from
-> `$ACC_DIR/standalone/current.html`, outside the site dir, so this check does not cover it. The
-> build writes a `.sha256` beside the artefact, but nothing re-checks `current.html` against it,
-> and its hash is not printed for an off-box copy. That is the same attack on the download.
+> **The standalone download is covered too (P11-7, fixed by P12b, 2026-12-12; never run on a VPS).**
+> `/standalone.html` is served from `$ACC_DIR/standalone/current.html`, outside the site dir, so
+> `accio_verify_deployed` never saw it: one edited byte in the download passed Status. Now:
+> - **The build records the published page**, `current.html.sha256` beside it (one line,
+>   `<hash>  current.html`), written to `.tmp` and moved into place only after the page is
+>   published, and **prints that hash with the same "COPY THIS HASH OFF THE SERVER" line**. A
+>   failure after the publish fails the build and prints no hash, so the old record no longer
+>   matches and Verify refuses until a rebuild.
+> - **`accio_verify_standalone [dir]`** re-hashes `current.html` against the record on Status and
+>   at the end of an install. It refuses a symlink or a non-regular page, a missing or empty
+>   record, and a record that is not exactly one line naming `current.html`. Nothing published is
+>   "nothing to verify", not a failure.
+> - **A download published before this change has no record**, so Status refuses it until the next
+>   build (menu 5). No download has been published on any box.
+>
+> **Evidence (P12b):** `D:/tmp/accio_p12b/tools/a12_p12b.sh` (R11's harness plus a standalone
+> section), under WSL Ubuntu-24.04 against the real lib functions in a scratch dir: **112/112** as
+> expected. Against the lib at `385c988` it scores 95/112, and the 17 misses are the faults this
+> part fixed: S1 (one byte appended to `current.html` and Status still passes, while the site check
+> alone passes too), S0 (the old build hashed only its dated copy, never the served
+> `current.html`, and printed no hash), S7–S13 (the new function did not exist; the
+> post-publish failures returned success), plus R11-4 and R11-5 below. P11's own
+> `a12_control.sh` still reads 14/14 on a build made with the new lib, and `node_snapshot.sh` with
+> it reproduces the oracle unchanged, printing the standalone hash `ed2d7a58…`, which equals both the
+> record and the oracle. As for the site, root can rewrite the page and its record together (case S7
+> passes on-box by design), and only the off-box copy catches that (acceptance item 11).
+>
+> **Two R11 residuals in the same code, fixed alongside:**
+> - **A failed pre-swap step no longer leaves `<outdir>.SHA256SUMS.tmp` behind** (R11-4: B4, B4b).
+> - **A relative site path is canonicalised before the checks** (R11-5: V26–V28, B6). It used to
+>   fail closed on a clean tree, because `find` and the manifest names disagreed.
+>
+> After the swap the `.tmp` is kept on purpose: each of the three failures there fails closed.
 
 `accio_build` writes `${outdir}.SHA256SUMS` outside the served root, and **nothing ever checks
 it again.** For a self-custodial wallet this is the attack that matters most: whatever
@@ -1173,7 +1202,7 @@ Three gaps, all closed in `src/privacy_policy.txt` and the cookie banner:
   local storage, and the banner and the policy now say "one cookie" (`accio_session`, the
   gateway's).
 
-### A-32 · LOW · Five unversioned files are served with the immutable asset policy · **OPEN (→ P12b)**
+### A-32 · LOW · Unversioned files were served with the immutable asset policy · **FIXED (P12b, 2026-12-12; never loaded by a real nginx)**
 
 The asset `location` regex gives every matching file `max-age=63072000, immutable`. Five
 published files carry no content version in their URL (`site.json` `"versioned": false`):
@@ -1181,6 +1210,46 @@ published files carry no content version in their URL (`site.json` `"versioned":
 licence. A change to one of them reaches returning visitors only when their cache
 evicts it. This is a staleness bug more than a security one, except that a security fix in one
 of those five files would not arrive. Fix: version their URLs, or exempt them by name.
+
+> **Fixed by exempting them by name, in nginx; no build byte changed.** Both vhosts carry
+> `location ~ ^/(?:robots\.txt|privacy_policy\.txt|favicon\.ico|apple-touch-icon\.png|.*license\.txt)$
+> with `Cache-Control: no-cache, no-transform`. It sits after `location = /scripts/service_worker.js`
+> and **before** the asset regex, because regex locations are tried in source order. It includes the
+> header snippet, plus the TLS snippet on the clearnet vhost.
+>
+> **Why exempt rather than version:**
+> - browsers and crawlers fetch `robots.txt`, `favicon.ico` and `apple-touch-icon.png` by their
+>   fixed names, so a `?<version>` on our own links would not reach those requests;
+> - the service worker installs unversioned files with `fetch(url, {})`, i.e. through the HTTP
+>   cache, so under `immutable` each new deploy re-cached the stale copy.
+>
+> **The finding was wider than five files.** About renders each licence's `License Path` bare, with
+> no `?<version>`, so all 24 licence files were reached at fixed URLs under `immutable`. Every
+> `*license.txt` is therefore exempt too: 28 files in all.
+>
+> **Evidence:**
+> - **Rendered-config diff.** Both vhosts were rendered from the lib at `385c988` and from the new
+>   lib, under WSL with the paths redirected. The only differences are the new location and its
+>   comments.
+> - **A location-selection simulator over the rendered vhosts** (`D:/tmp/accio_p12b/tools/nginx_sim.js`),
+>   covering the 203 built files plus 13 edge URIs on each of the two servers:
+>   - 60 answers change, every one from `immutable` to `no-cache`, exactly on the 28 intended files
+>     plus their edge URIs; 372 are unchanged;
+>   - the gateway still wins `/tor/…license.txt` and `/wallet/…`;
+>   - every block that adds a header includes the snippets.
+>
+>   Two mutants fail it: the exemption moved below the asset regex (28 files not exempt), and the
+>   TLS include dropped.
+> - **No `nginx -t` was run.** No nginx was available to run on this machine, so the real parse
+>   is owed on the box (acceptance item 2).
+>
+> **What a returning visitor sees.** No browser holds an `immutable` copy, because Accio has never
+> been deployed. After the first deploy:
+> - `robots.txt` and `privacy_policy.txt` revalidate on every fetch;
+> - the files the service worker caches (`favicon.ico`, `apple-touch-icon.png` and the upstream
+>   licence) come from that cache until the next deploy installs a new worker, which now fetches
+>   fresh copies;
+> - the other licences miss the worker's cache and revalidate over the network.
 
 ### A-33 · INFO · `privacy_policy.txt` is published but no page links to it · **FIXED (2026-12-12, P12)**
 
@@ -1283,6 +1352,9 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
    address is wrong. **Do not run a mainnet receive until this reads clean on testnet.**
 2. **That the security headers are on the wire** — on `/`, on an asset response, and on
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
+   Also check `/robots.txt` and one licence, e.g. `/fonts/open_sans/Open%20Sans%20license.txt` (A-32): each must
+   carry the full header set and `Cache-Control: no-cache, no-transform`, not `immutable`. The vhost
+   with that location has never been parsed by a real nginx, so `nginx -t` comes first.
 3. **That the production CSP does not break the wallet in Firefox and Safari.** `'unsafe-eval'`
    and `'unsafe-inline'` are gone (A-8, P11 and P11b), and golden proves Chromium boots, unlocks
    and signs under the policy with 0 violations in the page, the workers and the service worker,
@@ -1328,7 +1400,9 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
     on the box, copy the "COPY THIS HASH OFF THE SERVER" line somewhere that is not this server.
     Then run Status (menu 6): it must say the served site matches its build, and print the same
     hash. Edit one served `.js` by a byte and run Status again: it must refuse, naming the file.
-    Restore it by rebuilding.
+    Restore it by rebuilding. Do the same for the download: building it (menu 5) prints a second
+    hash, the page's; copy that one too, then append a byte to `standalone/current.html`. Status
+    must say `/standalone.html` does NOT match its build.
 12. **That the camera turns off after a successful QR scan**, not only after Cancel. Scan a valid
     address QR and confirm the camera indicator goes out as the form fills.
 13. **That every wallet record is version 2 after the first unlock** (A-24). A failed migration is

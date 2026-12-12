@@ -71,8 +71,10 @@
 #    • Integrity — no upstream pin is kept or verified (web/052_accio/PROVENANCE.md);
 #      the build's own site.SHA256SUMS is the record of what was published, and
 #      Status and Install / deploy re-check the served tree against it
-#      (accio_verify_deployed). Every build prints that manifest's sha256 for
-#      the operator to keep OFF this server: the only check root cannot forge.
+#      (accio_verify_deployed), and /standalone.html against the hash its build
+#      recorded (accio_verify_standalone). Every build prints its hash (the
+#      manifest's, the page's) for the operator to keep OFF this server: the
+#      only check root cannot forge.
 #    • Deploy (052_lib_nginx.sh) — vhost + certbot + hidden service, and the
 #      standalone artefact in 052_lib_build.sh.
 #    • Deletion passes (one subsystem each): MQS is reduced; the pass that
@@ -400,6 +402,11 @@ acc_install() {
     echo -e "  ${BOLD}Served site${RESET}"
     if _acc_load_lib "052_lib_build.sh"; then
         accio_verify_deployed "$ACC_SITE_DIR" || true
+        local sa_page="$ACC_DIR/standalone/current.html"
+        if [[ -e "$sa_page" || -L "$sa_page" ]]; then
+            echo -e "  ${BOLD}Standalone download${RESET} ${DIM}(/standalone.html)${RESET}"
+            accio_verify_standalone "$ACC_DIR/standalone" || true
+        fi
     fi
     echo ""
     echo -e "  ${BOLD}What is NOT proved by any of the above${RESET}"
@@ -625,6 +632,12 @@ acc_status() {
         echo -e "    Standalone  ${GREEN}$(du -h "$ACC_DIR/standalone/current.html" 2>/dev/null | cut -f1)${RESET} ${DIM}→ /standalone.html${RESET}"
     else
         echo -e "    Standalone  ${DIM}not built (menu 5)${RESET}"
+    fi
+    # The download against the hash its build recorded (audit A-12). Asked of
+    # anything at that path, a symlink or a dangling one included: nginx serves it.
+    if [[ -e "$ACC_DIR/standalone/current.html" || -L "$ACC_DIR/standalone/current.html" ]] \
+        && _acc_load_lib "052_lib_build.sh"; then
+        accio_verify_standalone "$ACC_DIR/standalone" || true
     fi
 
     echo ""

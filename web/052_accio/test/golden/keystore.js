@@ -33,6 +33,7 @@ const RECOVERS = [
 // password; it is the first record.
 const ROLES = ['created'].concat(RECOVERS.map((r) => r.role));
 const PASSWORD = 'golden keystore password';
+const NEW_PASSWORD = 'golden keystore password, changed';
 
 if (Buffer.byteLength(LONG_WORD) !== 40) throw new Error('keystore.js: LONG_WORD must be 40 bytes');
 
@@ -171,11 +172,33 @@ async function rename(cdp, sid, index, name) {
 // Observe, without delaying it, what the store holds the moment the app's
 // unlock resolves: a read-only transaction started in that continuation sees
 // every write committed before it. Read back with afterUnlock().
+// It also records whether the wallets are locked (no password set) when the
+// migration starts and when it ends (window.__goldenMigrationLocked), and,
+// once raceSave() armed it, has the first wallet saved the way a sync saves it
+// (no new values) as soon as the migration's transaction holds the store: that
+// save waits for the store and must then read the migrated fields from memory.
 async function hookUnlock(cdp, sid) {
 	await evaluate(cdp, sid, `(() => {
 		const orig = Wallets.prototype.unlock;
 		Wallets.prototype.unlock = function(password) {
 			return orig.call(this, password).then((v) => { window.__goldenAfterUnlock = ${DUMP_EXPR.replace(/\n\t*/g, ' ')}; return v; });
+		};
+		const origMigrate = Wallets.prototype.migrateEncryption;
+		Wallets.prototype.migrateEncryption = function(password) {
+			const self = this;
+			window.__goldenMigrationLocked = [self.isLocked()];
+			window.__goldenMigrating = self;
+			return origMigrate.call(this, password).then((v) => { window.__goldenMigrationLocked.push(self.isLocked()); window.__goldenMigrating = null; return v; });
+		};
+		const origCreate = Database.createTransaction;
+		Database.createTransaction = function(stores, type) {
+			const created = origCreate.apply(this, arguments);
+			const wallets = window.__goldenMigrating;
+			if (wallets && window.__goldenRaceArmed === true && stores === Wallets.OBJECT_STORE_NAME && type === Database.READ_AND_WRITE_MODE) {
+				window.__goldenRaceArmed = false;
+				window.__goldenRace = created.then(() => wallets.saveWallet(Object.values(wallets.wallets)[0])).then(() => 'saved', (e) => 'failed: ' + e);
+			}
+			return created;
 		};
 		return true;
 	})()`);
@@ -183,18 +206,25 @@ async function hookUnlock(cdp, sid) {
 
 async function afterUnlock(cdp, sid) { return evaluate(cdp, sid, 'window.__goldenAfterUnlock', true); }
 
-// Make the page's next Database.saveResult reject at once, without a request,
-// once; window.__goldenSaveFailures counts it. Inside the migration's shared
-// transaction that is the worst case for the abort: the other wallets' saves
-// are still pending when it runs, and Database.abortTransaction fails (a fatal
-// error) if any of them is.
-async function failNextSave(cdp, sid) {
+// Arm the racing save for the next migration; raceResult() waits for it.
+async function raceSave(cdp, sid) { await evaluate(cdp, sid, 'window.__goldenRaceArmed = true; window.__goldenRace = null; true'); }
+async function raceResult(cdp, sid) { return evaluate(cdp, sid, 'window.__goldenRace', true); }
+
+// Make the nth save into a caller's transaction on the Wallets store (during an
+// unlock, the migration's saves) reject at once, without a request, once;
+// window.__goldenSaveFailures counts it. Failing the LAST one means the others
+// were already written in the same transaction, so the records only stay
+// version 1 if the abort rolls them back. Saves issued in parallel would fail
+// differently: the abort would run with the others still pending and
+// Database.abortTransaction fails (a fatal error) if any is.
+async function failNextSave(cdp, sid, nth = 1) {
 	await evaluate(cdp, sid, `(() => {
 		window.__goldenSaveFailures = 0;
 		window.__goldenFailNextSave = true;
+		let seen = 0;
 		const orig = Database.saveResult;
-		Database.saveResult = function() {
-			if (window.__goldenFailNextSave === true) {
+		Database.saveResult = function(store, result, keyPath, transaction) {
+			if (window.__goldenFailNextSave === true && store === Wallets.OBJECT_STORE_NAME && transaction !== Database.CREATE_NEW_TRANSACTION && ++seen === ${Number(nth)}) {
 				window.__goldenFailNextSave = false;
 				window.__goldenSaveFailures++;
 				return Promise.reject('golden: injected save failure');
@@ -203,6 +233,26 @@ async function failNextSave(cdp, sid) {
 		};
 		return true;
 	})()`);
+}
+
+// Account → Change Password: current, new, confirm; done once "Password
+// Changed" is acknowledged.
+async function changePassword(cdp, sid, current, next) {
+	await waitFor(cdp, sid, 'an idle unlocked screen', (s) => s.unlocked && !s.message && !s.loading);
+	await evaluate(cdp, sid, clickExpr('div.unlocked div.menu button.account'));
+	const shown = `(() => { const b = document.querySelector('button.changePassword'); return !!b && b.getClientRects().length > 0 && !b.closest('.hide') && !b.disabled; })()`;
+	const t0 = Date.now();
+	while (!(await evaluate(cdp, sid, shown))) {
+		if (Date.now() - t0 > 30000) throw new Error('keystore: no Change Password button shown');
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	await evaluate(cdp, sid, typeExpr('input.currentPassword', current));
+	await evaluate(cdp, sid, typeExpr('input.newPassword', next));
+	await evaluate(cdp, sid, typeExpr('input.confirmNewPassword', next));
+	await evaluate(cdp, sid, clickExpr('button.changePassword'));
+	const st = await waitFor(cdp, sid, 'the change-password answer', (s) => s.message && s.message.enabled && !OFFLINE_NOTICES.includes(s.message.heading), 120000);
+	if (st.message.heading !== 'Password Changed') throw new Error(`keystore: change password answered "${st.message.heading}": ${st.message.text}`);
+	await answerMessage(cdp, sid, 'Password Changed', 'OK');
 }
 
 // Open dumped records in the page (Wallets.getWalletFromResult + open, the
@@ -299,4 +349,4 @@ async function loadRecords(cdp, sid, fixture) {
 	return evaluate(cdp, sid, expr, true);
 }
 
-module.exports = { SEED_A, SEED_B, LONG_WORD, SHORT_WORD, RECOVERS, ROLES, PASSWORD, STATE_EXPR, dismissed, state, waitFor, evaluate, createPassword, recover, unlock, rename, hookUnlock, afterUnlock, failNextSave, openRecords, dumpRecords, loadRecords };
+module.exports = { SEED_A, SEED_B, LONG_WORD, SHORT_WORD, RECOVERS, ROLES, PASSWORD, NEW_PASSWORD, STATE_EXPR, dismissed, state, waitFor, evaluate, createPassword, recover, unlock, rename, changePassword, hookUnlock, afterUnlock, raceSave, raceResult, failNextSave, openRecords, dumpRecords, loadRecords };

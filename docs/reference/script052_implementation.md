@@ -117,12 +117,14 @@ No change to this product may break these.
 - **The seed and the 25th word never share an IV; the record's version picks the IV, and
   `encryptSeedAndBip39Salt` sets no record field** (audit A-24). A wallet record carries
   `Encryption Version` (absent or `1` = the old shared-IV format, `2` = separate IVs) and, at
-  version 2, `BIP39 Salt Initialization Vector`, present exactly when an encrypted word is. The
+  version 2, `BIP39 Salt Initialization Vector`, not null exactly when the encrypted word is not. The
   reader (`Wallet.open`) chooses the word's IV by the version, never by whether a field is
   present, and refuses a shape that does not fit its version ("Invalid wallet.") before it
   decrypts anything. Salt and both IVs are drawn in one place, `Wallet.newEncryptionParameters()`.
-  The encrypt returns ciphertexts only; its caller writes the record and sets memory after the
-  write commits, so a save can never label old ciphertexts version 2. Version-1 records migrate
+  The encrypt returns ciphertexts only. Migration and change password write the record first and
+  set memory only after the commit, all seven fields in one `Wallet.setEncryption` call, so a save
+  can never label old ciphertexts version 2; a new wallet's `initialize` sets memory before its
+  first save, on a wallet not yet in the list. Version-1 records migrate
   inside `Wallets.unlock`, awaited before the password is set, every encryption finished before the
   one strict transaction is created (a transaction with nothing pending commits on its own), the
   wallets saved **one after another** in it. A failed migration leaves records and memory at

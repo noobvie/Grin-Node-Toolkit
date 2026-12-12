@@ -6,7 +6,8 @@ recorded on the **untouched** tree (vendored upstream + the overlay that became 
 upstream pin `adef11da`) and must stay green through every refactor step.
 
 They test the **built** site, not the sources. They prove nothing about the UI, except the create,
-unlock, Recover and rename screens the keystore phase drives to reach the wallet records.
+unlock, Recover, rename and change-password screens the keystore phase drives to reach the wallet
+records.
 
 ## What is checked
 
@@ -53,7 +54,7 @@ node run.js --site <standalone .html file>   # standalone build, opened as file:
 ```
 
 Exit 0 = GREEN, 1 = a value changed (each difference is printed by key), 2 = could not run.
-One run takes about four minutes (the keystore phase drives the screens). On the Windows dev box
+One run takes about six minutes (the keystore phase drives the screens). On the Windows dev box
 at most two runs at once: four in parallel ended with "Inspected target navigated or closed".
 The browser can only reach 127.0.0.1: every other host fails to resolve. The run prints which
 hosts the page tried anyway, and fails if that list holds anything but the site's own onion
@@ -97,13 +98,22 @@ fixture's version-1 records are loaded into IndexedDB, the page reloads and the 
 it through the unlock screen; the records are read **at the moment unlock resolves** (a hook on
 `Wallets.prototype.unlock`), so a migration left running in the background fails: each must be
 version 2 with a fresh salt, a word IV iff a word, no two IVs equal, ciphertexts that do not XOR to
-seed ⊕ word, the other fields unchanged, and open to its probe-10 values. (2) A second unlock
+seed ⊕ word, the other fields unchanged, and open to its probe-10 values. The wallets must be
+locked (no password set) when the migration starts and when it ends. A save of the first wallet
+issued the moment the migration's transaction is created (as a sync would) waits for the store
+and then writes from memory: it must succeed and leave the same key-store fields, or the
+migration set memory late or not at all. (2) A second unlock
 moves nothing. (3) A rename (a save with no new key-store values) writes the same key-store fields
 back. (4) In a new profile, the create screen and the three Recovers on **this** build write
 version-2 records that open to the same seeds and words, and seed B gives golden's address. (5) In
-a new profile with the version-1 records, one save is made to fail during the unlock
-(`failNextSave`): the unlock must still succeed with every record byte-equal version 1, and the
-next unlock must migrate them; a failed migration may never lock the user out. The
+a new profile with the version-1 records, the migration's **last** save is made to fail
+(`failNextSave`), the others already written in its transaction: the unlock must still succeed
+with every record byte-equal version 1, so the abort rolled them back, and the next unlock must
+migrate them; a failed migration may never lock the user out. (6) Back in the profile of 1-3, the
+password is changed through Account → Change Password, a rename saves from memory, and after a
+reload the new password unlocks: every record version 2 with a new salt, opening with the new
+password to its probe-10 values. The RNG shim is reseeded first: after a reload it repeats the
+draws the migration made. The
 offline "Listener Error" / "Node Error" notices are dismissed and counted. The hard checks on
 probe 10 itself (in `run.js`) also require the fixture's word records to **be** A-24-shaped: that
 is the negative control showing the XOR check can see the leak.

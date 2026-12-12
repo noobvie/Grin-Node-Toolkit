@@ -1,6 +1,6 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-11 (P11 review of the owned tree, the P11b CSP inline-code move, then the P11c key-store fix; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-11, PARTIAL — A-24's FIXED text written against the P11c working tree with its own golden controls (local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; never on a VPS
+> **Covers code as of:** 2026-12-11 (P11 review of the owned tree, the P11b CSP inline-code move, then the P11c key-store fix; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; never on a VPS
 > **Product code last changed:** 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
@@ -1019,7 +1019,9 @@ salt and IV lengths; no cryptography was written.
   format, `2` = separate IVs). One place draws salt, seed IV and word IV
   (`Wallet.newEncryptionParameters()`, `wallet.js:2196`); `encryptSeedAndBip39Salt` (`:2491`)
   refuses a word IV equal to the seed IV ("Invalid BIP39 salt initialization vector.", a tripwire
-  for a dead RNG) and **sets no field of the wallet**: its caller writes the record, then memory.
+  for a dead RNG) and **sets no field of the wallet**. Migration and change password write the record first and set memory
+  only after the commit, all seven fields in one `setEncryption` call (`:1833`); a new wallet's
+  `initialize` sets them in memory before its first save, on a wallet not yet in the list.
 - **The reader picks the word's IV by the version, never by whether a field is present**
   (`open()`, `wallet.js:460`): version 2 reads the word IV, version 1 the seed IV. A record whose
   shape does not fit its version (a word without a word IV, a word IV without a word or equal to
@@ -1036,8 +1038,9 @@ salt and IV lengths; no cryptography was written.
   the transaction and the unlock still succeeds, with memory and records both left at version 1
   and retried at the next unlock: refusing the unlock would lock a user out of funds over an
   IndexedDB write. Change password writes version 2 through the same helpers.
-- **Every save carries both fields.** `saveWallet`'s two record literals (`:8896`, `:9215`) write
-  the new value when one is passed, the in-memory one otherwise; `getWalletFromResult` (`:9435`)
+- **Every save carries both fields.** `saveWallet`'s two record literals (`wallets.js:8828`, `:9147`; the two fields at `:8900`/`:8903` and
+  `:9219`/`:9222`) write
+  the new value when one is passed, the in-memory one otherwise; `getWalletFromResult` (`:9439`)
   reads an absent field as version 1 with no word IV. `build/test/keystore_fields.test.js` fails
   if one literal drops a field.
 
@@ -1059,6 +1062,28 @@ reader's version test inverted, the two IVs or the two version numbers swapped, 
 in parallel) and the phase run on the untouched tree all turn golden or the field test RED. The
 parallel saves were the first build's: the failed-save check found them, the unlock ending on the
 fatal-error page.
+
+**Second review (2026-12-12, at `87df1f0`, local headless Chromium).** Seven more mutations went
+GREEN under that golden: the migration or change password not setting memory, setting it late or
+in a timer, change password dropping the version or the word IV, the password set before the
+migration, and a failed migration committing instead of aborting. Golden now catches them: a
+save of the first wallet issued the moment the migration's transaction exists must write the
+migrated fields back; the wallets must be locked when the migration starts and ends; the
+**last** of the four saves is the one made to fail, so the rollback is tested; and a sixth step
+changes the password, renames, and unlocks with the new one. An instrumented run showed every
+WebCrypto call before the transaction, each put issued 0.2–0.4 ms after the previous success with
+nothing pending, and the setters run in the commit's continuation with the store lock still held.
+Real failures, not only injected rejections, were run: a ConstraintError put (first and third
+save), a rejected save (third, fourth), an abort at commit, an encrypt failing on the second
+wallet. Each left the unlock working, the records byte-equal version 1 and the next unlock
+migrating. Saves racing the migration (before, during and between its saves), a second tab, the
+other network's records, a D27-skipped record and A-25's re-unlock with wallets open were run too;
+every record written along the way opened. Lock and Delete All are disabled in the UI while an
+unlock runs; forced through the console, Lock leaves the records
+version 1 and Delete All leaves no record behind. The `c06b8f3`
+build answers a version-2 word record with "Incorrect password." and leaves it unchanged; a
+version-2 record without a word opens there, and its next save drops the two fields; this build
+then migrates it again (D59).
 
 **Residual (stated, not fixed):** migration and change password overwrite the record in place.
 A copy taken before that (a browser-profile backup, IndexedDB pages the storage engine has not yet
@@ -1299,8 +1324,9 @@ cookie notice.
 13. **That every wallet record is version 2 after the first unlock** (A-24). A failed migration is
     silent by design (the unlock still succeeds), so look: after the first unlock on the deployed
     build, open DevTools → Application → IndexedDB → `Database` → `Wallets`. Every record of that
-    network must read `EncryptionVersion: 2`, and a record with an `EncryptedBIP39Salt` must carry a
-    `BIP39SaltInitializationVector`. A record still without them is a migration that keeps failing,
+    network must read `EncryptionVersion: 2`, and a record whose `EncryptedBIP39Salt` is not `null` must
+    carry a `BIP39SaltInitializationVector` that is not `null` (a wallet without a word holds `null` in
+    both). A record with no `EncryptionVersion` key, or `1`, is a migration that keeps failing,
     and A-24 is not fixed for that wallet. Records of the other network migrate at their own
     network's unlock.
 

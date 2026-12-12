@@ -717,7 +717,7 @@ async function keystorePhase(cdp, base, net) {
 	const fails = [];
 	const step = (name, f) => { for (const x of f) fails.push(`${name}: ${x}`); };
 
-	// 1-3: the fixture's v1 records in a fresh profile.
+	// 1-3 and 6: the fixture's v1 records in a fresh profile.
 	let tab = await keystoreTab(cdp, url);
 	const sid = tab.sessionId;
 	try {
@@ -727,6 +727,7 @@ async function keystorePhase(cdp, base, net) {
 		const loaded = await K.dumpRecords(cdp, sid);
 		if (JSON.stringify(loaded) !== JSON.stringify(fx.records.map((r) => ({ key: r.key, value: r.value })))) step('load', ['the records read back differ from the fixture']);
 		await tab.goto();
+		await K.raceSave(cdp, sid);
 		await K.unlock(cdp, sid);
 		const migrated = await K.afterUnlock(cdp, sid);
 		step('1 migrate (read when unlock resolved)', v2RecordChecks('migrated', migrated, await K.openRecords(cdp, sid, migrated), wantByKey));
@@ -736,6 +737,14 @@ async function keystorePhase(cdp, base, net) {
 			const rest = (rec) => JSON.stringify(Object.fromEntries(Object.entries(rec.value).filter(([k]) => !CRYPTO_FIELDS.includes(k))));
 			if (rest(r) !== rest(old)) step('1 migrate', [`record ${r.key}: a field other than the encryption moved`]);
 		}
+		const locked = await K.evaluate(cdp, sid, 'window.__goldenMigrationLocked');
+		if (JSON.stringify(locked) !== '[true,true]') step('1 migrate', [`the password was set while the migration ran (locked at its start, end: ${JSON.stringify(locked)})`]);
+		// A save of the first wallet issued while the migration held the store (as a sync would) waits
+		// for it, then writes from memory: the same encryption fields, or the migration was undone.
+		const race = await K.raceResult(cdp, sid);
+		const raced = await K.dumpRecords(cdp, sid);
+		if (race !== 'saved') step('1 racing save', [`the save racing the migration: ${race}`]);
+		else if (JSON.stringify(raced.map(cryptoOf)) !== JSON.stringify(migrated.map(cryptoOf))) step('1 racing save', ['a save that waited for the migration wrote other encryption fields: ' + JSON.stringify(raced.map(cryptoOf)).slice(0, 300)]);
 		await tab.goto();
 		await K.unlock(cdp, sid);
 		const again = await K.afterUnlock(cdp, sid);
@@ -748,8 +757,22 @@ async function keystorePhase(cdp, base, net) {
 		const names = renamed.map((r) => r.value.Name);
 		if (names.filter((n) => n === 'golden renamed').length !== 1) step('3 rename', [`the rename did not land on one record: ${JSON.stringify(names)}`]);
 		step('3 rename', v2RecordChecks('renamed', renamed, await K.openRecords(cdp, sid, renamed), wantByKey));
+		// 6: change the password, then a save from memory (a rename), then the new password unlocks.
+		// Reseeded: after step 3's reload the pinned stream would repeat the migration's draws.
+		await K.evaluate(cdp, sid, '__goldenRng.reseed("keystore-change-password")');
+		await K.changePassword(cdp, sid, K.PASSWORD, K.NEW_PASSWORD);
+		await K.rename(cdp, sid, 2, 'golden renamed after the password change');
+		await tab.goto();
+		await K.unlock(cdp, sid, K.NEW_PASSWORD);
+		const changed = await K.afterUnlock(cdp, sid);
+		step('6 change password', v2RecordChecks('changed', changed, await K.openRecords(cdp, sid, changed, K.NEW_PASSWORD), wantByKey));
+		for (const r of changed) {
+			const was = renamed.find((x) => x.key === r.key);
+			if (!was || cryptoOf(r).Salt === cryptoOf(was).Salt) step('6 change password', [`record ${r.key} kept its salt`]);
+		}
+		if (changed.filter((r) => r.value.Name === 'golden renamed after the password change').length !== 1) step('6 change password', ['the rename after the change did not land on one record']);
 	} catch (e) {
-		step('1-3 v1 records', [e.message]);
+		step('1-3, 6 v1 records', [e.message]);
 	} finally {
 		await closeTab(cdp, tab);
 	}
@@ -779,7 +802,7 @@ async function keystorePhase(cdp, base, net) {
 		await closeTab(cdp, tab);
 	}
 
-	// 5: a migration whose save fails, a fresh profile.
+	// 5: a migration whose last save fails (the others already written in its transaction), a fresh profile.
 	tab = await keystoreTab(cdp, url);
 	try {
 		const s5 = tab.sessionId;
@@ -787,7 +810,7 @@ async function keystorePhase(cdp, base, net) {
 		await K.waitFor(cdp, s5, 'the create screen', (s) => s.create);
 		await K.loadRecords(cdp, s5, fx);
 		await tab.goto();
-		await K.failNextSave(cdp, s5);
+		await K.failNextSave(cdp, s5, fx.records.length);
 		await K.unlock(cdp, s5);
 		const kept = await K.afterUnlock(cdp, s5);
 		if (await K.evaluate(cdp, s5, 'window.__goldenSaveFailures') !== 1) step('5 failed migration', ['the injected save failure did not fire exactly once']);
@@ -900,7 +923,7 @@ async function main() {
 				console.log(`\n[${net}] keystore FAIL — ${k.length} problem(s):`);
 				for (const line of k) console.log(`  ${line}`);
 			} else {
-				console.log(`\n[${net}] keystore PASS — v1 records migrate at unlock, once; a rename keeps the encryption; the create path writes v2; a failed migration keeps the unlock (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+				console.log(`\n[${net}] keystore PASS — v1 records migrate at unlock, once, before the password is set; a save racing it and a rename keep the encryption; the create path writes v2; a failed migration keeps the unlock and rolls back; a changed password unlocks (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 			}
 		}
 		if (K.dismissed.length) console.log(`[keystore] offline notices dismissed: ${K.dismissed.length} (${[...new Set(K.dismissed)].join(', ')})`);

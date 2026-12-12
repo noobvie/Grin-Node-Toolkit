@@ -27,59 +27,6 @@
 	
 	<link rel="stylesheet" type="text/css" href=".{{res.html "./styles/error_page.css"}}" integrity="{{sri.html "./styles/error_page.css"}}">
 	
-	<!--[if lt IE 8]>
-		<style>
-		
-			div.loading {
-				display: none;
-			}
-			
-			aside.message {
-				overflow: hidden;
-			}
-			
-			aside.message > div > div {
-				margin-top: 10%;
-			}
-			
-			aside.message.noScriptShow, aside.message.errorShow {
-				display: block;
-			}
-			
-			button {
-				visibility: hidden;
-			}
-		</style>
-	<![endif]-->
-	
-	<!--[if lte IE 8]>
-		<noscript>
-			<style>
-			
-				body {
-					background: white;
-				}
-				
-				body > div > div > div {
-					display: none;
-				}
-				
-				div.cookieAcceptance, div.installApp {
-					display: none;
-				}
-				
-				body > div > div > div.message {
-					display: block;
-					margin: 1em;
-				}
-				
-				body > div > div > div.message button {
-					display: none;
-				}
-			</style>
-		</noscript>
-	<![endif]-->
-	
 	<noscript>
 		<link rel="stylesheet" type="text/css" href=".{{res.html "./styles/noscript.css"}}" integrity="{{sri.html "./styles/noscript.css"}}">
 	</noscript>
@@ -185,13 +132,12 @@
 	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/common.css"}}" integrity="{{sri.html "./styles/common.css"}}"><!--
 	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/language.css"}}" integrity="{{sri.html "./styles/language.css"}}"><!--
 	-->{{!-- "Orbital Dawn" (styles/accio.css) is linked last here too, so the eight error pages this template
-	          renders are the same wallet. They carry their own copy of the
-	          ground, the spinner and the whole message dialog in the inline
-	          <style> above, and nginx serves 404 and — during maintenance —
+	          renders are the same wallet. They load their own copy of the
+	          ground, the spinner and the whole message dialog from
+	          styles/error_page.css above, and nginx serves 404 and — during maintenance —
 	          503 from here, so without this line the theme stops at the app.
-	          The leading "." is upstream's convention in this file, and every
-	          link above it does the same: errors/ is one directory down, so
-	          "." . "./styles/accio.css" resolves to "../styles/accio.css". --}}<!--
+	          The leading "." on every link here: errors/ is one directory
+	          down, so "./styles/accio.css" is linked as "../styles/accio.css". --}}<!--
 	--><link rel="stylesheet" type="text/css" href=".{{res.html "./styles/accio.css"}}" integrity="{{sri.html "./styles/accio.css"}}"><!--
 
 	--><script src=".{{res.html "./scripts/error_globals.js"}}" integrity="{{sri.html "./scripts/error_globals.js"}}" type="application/javascript" charset="UTF-8"></script><!--

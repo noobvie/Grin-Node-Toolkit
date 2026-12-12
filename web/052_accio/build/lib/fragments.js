@@ -3,7 +3,7 @@
 // the catalogs, the copyright years, the address scheme. Each returns finished
 // text and escapes its own parts — that is why `raw` is allowed for them.
 //
-// ctx: { i18n, res, site, lang, year, server: { https, domain, onion, origin }, page, srcDir }
+// ctx: { i18n, res, site, lang, year, server: { https, domain, onion, origin }, page }
 //   lang  the build language — always en-US: language is switched client-side
 //         from scripts/languages.js, so one render serves every visitor
 //   page  the error page being rendered (errors/pages.json), else undefined
@@ -137,7 +137,7 @@ const F = {
     // The page's texts for scripts/error_boot.js, error_heading.js and
     // error_message.js, as the JSON of a <script type="application/json">
     // block: phpJson writes "/" as "\/" and "<" before "!--" or "script" as
-    // <, so no value can end or re-open the element. The maintenance page
+    // \u003c, so no value can end or re-open the element. The maintenance page
     // carries an app's wording beside a site's.
     page_text_json(ctx) {
         const p = ctx.page;

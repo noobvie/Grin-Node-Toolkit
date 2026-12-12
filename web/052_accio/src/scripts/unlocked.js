@@ -2760,8 +2760,8 @@ class Unlocked {
 				"</span>" +
 			"</button>");
 			
-			// Set button's background color to the wallet's color, as a style property: the Content Security Policy refuses a style attribute written in markup
-			button.css("background-color", wallet.getColor());
+			// Give the button the wallet's color as the --wallet-color custom property, set through the CSSOM: the Content Security Policy refuses a style attribute written in markup. The stylesheets decide how the color shows
+			button[0].style.setProperty("--wallet-color", wallet.getColor());
 			
 			// Check wallet's syncing status
 			switch(wallet.getSyncingStatus()) {

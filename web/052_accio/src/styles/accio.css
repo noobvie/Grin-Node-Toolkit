@@ -1,33 +1,27 @@
 @charset "UTF-8";
 
 /* ===========================================================================
- * ACCIO PATCH — "Orbital Dawn", the Accio theme.
+ * "Orbital Dawn", the Accio theme.
  *
- * This file is ADDED, not replaced: upstream has no counterpart. It is the
- * LAST stylesheet index.html links (see the ACCIO PATCH note beside that link),
- * so it wins on source order wherever it repeats an upstream selector at equal
- * specificity, and repeats the upstream selector VERBATIM wherever it needs to
- * beat a specific one. Nothing in vendor/styles/ is edited.
+ * One override sheet, the LAST stylesheet index.html and errors/_layout.html
+ * link: it wins on source order wherever it repeats a base selector at equal
+ * specificity, and repeats the base selector VERBATIM wherever it must beat a
+ * more specific one. The 21 base stylesheets keep upstream's look (a violet
+ * ground, violet chrome, near-white panels with near-black text); this sheet
+ * turns it into a dark theme, so it does not just swap hues: every
+ * `color: rgb(12, 12, 13)` the base sets on a panel is restated below. Miss
+ * one and it is black text on a navy panel.
  *
- * Why a single override sheet and not 14 patched stylesheets:
- *   `git log <PINNED_SHA>..upstream/master` is how we review upstream security
- *   fixes on a self-custodial wallet. Overlaying the vendored CSS would put
- *   4,800 lines of ours in the way of that diff forever, and every upstream
- *   touch to a colour would become a manual merge. Here, upstream CSS keeps
- *   flowing through untouched; only a SELECTOR RENAME upstream can break us,
- *   and that failure is loud — a violet control appears on screen.
+ * It stays a separate sheet, loaded last, now that the base sheets are ours
+ * too: folding it in would rewrite every colour-bearing base sheet for no
+ * change on screen. A base selector renamed without its twin here stops
+ * matching, so test/ui/ renders every screen and fails on low contrast,
+ * upstream violet or a light panel. Run it after any change to a stylesheet
+ * or to markup.
  *
- * What upstream looks like, so the size of the change is on the record:
- *   a violet gradient ground, violet chrome, and NEAR-WHITE content panels with
- *   near-black text. Orbital Dawn is a dark theme, so this sheet does not just
- *   swap hues — it flips the content panels dark, which is why every
- *   `color: rgb(12, 12, 13)` upstream sets on a panel is restated below. Miss
- *   one and it is black text on a navy panel.
- *
- * ⚠ RETUNING: edit the token block. Do not edit the rules under it — they are
- *   plumbing that maps upstream's 62 hardcoded colours onto ~20 tokens. A theme
- *   change is a token edit plus a rebuild; the build recomputes this file's SRI
- *   and bumps its cache version on its own (052_lib_build.sh, _acb_apply_patches).
+ * ⚠ RETUNING: edit the token block. The rules under it map the base sheets'
+ *   hardcoded colours onto ~20 tokens. The build recomputes this file's SRI
+ *   and version from its bytes.
  *
  * ⚠ NO url() IN THIS FILE. The standalone artefact inlines stylesheet assets by
  *   scanning for the double-quoted url("…") form only; a bare or single-quoted
@@ -60,7 +54,9 @@
 	/* Ink */
 	--acc-ink:        #F2EEE8;  /* warm white — primary text */
 	--acc-dim:        #A7A1B6;  /* labels, secondary */
-	--acc-faint:      #6E6884;  /* placeholders, disabled */
+	--acc-faint:      #6E6884;  /* disabled, inactive icons: no contrast floor */
+	--acc-hint:       #8C86A3;  /* placeholders, timestamps: 4.5:1 on every
+	                             * field ground up to --acc-surface-2 */
 
 	/* The light */
 	--acc-accent:     #FF9A5C;
@@ -84,6 +80,11 @@
 	--acc-danger-deep:#8E2B26;
 
 	--acc-pill:       999px;
+
+	/* The browser's own parts (scrollbars, a select's list, a date picker)
+	 * follow the page: without it they are drawn light on the navy panels. */
+	color-scheme: dark;
+	scrollbar-color: var(--acc-line) transparent;
 }
 
 
@@ -255,7 +256,7 @@ main > div > div > form > div > input:focus {
 }
 
 main > div > div > form > div > input::placeholder {
-	color: var(--acc-faint);
+	color: var(--acc-hint);
 }
 
 main > div > div > form > div > input::selection {
@@ -294,6 +295,14 @@ main > div > div > form > button.clicked, main > div > div > div.deleteAllWallet
 main > div > div > form > p.verifySource {
 	background-color: var(--acc-ok-fill);
 	color: var(--acc-ink);
+}
+
+/* Upstream marks this link's focus by fading it to 70%, which drops it under
+ * 4.5:1 on the green. An underline marks it at full contrast. */
+main > div > div > form > p.verifySource > a:focus {
+	opacity: 1;
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
 }
 
 /* Lock-screen node / listener dots. Semantic, and the only red on the page. */
@@ -389,6 +398,7 @@ main > div.unlocked > div > div > div.wallets > div > div.order {
 main > div.unlocked > div > div > div.wallets > div > div.new > button.clicked,
 main > div.unlocked > div > div > div.wallets > div > div.order > button.clicked {
 	background: var(--acc-accent-dim);
+	color: var(--acc-btn-ink);
 }
 
 main > div.unlocked > div > div > div.wallets > div > div.order > button.disabled {
@@ -398,11 +408,26 @@ main > div.unlocked > div > div > div.wallets > div > div.order > button.disable
 }
 
 /* Wallet rows. These are <button>s, but they are a LIST, not five primary
- * actions — so they take the quiet surface and leave the light to the CTAs. */
+ * actions — so they take the quiet surface and leave the light to the CTAs.
+ * Each wallet has a random colour of its own (Wallet.getRandomColor, any hue,
+ * stored in its record); unlocked.js hands it over as --wallet-color and the
+ * base sheet fills the row with it. Here it is a stripe instead: a filled row
+ * would put light ink on a random hue (as low as 3.7:1, and upstream violet
+ * among them). Where the browser can, the stripe is moved to one lightness, so
+ * a near-black wallet colour still reads on the surface; elsewhere it is the
+ * raw colour. */
 main > div.unlocked > div > div > div.wallets > div > div.list > button {
 	background: var(--acc-surface);
 	color: var(--acc-ink);
 	box-shadow: none;
+	border-left: 0.3em solid var(--wallet-color, var(--acc-line));
+}
+
+@supports (color: hsl(from red h s l)) {
+
+	main > div.unlocked > div > div > div.wallets > div > div.list > button {
+		border-left-color: hsl(from var(--wallet-color, #232845) h 70% 62%);
+	}
 }
 
 @media only screen and (any-hover: hover) {
@@ -717,7 +742,7 @@ main > div.unlocked > div > div > div.sections > div > div.log > div > div.messa
 }
 
 main > div.unlocked > div > div > div.sections > div > div.log > div > div.messages > p > span.timestamp {
-	color: var(--acc-faint);
+	color: var(--acc-hint);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -821,7 +846,7 @@ aside.message > div > div > p > span.text span.input > input:focus {
 }
 
 aside.message > div > div > p > span.text span.input > input::placeholder {
-	color: var(--acc-faint);
+	color: var(--acc-hint);
 }
 
 aside.message > div > div > p > span.text span.radio input[type="radio"] {
@@ -865,6 +890,7 @@ aside.message > div > div > p > span.text *::selection {
 
 aside.message > div > div > div > button:focus, aside.message > div > div > div > button.focus {
 	background: var(--acc-btn-hi);
+	color: var(--acc-btn-ink);
 	border: 0.15em solid transparent;
 	box-shadow: var(--acc-ring);
 }
@@ -1001,4 +1027,87 @@ main > div.language > div > button.clicked {
 	background: var(--acc-surface);
 	color: var(--acc-accent);
 	box-shadow: none;
+}
+
+/* ── Rules no single upstream selector carries ───────────────────────────
+ * Found by rendering the screens, not by matching upstream's colour rules:
+ * each was invisible on upstream's white panels and shows on navy. */
+
+/* Every field that names no placeholder colour of its own gets the browser's
+ * default grey (#757575), 3.7:1 here. Firefox also fades it to 54%. */
+input::placeholder, textarea::placeholder {
+	color: var(--acc-hint);
+	opacity: 1;
+}
+
+/* A section row hidden with `visibility: hidden; height: 0` still paints a
+ * button's label: common.css makes every `button > span` visible again (for
+ * the loading dots), so the label of the hidden "Default Base Fee" button
+ * lay over the "Send as file" row. White on a white panel upstream; dark ink
+ * on navy here. */
+main > div.unlocked > div > div > div.sections > div > div > div > div.hide button > span {
+	visibility: hidden;
+}
+
+/* ── Ours, no upstream counterpart ───────────────────────────────────────── */
+
+/* The beta badge (index.html, first child of main). Warning colour, not the
+ * accent: it is a caution, not an action. It ignores the pointer, so it never
+ * takes a click meant for the wallet under it, and it wraps rather than cut
+ * "small amounts" off on a narrow screen. The Language control holds the
+ * same strip on the right, hence the width cap. */
+main > p.experimental {
+	position: fixed;
+	top: 0.55em;
+	top: calc(var(--safe-area-inset-top, 0px) + 0.55em);
+	left: 0.75em;
+	left: calc(var(--safe-area-inset-left, 0px) + 0.75em);
+	z-index: 2;
+	max-width: calc(100vw - 11em);
+	margin: 0;
+	padding: 0.15em 0.75em;
+	border: 1px solid var(--acc-warn);
+	border-radius: 0.8em;
+	background: var(--acc-space);
+	color: var(--acc-warn);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.3;
+	pointer-events: none;
+}
+
+/* An installed app drawn into the title bar keeps the window controls clear. */
+@media only screen and (display-mode: window-controls-overlay) {
+
+	main > p.experimental {
+		top: calc(env(titlebar-area-y, 0px) + 0.55em);
+		left: calc(env(titlebar-area-x, 0px) + 0.75em);
+	}
+}
+
+/* Narrow screens: the Language control keeps its icon and arrow and drops the
+ * word from view (still its accessible name), so the badge has the strip. */
+@media only screen and (max-width: 500px) {
+
+	main > p.experimental {
+		max-width: calc(100vw - 8.5rem);
+	}
+
+	main > div.language > div > button > span > span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+/* The privacy-policy links (About, the cookie notice). */
+main > div.unlocked > div > div > div.sections > div > div.about > div > div.privacy > p > a,
+section.cookieAcceptance > div > p > a {
+	color: var(--acc-accent);
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
 }

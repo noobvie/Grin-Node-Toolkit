@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
-> **Covers code as of:** 2026-12-11 (P11 review of the owned tree, the P11b CSP inline-code move, then the P11c key-store fix; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; never on a VPS
-> **Product code last changed:** 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
+> **Covers code as of:** 2026-12-12 (P11 review of the owned tree, the P11b CSP inline-code move, the P11c key-store fix, then the P12 UI pass; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; A-33's FIXED text checked by P12 on 2026-12-12 (the links rendered at three widths, the standalone `data:` link opened in local headless Chromium only); never on a VPS
+> **Product code last changed:** 2026-12-12 — `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -124,7 +124,7 @@ storage-format migration of wallet cryptography and needed its own part (**P11c,
 finally closing: A-12, which R8 called "the single highest-value piece of unwritten work in the
 product", is built, and A-11's subject no longer exists. **Running total after P11c: 23 fixed, 1 closed,
 7 open or accepted** (A-9, A-10, A-13, A-14, A-25, A-29, A-32), and two informational (A-15;
-A-33, open).
+A-33, fixed by P12 on 2026-12-12).
 
 **Nothing here changes the custody story.** The gateway holds no key, no seed and no balance,
 and no finding in this audit put one there. The money risk in A-1 is redirection of an *inbound*
@@ -1173,7 +1173,7 @@ Three gaps, all closed in `src/privacy_policy.txt` and the cookie banner:
   local storage, and the banner and the policy now say "one cookie" (`accio_session`, the
   gateway's).
 
-### A-32 · LOW · Five unversioned files are served with the immutable asset policy · **OPEN (→ P12)**
+### A-32 · LOW · Five unversioned files are served with the immutable asset policy · **OPEN (→ P12b)**
 
 The asset `location` regex gives every matching file `max-age=63072000, immutable`. Five
 published files carry no content version in their URL (`site.json` `"versioned": false`):
@@ -1182,11 +1182,17 @@ licence. A change to one of them reaches returning visitors only when their cach
 evicts it. This is a staleness bug more than a security one, except that a security fix in one
 of those five files would not arrive. Fix: version their URLs, or exempt them by name.
 
-### A-33 · INFO · `privacy_policy.txt` is published but no page links to it · **OPEN (→ P12)**
+### A-33 · INFO · `privacy_policy.txt` is published but no page links to it · **FIXED (2026-12-12, P12)**
 
 A-14's and A-31's disclosures are only as real as their reach. The file ships at
 `/privacy_policy.txt`, but nothing in the wallet's UI links to it. Link it from About and from the
 cookie notice.
+
+**Fixed:** About has a *Privacy* section with a *Privacy policy* link, and the cookie notice ends
+with the same link (`index.html`; two keys in each translated catalog). Both open the file in a
+new tab (`target="_blank" rel="noopener noreferrer"`). In the standalone page the build inlines
+the file as a `data:text/plain` URL, which Chromium opens; Firefox and Safari are in acceptance
+item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots`).
 
 ---
 
@@ -1285,9 +1291,13 @@ cookie notice.
    report, the workers' consoles included. Also force a loading error (block one script in the
    developer tools' network panel and reload): the "Loading Error" message must appear, which is
    the capture-phase listener working in that engine. Golden drives neither screen that sets a
-   style at run time, so check both here, in Chromium too: the wallet list (each wallet's button in
-   its own colour) and the Log section, whose entries carry the listener and node URLs as raw-data
-   arguments (`listener.js`, `node.js`; they break anywhere), with no `style-src` report.
+   style at run time, so check both here, in Chromium too: the wallet list (each wallet's button with a
+   stripe in its own colour, set as the `--wallet-color` custom property; `test/ui/` renders it in
+   Chromium and fails on no report) and the Log section, whose entries carry the listener and node URLs as raw-data
+   arguments (`listener.js`, `node.js`; they break anywhere), with no `style-src` report. In Firefox
+   and Safari also open About and the cookie notice and follow the privacy-policy link (A-33), in the
+   hosted site and in the standalone page, where it is a `data:text/plain` URL (Chromium opens it in
+   a new tab, tested 2026-12-12).
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's

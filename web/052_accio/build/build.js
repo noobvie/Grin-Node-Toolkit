@@ -117,7 +117,7 @@ function render(o, outDir, isStandalone) {
     const lang = i18nLib.DEFAULT_LANGUAGE;
     const origin = "http" + (o.https ? "s" : "") + "://" + php.rawurlencode(o.domain);
     const server = { https: o.https, domain: o.domain, onion: o.onion, origin };
-    const ctxBase = { i18n, res, site, lang, year: o.year, server, srcDir: o.src };
+    const ctxBase = { i18n, res, site, lang, year: o.year, server };
 
     const resolve = (ctx) => (source, arg) => {
         switch (source) {

@@ -35,59 +35,6 @@
 	
 	<link rel="stylesheet" type="text/css" href="{{res.html "./styles/boot.css"}}" integrity="{{sri.html "./styles/boot.css"}}" data-loading-check="error load">
 	
-	<!--[if lt IE 8]>
-		<style>
-		
-			div.loading {
-				display: none;
-			}
-			
-			aside.message {
-				overflow: hidden;
-			}
-			
-			aside.message > div > div {
-				margin-top: 10%;
-			}
-			
-			aside.message.noScriptShow, aside.message.errorShow {
-				display: block;
-			}
-			
-			button {
-				visibility: hidden;
-			}
-		</style>
-	<![endif]-->
-	
-	<!--[if lte IE 8]>
-		<noscript>
-			<style>
-			
-				body {
-					background: white;
-				}
-				
-				body > div > div > div {
-					display: none;
-				}
-				
-				div.cookieAcceptance, div.installApp {
-					display: none;
-				}
-				
-				body > div > div > div.message {
-					display: block;
-					margin: 1em;
-				}
-				
-				body > div > div > div.message button {
-					display: none;
-				}
-			</style>
-		</noscript>
-	<![endif]-->
-	
 	<noscript>
 		<link rel="stylesheet" type="text/css" href="{{res.html "./styles/noscript.css"}}" integrity="{{sri.html "./styles/noscript.css"}}">
 	</noscript>
@@ -116,6 +63,7 @@
 	--><div><!--
 		--><div><!--
 			--><main><!--
+				--><p class="experimental translatable" data-text="{{dt.html "Experimental: use small amounts only"}}">{{t.html "Experimental: use small amounts only"}}</p><!--
 				--><div class="language normalTransitionSpeed hide"><!--
 					--><div><!--
 						--><select tabindex="-1"><!--
@@ -900,6 +848,10 @@
 
 								To restore it: one <h3> and one <div class="donate"> holding a single
 								<li> with the operator's own Grin address. --}}<!--
+											--><h3 class="translatable" data-text="{{dt.html "Privacy"}}">{{t.html "Privacy"}}</h3><!--
+											--><div class="privacy"><!--
+												--><p><a href="{{res.html "./privacy_policy.txt"}}" target="_blank" rel="noopener noreferrer"><span class="translatable" data-text="{{dt.html "Privacy policy"}}">{{t.html "Privacy policy"}}</span></a></p><!--
+											--></div><!--
 											--><h3 class="translatable" data-text="{{dt.html "Copyright"}}">{{t.html "Copyright"}}</h3><!--
 											--><div><!--
 											
@@ -1027,7 +979,7 @@
 			--><section class="cookieAcceptance hide noFocus"><!--
 				--><div class="cookieAcceptance"><!--
 					--><span></span><!--
-					--><p class="translatable" data-text="{{dt.html "This site sets one cookie and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses. Your choice of language and clicking OK are remembered in this browser's local storage, not in a cookie."}}">{{t.html "This site sets one cookie and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses. Your choice of language and clicking OK are remembered in this browser's local storage, not in a cookie."}}</p><!--
+					--><p><span class="translatable" data-text="{{dt.html "This site sets one cookie and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses. Your choice of language and clicking OK are remembered in this browser's local storage, not in a cookie."}}">{{t.html "This site sets one cookie and no others: accio_session lets the payment gateway recognize this browser as the owner of its wallets' receiving addresses. Your choice of language and clicking OK are remembered in this browser's local storage, not in a cookie."}}</span> <a href="{{res.html "./privacy_policy.txt"}}" target="_blank" rel="noopener noreferrer"><span class="translatable" data-text="{{dt.html "Privacy policy"}}">{{t.html "Privacy policy"}}</span></a></p><!--
 					--><button><!--
 						--><span class="translatable" data-text="{{dt.html "OK"}}">{{t.html "OK"}}</span><!--
 					--></button><!--
@@ -1073,13 +1025,10 @@
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/install_app.css"}}" integrity="{{sri.html "./styles/install_app.css"}}" data-loading-check="error load"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/cookie_acceptance.css"}}" integrity="{{sri.html "./styles/cookie_acceptance.css"}}" data-loading-check="error load"><!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/language.css"}}" integrity="{{sri.html "./styles/language.css"}}" data-loading-check="error load"><!--
-	-->{{!-- ACCIO PATCH — "Orbital Dawn", the Accio theme, added as the LAST
-	          stylesheet on the page. Order is the whole mechanism: it repeats
-	          upstream selectors verbatim and wins on source order, so nothing
-	          in styles/ is edited and `git log <PINNED_SHA>..upstream/master`
-	          stays readable. It MUST stay last — moved above any of the links
-	          over it and the theme silently half-applies. See
-	          styles/accio.css and patches/README.md. --}}<!--
+	-->{{!-- "Orbital Dawn", the Accio theme, the LAST stylesheet on the page.
+	          Order is the whole mechanism: it repeats base selectors and wins on
+	          source order. Moved above any of the links over it, the theme
+	          silently half-applies. See styles/accio.css. --}}<!--
 	--><link rel="stylesheet" type="text/css" href="{{res.html "./styles/accio.css"}}" integrity="{{sri.html "./styles/accio.css"}}" data-loading-check="error load"><!--
 
 	--><script src="{{res.html "./scripts/boot_globals.js"}}" integrity="{{sri.html "./scripts/boot_globals.js"}}" type="application/javascript" charset="UTF-8" data-loading-check="error"></script><!--

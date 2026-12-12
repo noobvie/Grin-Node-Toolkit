@@ -349,34 +349,34 @@ function showError() {
 		// Check if a loading error occurred
 		if(loadingErrorOccurred === true) {
 		
-								
-				// Set header message
-				var headerMessage = "{{t.js "Loading Error"}}";
+			
+			// Set header message
+			var headerMessage = "{{t.js "Loading Error"}}";
+			
+			// Set header text
+			var headerText = "{{dt.js "Loading Error"}}";
+			
+			// Check if is an app
+			if(isApp() === true) {
+			
+				// Set text message
+				var textMessage = "{{t.js "Failed to load resources. Restart this app to try again."}}";
 				
-				// Set header text
-				var headerText = "{{dt.js "Loading Error"}}";
+				// Set text text
+				var textText = "{{dt.js "Failed to load resources. Restart this app to try again."}}";
+			}
+			
+			// Otherwise
+			else {
+			
+				// Set text message
+				var textMessage = "{{t.js "Failed to load resources. Refresh this site to try again."}}";
 				
-				// Check if is an app
-				if(isApp() === true) {
-				
-					// Set text message
-					var textMessage = "{{t.js "Failed to load resources. Restart this app to try again."}}";
-					
-					// Set text text
-					var textText = "{{dt.js "Failed to load resources. Restart this app to try again."}}";
-				}
-				
-				// Otherwise
-				else {
-				
-					// Set text message
-					var textMessage = "{{t.js "Failed to load resources. Refresh this site to try again."}}";
-					
-					// Set text text
-					var textText = "{{dt.js "Failed to load resources. Refresh this site to try again."}}";
-				}
-				
-							}
+				// Set text text
+				var textText = "{{dt.js "Failed to load resources. Refresh this site to try again."}}";
+			}
+			
+		}
 	
 		// Otherwise check if a script error occurred
 		else if(scriptErrorOccurred === true) {

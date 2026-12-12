@@ -446,6 +446,7 @@ main > div.unlocked > div > div > div.wallets > div > div.list > button {
 	padding: 0 0.4em;
 	border: none;
 	border-radius: 0.2em;
+	background-color: var(--wallet-color);
 	font-size: 16pt;
 	visibility: visible;
 	opacity: 1;

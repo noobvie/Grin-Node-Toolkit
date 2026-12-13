@@ -25,6 +25,7 @@ classes. For mainnet and testnet it records:
 | Slatepack | plain armour encode/decode round trip; the encrypted form (a known upstream gap, see below) |
 | Coinbase | the mining API's `build_coinbase` answer, rebuilt as `Wallet.buildCoinbase` does: reward, key id, and the output and kernel serialized at `Api.COINBASE_SLATE_VERSION` (V2) — the one caller left of the V2 serialize arms |
 | Key store | probe 10 `keystore`, on the records in `fixtures/keystore_v1_<net>.json` (see *The key-store fixture*): each version-1 record opens to its seed, 25th word and address (`v1_open`); `encryptSeedAndBip39Salt` with two IVs gives fixed bytes and leaves the wallet's fields in memory unchanged (`v2_encrypt`); a version-2 record opens to what the version-1 one did (`v2_open`); the migration's record, re-opened, and a second migration that does nothing (`migrate`); four malformed shapes refused with "Invalid wallet.", an absent version read as version 1, an encrypt given one IV for both refused (`reject`) |
+| Nostr rail | probe 11 `nostr`, with `Date.now` and `Math.random` pinned inside the probe: the npubs of seeds A and B under this network's label and the other's; one gift wrap of the interop S1 and what it opens to; the verdict of each inbound case on a rail with no relays and a stubbed listener (a payment, the same wrap twice, rumor author ≠ seal signer, kind 1, two armours, mode 1, 25 h old, a string `created_at`, not for us, our own, an S2 with no send, from the wrong key, held before the dialog binds, consumed once, held while a file is picked then discarded or delivered); the lock order when a payment arrives while a send waits for its reply; 500 wraps against the unwrap budget; the limit per sender; and `stop()` zeroing the key |
 | Interop | Accio builds an S1 to seed A; **grin-wallet v5.5.0** holding seed A answered it once (`fixtures/interop/`); Accio must read that foreign S2 and finalize it |
 
 Randomness (offsets, nonces, slate ids) comes from `crypto.getRandomValues`. `run.js` pins it to
@@ -33,8 +34,11 @@ or removing a random draw elsewhere cannot shift a probe's values.
 
 Some values are also checked against the outside world, not only against the last recording
 (`fixtures/external.json` + the hard checks in `run.js`): seed A's slatepack address must equal
-grin-wallet's, the S1 must re-serialise identically, the plain slatepack must round-trip, and
-the foreign S2 must finalize with a receiver signature. `--write` refuses to record fixtures
+grin-wallet's, the four npubs (seeds A and B, both labels) must equal those `nostr_identity.js` computes
+without Accio's code (see *The Nostr identity*), the S1 must re-serialise identically, the plain slatepack must round-trip, and
+the foreign S2 must finalize with a receiver signature, and probe 11's pipeline must give the
+verdicts its design names (a payment dispatched once, a forged seal refused, a reply consumed once,
+the budget at 120, the key zeroed by `stop()`, no deadlock on the wallet lock). `--write` refuses to record fixtures
 that fail any of these.
 
 The seeds are the published BIP-39 test vectors (`abandon ×23 art`, `legal winner … title`).
@@ -55,11 +59,19 @@ node run.js --site <standalone .html file>   # standalone build, opened as file:
 
 Exit 0 = GREEN, 1 = a value changed (each difference is printed by key), 2 = could not run.
 One run takes about six minutes (the keystore phase drives the screens). On the Windows dev box
-at most two runs at once: four in parallel ended with "Inspected target navigated or closed".
+at most two runs at once: four in parallel ended with "Inspected target navigated or closed". A
+single run ended that way once too (2026-12-12, during boot, before any probe); the same build
+was GREEN before and after, so re-run once before suspecting a change.
 The browser can only reach 127.0.0.1: every other host fails to resolve. The run prints which
 hosts the page tried anyway, and fails if that list holds anything but the site's own onion
 (`SNAP_ONION` in `oracle/inputs.env`; the page fetches it to detect Tor). A fresh profile must ask
-no third party on its own: prices, for one, stay off until the user turns them on.
+no third party on its own: prices, for one, stay off until the user turns them on. A WebSocket
+counts as a request: Chromium reports a `wss://` handshake only as `Network.webSocketCreated`, never
+as `requestWillBeSent`, so the harness reads both, and prints every socket the page opened. A socket
+opened inside a worker is not seen (the harness attaches to the page only). The keystore phase,
+whose wallets are unlocked, holds sockets to the same rule: the only one allowed is the wallet's own
+listener (`ws://127.0.0.1/listen` hosted, `wss://<SNAP_DOMAIN>/listen` standalone), so a rail that
+started at unlock without its setting would fail the run.
 
 The hosted run serves the **production** security headers. X-Content-Type-Options, COOP, COEP and
 the Content-Security-Policy are read from the `<< 'HDRS'` heredoc in
@@ -161,6 +173,7 @@ the oracle does not move on 1 January.
 | 2026-12-10 | Node build, content versions | the inline code moved out of the pages, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src` (D43), and 190 → 203 published. 13 files added, each explained by `D:/tmp/accio_p11b_tools/p11b_moves.js` (a scratch tool, run against a snapshot of `a3b6dab`): `scripts/boot.js`, `boot_loading_text.js`, `boot_globals.js`, `styles/boot.css` are the four blocks of `index.html`, dedented (`boot.css`'s five image URLs gain a `.` to resolve from `styles/`); `scripts/error_boot.js`, `error_heading.js`, `error_message.js`, `error_globals.js`, `error_maintenance.js`, `styles/error_page.css`, `error_page_overrides.css`, `noscript.css` are the error pages' blocks, dedented and identical in each page, the per-language text switches becoming lookups in a `<script type="application/json" class="pageText">` block (`errors_equiv.js`: 224 page × language × app/site cases, 0 differ); `scripts/loading_check.js` is new, the capture-phase listener that replaces the handlers. 15 entries changed: `language.js`, `unlocked.js` and `common.css` equal to their new `src/` bytes (the two run-time `style=` attributes, now a class and a CSSOM write); `index.html` and the 8 error pages identical once versions and SRI are normalised and each moved block is read as its tag (`index.html`: the 125 elements that carried `onerror` / `onload` carry `data-loading-check`, same elements, events and order, `handler_groups.js`); the slate, output and service workers identical but for the 13 new FILES-table entries and the template versions. `errors/_maintenance.html` (build-only, never published) is deleted. The files the error pages load are cached like the two error pages the service worker caches (golden's new precache check fails on the snapshot before that, 13 problems). Standalone `f4c0e375…`, explained by `p11b_standalone.js`: one more inline script (`loading_check.js`), the moved blocks dedented, the FILES tables + 13 entries, the same three source edits, and `boot.css`'s five image URLs now inlined as `data:` URIs: the old page left them relative (`url("./images/logo_small.svg")` ×4, `logo_big.svg` ×1), which resolves to nothing beside a standalone file. A mutation of one byte in each kind of file makes each tool fail. No fixture moved but the one added, below; golden GREEN on both under the tightened policy, 0 violations in the page, the workers, the service worker and the 10 error pages (P11b) |
 | 2026-12-11 | Node build, content versions | the A-24 key-store fix: the 25th word gets its own IV and the wallet record a format version (`scripts/wallet.js`, `wallets.js` only). Still 203 published, none added or removed. 16 entries moved, each explained by `D:/tmp/accio_p11c/p11c_moves.js` (a scratch tool, run against a snapshot of `c06b8f3`): `wallet.js` and `wallets.js` equal to their new `src/` bytes; `index.html`, the 8 error pages, `boot_globals.js`, `error_globals.js` and the slate, output and service workers identical once versions, SRI hashes and checksums are normalised. The tool no longer takes a normalised value on trust: in each build every FILES table is identical, every `Checksum` is the sha512 of the file it names and every `?N` is its path's `Version` (164 checksums, 520 cache-busters). Standalone `10a9e42b…`: the two scripts inlined once each, old text gone, the rest byte-equal (nothing in the standalone page is normalised: its versions are 0, its checksums null). A mutation of one byte in each kind of file, including inside a checksum and a cache-buster, makes the tool fail (16 of 16). Fixtures moved, see below; golden GREEN on both, with the new keystore phase (P11c) |
 | 2026-12-12 | Node build, content versions | the UI pass (P12): theme fixes in `styles/accio.css` and `unlocked.css`, the wallet colour handed to the stylesheets as `--wallet-color` (`scripts/unlocked.js`), the experimental badge and the privacy-policy links (`index.html`, three keys in each of the five translated catalogs), the IE conditional-comment `<style>` blocks deleted (`index.html`, `errors/_layout.html`), a whitespace-only re-indent in `scripts/boot.js`, an unused build input and a comment in `build/`. Still 203 published, none added or removed. 19 entries moved, each explained (scratch: `D:/tmp/accio_p12/`; the per-build half by R11c's `D:/tmp/accio_r11c/r11c_moves.js`): in each build every FILES table identical, 164 checksums and content versions, 19 template versions, 521 cache-busters and 227 `integrity` values re-derived; `boot_globals.js`, `error_globals.js` and the slate, output and service workers equal once those are normalised; `accio.css` and `unlocked.js` equal to their `src/` bytes; `unlocked.css` one line added; `boot.js` identical with whitespace ignored (acorn tokens identical); the 8 error pages 53 lines removed each (the IE blocks) and nothing else; `index.html` those blocks, the badge, the Privacy section and the cookie notice's link; `languages.js` the three new keys in each translated catalog, every other key, value and order unchanged. Standalone `ed2d7a58…`, the same bytes from two builds. No fixture moved; golden GREEN on both |
+| 2026-12-12 | Node build, content versions | the Nostr rail's core (P13-1): `scripts/nostr-tools-2.26.1.js`, `nostr_protocol.js`, `nostr_rail.js` and `nostr-tools license.txt` added, so 203 → 207 published, none removed. 14 entries moved, each explained by `D:/tmp/accio_p13_1/p13_1_moves.js` (R11c's per-build checks reused, the move rules new; run against a snapshot of the untouched `src/` at `80decb1`): in each build every FILES table identical, 168 checksums and content versions, 19 template versions, 524 cache-busters and 230 `integrity` values re-derived; the four new files equal to their `src/` bytes; the FILES table the old one with the four entries inserted (the scripts after `interaction.js`, the licence after jsQR's) and nothing else; `index.html` the three `<script>` tags inserted after `interaction.js`'s; `boot_globals.js` the `nostr-tools` attribution inserted after normalize.css's; the 8 error pages, `error_globals.js` and the slate, output and service workers equal once FILES / `?N` / SRI are normalised. Standalone `0e04ca61…`: taking out the three inlined scripts (once each), the four entries from each of its 3 FILES tables and the attribution leaves the old page byte for byte; the same bytes from two builds. A mutation of one byte in each kind of file makes the tool fail (14 of 14, with the manifest re-made from each mutated tree, so the move rules catch it and not a stale manifest). One fixture key added, below; golden GREEN ×4 (hosted and standalone, twice), 0 CSP violations with the bundle loaded |
 
 The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
 overlay; that tree became `src/` the same day.
@@ -172,7 +185,24 @@ overlay; that tree became `src/` the same day.
 | 2026-12-03 | first recording, on the untouched tree (P2) |
 | 2026-12-06 | the compact slate format was deleted (P8b), so the three keys that pinned it went: `proof_address_compact`, `proof_address_uncompact_mqs_flag`, and `parse.lengths.mqs` (52). Two keys came in, each recorded on the **untouched** tree first and unchanged by the deletion: `proof_address_v4` (the 52-char rejection restated for V4) and `coinbase` (probe 9). No other key moved, byte for byte, on either network |
 | 2026-12-10 | one key added, `proof_address_v4.read_back_json` (the V4 slate as JSON: `raddr` / `saddr` in hex, read back to slatepack addresses), recorded on the **untouched** tree first and unchanged by the inline-code move. No other key moved, byte for byte, on either network (P11b) |
+| 2026-12-12 | one key added, `nostr` (probe 11), on both networks (P13-1). It cannot be recorded on the untouched tree: the rail is new. Its outside value is the four npubs in `external.json` (`nostr_npub_seed_a`, `nostr_npub_seed_b` per network, added keys only), from `nostr_identity.js`; its other values are held by the hard checks in `run.js` and by four mutations of `nostr_rail.js`, each RED (the network labels swapped, the wrap marked seen only after a microtask, the payment's dispatch awaited, the budget removed). No other key moved, byte for byte, on either network |
 | 2026-12-11 | one key added, `keystore` (probe 10), on the new fixture `keystore_v1_<net>.json` (see *The key-store fixture*). Its `v1_open` half was recorded on the **untouched** tree first (`c06b8f3`) and did not move with the A-24 fix; `v2_encrypt`, `v2_open`, `migrate` and `reject` exist only from the fix on, recorded with it. No other key moved, byte for byte, on either network (P11c) |
+
+## The Nostr identity
+
+`nostr_identity.js` recomputes the npubs probe 11 records, loading none of Accio's code: its own
+keychain (HMAC-SHA512 keyed `IamVoldemort`, non-hardened BIP-32 children), BLAKE2b (RFC 7693,
+keyed, checked against the RFC's and the reference implementation's vectors) and bech32, and Node's
+`crypto` for secp256k1 and Ed25519. The key is the child at `m/0/3/0`, hashed with BLAKE2b-256 keyed
+`Accio Nostr identity v1 mainnet|testnet`; the npub is the bech32 of its x-only public key. Its
+positive control: the same code gives seed A's slatepack address at `m/0/1/0`, which must equal
+the one grin-wallet printed into `external.json`, and seed A's master key must equal the recorded
+`xprv_a`.
+
+```bash
+node nostr_identity.js         # the four npubs and the control values, as JSON
+node nostr_identity.js check   # compared with external.json and the fixtures; exit 1 on a difference
+```
 
 ## The key-store fixture
 

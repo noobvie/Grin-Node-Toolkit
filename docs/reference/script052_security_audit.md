@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
 > **Covers code as of:** 2026-12-12 (P11 review of the owned tree, the P11b CSP inline-code move, the P11c key-store fix, the P12 UI pass, then P12b's A-32 and A-12 standalone work, uncommitted; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; A-33's FIXED text checked by P12 on 2026-12-12 (the links rendered at three widths, the standalone `data:` link opened in local headless Chromium only); A-32 and A-12's standalone half checked by P12b on 2026-12-12 against the working tree on top of `385c988` (a rendered-config diff and a location simulator for A-32, no real nginx; WSL controls for A-12); never on a VPS
-> **Product code last changed:** 2026-12-12 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh` (A-32; A-12 covers `/standalone.html`); the same day, `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
+> **Product code last changed:** 2026-12-12 — the Nostr rail's core in `web/052_accio/src/scripts/` (`nostr_protocol.js`, `nostr_rail.js`, the vendored `nostr-tools-2.26.1.js`), loaded but started by nothing, and **not yet reviewed by an audit pass** (see *Third-party libraries in the wallet*); earlier the same day, `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh` (A-32; A-12 covers `/standalone.html`); the same day, `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -62,6 +62,7 @@ A-24, and the acceptance session gains item 13.
 | **systemd unit** | written, never started | 🔍 audited — 1 hardening finding, fixed |
 | **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is covered by **P12b** (`accio_verify_standalone` + its own off-box hash) |
 | **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 7 fixed, 1 accepted, 1 open, 1 informational (A-24 fixed by **P11c**, 2026-12-11: a separate IV for the 25th word, version-1 records migrated at unlock; A-32 fixed by **P12b**, 2026-12-12) |
+| **Nostr rail** `src/scripts/nostr_{protocol,rail}.js` + `nostr-tools` 2.26.1 | core built 2026-12-12, no caller, never run against a relay | ⏳ **not reviewed yet**: its review follows the part that wires it into the page. The library's provenance is under *Third-party libraries in the wallet* |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
 | **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
@@ -1413,6 +1414,25 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
     both). A record with no `EncryptionVersion` key, or `1`, is a migration that keeps failing,
     and A-24 is not fixed for that wallet. Records of the other network migrate at their own
     network's unlock.
+
+## Third-party libraries in the wallet
+
+Upstream's own libraries (jQuery, bignumber.js, js-base64, jsQR, JSONBigNumber, bech32, the
+hash and WASM modules) came with the tree and are described in
+`web/052_accio/docs/upstream-third-party-libraries.txt.reference`. One has been added since:
+
+**`nostr-tools` 2.26.1** — `src/scripts/nostr-tools-2.26.1.js`, for the Nostr rail (NIP-44 v2
+encryption, NIP-59 gift wraps, Schnorr signatures, bech32 `npub`s).
+
+| | |
+|---|---|
+| Source | `lib/nostr.bundle.js` from the npm tarball `nostr-tools-2.26.1.tgz` ([nbd-wtf/nostr-tools](https://github.com/nbd-wtf/nostr-tools)), copied byte for byte; the tarball and the six it bundles (`@noble/curves`, `@noble/hashes`, `@noble/ciphers`, `@scure/base`, `@scure/bip32`, `@scure/bip39`) each matched the registry's `integrity` (values in `web/052_accio/PROVENANCE.md`) |
+| Pinned by | the file name; sha256 `e90f7f4d72b7ae8e165c131f232b35d79b6e42804fbbe59495e78e60263b83c6` and the size in `build/test/nostr_vectors.test.js`; SRI in every page that loads it; the golden oracle |
+| Licence | The Unlicense; MIT for the bundled libraries, every text in `src/scripts/nostr-tools license.txt`, linked from About |
+| What it sees | the Nostr key of each unlocked wallet (derived from the seed, never the seed or any Grin key) and the slatepacks the rail sends or receives |
+| What it is never given | the seed, the extended private key, the password, a socket: the relay client is Accio's own (`NostrRelay`); the library's `SimplePool` / `Relay` are never called |
+| Checked here | no `eval` or `Function` in the file; loading it opens no socket and calls no `fetch`; its NIP-44 output against the published vectors and the NIP-59 worked example (`build/test/nostr_vectors.test.js`); 0 CSP violations under the production policy with it loaded (golden) |
+| Not checked | its 255 KB were not read line by line. A compromised release is answered by the pin (a new version is a new file, a new provenance row and a new test value) and by the quarterly read of its releases (`PROVENANCE.md`) |
 
 ## What this audit did NOT cover
 

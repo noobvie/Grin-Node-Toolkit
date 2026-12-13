@@ -345,11 +345,21 @@ const DIAG_EXPR = `(() => {
 
 // A browser context with one blank tab, attached, its CSP and exception
 // detectors on. Every listener filters on the tab's session.
+//
+// Outbound hosts (tab.external) come from two events: Chromium reports a
+// fetch, an XHR or a navigation as Network.requestWillBeSent, but a WebSocket
+// handshake only as Network.webSocketCreated, so a page that opens a wss://
+// socket is seen by the second alone. tab.sockets keeps every socket URL,
+// 127.0.0.1 included, for the run's printout. Only this page's own session
+// is attached: a socket opened inside a worker is not seen here.
 async function openTab(cdp, shims) {
 	const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
 	const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
 	const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-	const tab = { browserContextId, targetId, sessionId, external: new Set(), exceptions: [], csp: new Set() };
+	const tab = { browserContextId, targetId, sessionId, external: new Set(), sockets: new Set(), exceptions: [], csp: new Set() };
+	const outbound = (url) => {
+		try { const u = new URL(url); if (!['127.0.0.1', ''].includes(u.hostname) && /^https?:|^wss?:/.test(u.protocol)) tab.external.add(u.hostname); } catch { /* data: etc */ }
+	};
 	cdp.on((m) => {
 		if (m.sessionId !== sessionId) return;
 		if (m.method === 'Audits.issueAdded' && m.params.issue.code === 'ContentSecurityPolicyIssue') {
@@ -358,7 +368,10 @@ async function openTab(cdp, shims) {
 			tab.csp.add(`${d.violatedDirective || '?'} (${d.contentSecurityPolicyViolationType || '?'}) ${d.blockedURL || ''}${at}`.replace(/ +/g, ' '));
 		}
 		if (m.method === 'Network.requestWillBeSent') {
-			try { const u = new URL(m.params.request.url); if (!['127.0.0.1', ''].includes(u.hostname) && /^https?:|^wss?:/.test(u.protocol)) tab.external.add(u.hostname); } catch { /* data: etc */ }
+			outbound(m.params.request.url);
+		} else if (m.method === 'Network.webSocketCreated') {
+			tab.sockets.add(m.params.url);
+			outbound(m.params.url);
 		} else if (m.method === 'Runtime.exceptionThrown') {
 			tab.exceptions.push((m.params.exceptionDetails.exception && m.params.exceptionDetails.exception.description || m.params.exceptionDetails.text || '').split('\n')[0]);
 		}
@@ -435,7 +448,7 @@ async function probeNet(cdp, baseUrl, net, probesSrc, missesOf, server) {
 	await readShim(cdp, tab);
 	await drainReports(server, tab);
 	await closeTab(cdp, tab);
-	return { values: res.result.value, external: [...external].sort(), exceptions, csp: [...csp].sort(), bootMs: Date.now() - t0 };
+	return { values: res.result.value, external: [...external].sort(), sockets: [...tab.sockets].sort(), exceptions, csp: [...csp].sort(), bootMs: Date.now() - t0 };
 }
 
 // What an error page must have done once loaded: its scripts ran to the end
@@ -545,6 +558,19 @@ function externalChecks(net, values) {
 	if (want.slatepack_address_seed_a && got !== want.slatepack_address_seed_a) {
 		fails.push(`external: seed A slatepack address ${got} != grin-wallet's ${want.slatepack_address_seed_a}`);
 	}
+	// Probe 11's npubs against test/golden/nostr_identity.js, which loads no
+	// Accio code. The other label's npubs are the other network's, so a label
+	// swapped between networks fails on both.
+	const other = ext[net === 'mainnet' ? 'testnet' : 'mainnet'] || {};
+	const nostr = (values.nostr && values.nostr.ok) || {};
+	for (const [label, gotNpub, wantNpub] of [
+		['seed A npub', nostr.npub_a, want.nostr_npub_seed_a],
+		['seed B npub', nostr.npub_b, want.nostr_npub_seed_b],
+		['seed A npub under the other label', nostr.npub_a_other_label, other.nostr_npub_seed_a],
+		['seed B npub under the other label', nostr.npub_b_other_label, other.nostr_npub_seed_b],
+	]) {
+		if (wantNpub && gotNpub !== wantNpub) fails.push(`external: ${label} ${gotNpub} != nostr_identity.js's ${wantNpub}`);
+	}
 	// Properties that must hold outright, whatever was recorded.
 	const at = (p) => p.split('.').reduce((o, k) => (o == null ? undefined : o[k]), values);
 	const must = [
@@ -553,7 +579,20 @@ function externalChecks(net, values) {
 		['slate.steps.ok.s3_has_payment_proof', true],
 		['slatepack.plain_round_trip', true],
 		['seed_a.mnemonic_round_trip', true],
+		['nostr.ok.table.payment', 'receive'],
+		['nostr.ok.table.payment_again', 'drop: seen'],
+		['nostr.ok.table.author_not_signer', 'drop: unwrap'],
+		['nostr.ok.table.reply_wrong_sender', 'drop: wrong sender'],
+		['nostr.ok.table.reply_second', 'drop: consumed'],
+		['nostr.ok.budget_500.drop: budget', 500 - 120],
+		['nostr.ok.budget_dropped_read_again', 'drop: unwrap'],
+		['nostr.ok.after_stop.key_zeroed', true],
 	];
+	// A payment received while a send waits for its reply must not stall the reply.
+	const lockOrder = at('nostr.ok.lock_order');
+	if (!Array.isArray(lockOrder) || lockOrder.includes('deadlock') || !lockOrder.includes('reply delivered')) {
+		fails.push(`invariant: the reply must reach a send whose wallet lock a pending receive waits on, got ${JSON.stringify(lockOrder)}`);
+	}
 	if (fs.existsSync(path.join(FIXTURES, 'interop', `${net}_s2.slatepack`))) {
 		must.push(['interop.finalize_foreign_s2.ok.receiver_signature_present', true]);
 	}
@@ -716,6 +755,9 @@ async function keystorePhase(cdp, base, net) {
 	const url = base + (net === 'testnet' ? '?Override+Network+Type=Testnet' : '');
 	const fails = [];
 	const step = (name, f) => { for (const x of f) fails.push(`${name}: ${x}`); };
+	// What each profile opened, over the whole phase: it is the only phase that unlocks a wallet.
+	const seen = { external: new Set(), sockets: new Set() };
+	const note = (t) => { for (const h of t.external) seen.external.add(h); for (const u of t.sockets) seen.sockets.add(u); };
 
 	// 1-3 and 6: the fixture's v1 records in a fresh profile.
 	let tab = await keystoreTab(cdp, url);
@@ -774,6 +816,7 @@ async function keystorePhase(cdp, base, net) {
 	} catch (e) {
 		step('1-3, 6 v1 records', [e.message]);
 	} finally {
+		note(tab);
 		await closeTab(cdp, tab);
 	}
 
@@ -799,6 +842,7 @@ async function keystorePhase(cdp, base, net) {
 	} catch (e) {
 		step('4 create', [e.message]);
 	} finally {
+		note(tab);
 		await closeTab(cdp, tab);
 	}
 
@@ -823,8 +867,11 @@ async function keystorePhase(cdp, base, net) {
 	} catch (e) {
 		step('5 failed migration', [e.message]);
 	} finally {
+		note(tab);
 		await closeTab(cdp, tab);
 	}
+	console.log(`[${net}] keystore phase WebSockets opened: ${seen.sockets.size ? [...seen.sockets].sort().join(', ') : 'none'}`);
+	step('sockets', socketChecks([...seen.sockets]));
 	return fails;
 }
 
@@ -837,6 +884,19 @@ function outboundChecks(external) {
 	const m = env.match(/^SNAP_ONION=(\S+)$/m);
 	if (!m) throw new Error('oracle/inputs.env has no SNAP_ONION');
 	return external.filter((h) => h !== m[1]).map((h) => `outbound: a fresh profile tried ${h}; only the site's own onion is expected`);
+}
+
+// An unlocked wallet with the default settings may open one WebSocket: its own
+// listener, Listener.DEFAULT_LISTENER_ADDRESS, at the site's host + /listen (the
+// page's host when served, 127.0.0.1 here; SNAP_DOMAIN in the standalone page,
+// which has no host of its own). Any other socket is a rail the user did not
+// turn on. Its HTTP requests go to the default node list and are not checked.
+function socketChecks(sockets) {
+	const env = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8');
+	const m = env.match(/^SNAP_DOMAIN=(\S+)$/m);
+	if (!m) throw new Error('oracle/inputs.env has no SNAP_DOMAIN');
+	const own = new Set(['ws://127.0.0.1/listen', `wss://${m[1]}/listen`]);
+	return sockets.filter((u) => !own.has(u)).map((u) => `an unlocked wallet opened a WebSocket to ${u}; only the site's own listener is expected`);
 }
 
 // The page must run under the production CSP without breaking it: a violation
@@ -893,6 +953,7 @@ async function main() {
 			const r = await probeNet(cdp, base, net, probesSrc, misses, server);
 			const fx = path.join(FIXTURES, `${net}.json`);
 			console.log(`\n[${net}] booted in ${(r.bootMs / 1000).toFixed(1)} s; blocked outbound hosts: ${r.external.length ? r.external.join(', ') : 'none'}`);
+			console.log(`[${net}] WebSockets opened: ${r.sockets.length ? r.sockets.join(', ') : 'none'}`);
 			if (misses().size) console.log(`[${net}] 404s: ${[...misses()].join(', ')}`);
 			if (r.exceptions.length) console.log(`[${net}] page exceptions (informational): ${r.exceptions.slice(0, 3).join(' | ')}`);
 			if (!single) console.log(`[${net}] CSP violations: ${r.csp.length || 'none'}`);

@@ -1,9 +1,14 @@
 {
 	"_about": "Values from OUTSIDE Accio that the recorded fixtures must agree with. Seed A = the 24-word BIP-39 zero-entropy vector (abandon x23 art). Source: grin-wallet v5.5.0 linux-x86_64 release (tarball sha256 5d625e941985da15c96cdbb1f8412e2227e7a3ff024d45cb5939aae2111a2de4), `init -r` with seed A, then `address`; run 2026-12-03 in WSL Ubuntu-24.04, offline, throwaway wallet dir.",
+	"_about_nostr": "The Nostr npubs of seeds A and B (0x7f entropy) per network: computed by test/golden/nostr_identity.js, which loads no Accio code (its own keychain, BLAKE2b and bech32; Node crypto for the curves) and whose positive control reproduces the grin-wallet slatepack address above. Run 2026-12-12.",
 	"mainnet": {
-		"slatepack_address_seed_a": "grin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgq3mnw3d"
+		"slatepack_address_seed_a": "grin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgq3mnw3d",
+		"nostr_npub_seed_a": "npub1fjnsms4edks3a6tkerru5qmww65pgemxt9k296tsycpugy8edudshg9cg0",
+		"nostr_npub_seed_b": "npub1h8lc8zla60rz2kr8dpmgx7889ud8wcd6guskgwwlmk0ysy7664asx8sgrf"
 	},
 	"testnet": {
-		"slatepack_address_seed_a": "tgrin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgqww7pkq"
+		"slatepack_address_seed_a": "tgrin1l4wxczk3u50mc82cef6xc22c272ndrkxwfawff6tjzpvm2g70lgqww7pkq",
+		"nostr_npub_seed_a": "npub1cfgs7nu68wnl37uw09tyjcs6x2jfkh7pp683vj9789lh693gy28qltljkk",
+		"nostr_npub_seed_b": "npub1fuz49r05mwr2ax2hw75x64dstapea6zzvt06mmlkgf3ynttp0sjqmzcmdm"
 	}
 }

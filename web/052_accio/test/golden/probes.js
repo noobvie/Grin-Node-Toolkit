@@ -21,7 +21,7 @@
 
 /* global Seed, Crypto, Identifier, Slate, SlateInput, SlateOutput, SlateKernel, SlateParticipant,
    Slatepack, Tor, Consensus, Common, BigNumber, Secp256k1Zkp, Ed25519,
-   NewProofBuilder, Wallet, Wallets, Database, Api, __goldenRng */
+   NewProofBuilder, Wallet, Wallets, Database, Api, Base58, NostrRail, NostrProtocol, NostrTools, __goldenRng */
 
 (function() {
 	"use strict";
@@ -85,6 +85,206 @@
 		var sum = Secp256k1Zkp.blindSum(pos, neg);
 		if (sum === Secp256k1Zkp.OPERATION_FAILED) { throw "blindSum failed"; }
 		return sum;
+	};
+
+	// ── Probe 11 helpers: the Nostr rail ───────────────────────────────────
+	// A plain slatepack with one byte of its data changed and the checksum
+	// made again, so only that byte differs (offset 2 is the mode).
+	var slatepackWithByte = function(slatepack, offset, value) {
+		var start = slatepack.indexOf(".") + 1;
+		var payload = slatepack.substring(start, slatepack.indexOf(".", start)).replace(/[>\n\r\t ]/g, "");
+		var data = new Uint8Array(Base58.decode(payload).subarray(Base58.CHECKSUM_LENGTH));
+		data[offset] = value;
+		var checksum = Base58.getChecksum(data);
+		var joined = new Uint8Array(checksum.length + data.length);
+		joined.set(checksum, 0);
+		joined.set(data, checksum.length);
+		return "BEGINSLATEPACK. " + Base58.encode(joined).match(/.{1,15}/g).join(" ") + ". ENDSLATEPACK.";
+	};
+
+	// The rail with no relays and a stubbed listener: nothing opens a socket.
+	// Date.now and Math.random (NIP-59's timestamps) are pinned for the whole
+	// probe and put back after; crypto.getRandomValues is the seeded shim's.
+	var nostrProbe = async function(isMainnet, xprvA, xprvB, s1Armor, s2Armor) {
+		var realNow = Date.now, realRandom = Math.random;
+		var clock = Date.UTC(2026, 11, 1);
+		var randomState = 0x2545f491;
+		Date.now = function() { return clock; };
+		Math.random = function() {
+			randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+			return randomState / 4294967296;
+		};
+		__goldenRng.reseed("nostr");
+		var rail = null;
+		try {
+			var r = {};
+			var keyA = await NostrRail.deriveSecretKey(xprvA, isMainnet);
+			var keyB = await NostrRail.deriveSecretKey(xprvB, isMainnet);
+			var npubOfKey = function(key) { return NostrRail.npubOf(NostrTools.getPublicKey(key)); };
+			r.npub_a = npubOfKey(keyA);
+			r.npub_b = npubOfKey(keyB);
+			r.npub_a_other_label = npubOfKey(await NostrRail.deriveSecretKey(xprvA, !isMainnet));
+			r.npub_b_other_label = npubOfKey(await NostrRail.deriveSecretKey(xprvB, !isMainnet));
+			r.identity_label = NostrRail.identityLabel(isMainnet);
+
+			// Wallet A runs the rail; G is the Goblin wallet it trades with, M a stranger.
+			var pubA = NostrTools.getPublicKey(keyA);
+			var keyG = NostrTools.generateSecretKey(), pubG = NostrTools.getPublicKey(keyG);
+			var keyM = NostrTools.generateSecretKey(), pubM = NostrTools.getPublicKey(keyM);
+			r.goblin_public_key = pubG;
+			var receives = [];
+			var triggerReceive = function(walletKeyPath, interaction) {
+				receives.push({ wallet: walletKeyPath, url: interaction.getUrl(), api: interaction.getApi(), type: interaction.getType(), data: JSON.stringify(interaction.getData()) });
+				return receiveHook(walletKeyPath, interaction);
+			};
+			var receiveHook = function() {};
+			rail = new NostrRail({ relays: [], triggerReceive: triggerReceive });
+			await rail.start(NostrRail.NO_WALLETS);
+			var keyACopy = new Uint8Array(keyA);
+			r.identity_public_key_matches = rail.addIdentity(1, keyACopy) === pubA;
+			r.rail_npub = rail.getNpub(1);
+
+			var wrapFrom = function(senderKey, template) {
+				return NostrTools.nip59.wrapEvent(template, senderKey, pubA);
+			};
+			var payment = function(armor) { return NostrProtocol.buildRumorTemplate(armor, pubA); };
+			var s2Header = NostrProtocol.readSlatepack(s2Armor);
+			r.s1_header = NostrProtocol.readSlatepack(s1Armor);
+			r.s2_header = s2Header;
+
+			// The fixed wrap and what it opens to.
+			var first = wrapFrom(keyG, payment(s1Armor));
+			r.wrap = JSON.stringify(first);
+			r.unwrapped = JSON.stringify(NostrTools.nip59.unwrapEvent(first, keyA));
+
+			var table = {};
+			// A payment is handed to the listener at once, and the same wrap twice
+			// (two relays) is dispatched once.
+			table.payment = rail.handleWrap(first);
+			table.payment_again = rail.handleWrap(first);
+			r.receives = receives.slice();
+
+			// Rumor author is not the seal's signer.
+			var rumorG = NostrTools.nip59.createRumor(payment(s1Armor), keyG);
+			table.author_not_signer = rail.handleWrap(NostrTools.nip59.createWrap(NostrTools.nip59.createSeal(rumorG, keyM, pubA), pubA));
+			table.kind_1 = rail.handleWrap(wrapFrom(keyG, { kind: 1, content: NostrProtocol.buildContent(s1Armor), tags: [["p", pubA]] }));
+			table.two_armors = rail.handleWrap(wrapFrom(keyG, { kind: 14, content: NostrProtocol.buildContent(s1Armor + "\n\n" + s1Armor), tags: [["p", pubA]] }));
+			table.mode_1 = rail.handleWrap(wrapFrom(keyG, payment(slatepackWithByte(s1Armor, 2, 1))));
+			var old = payment(s1Armor);
+			old.created_at = Math.floor(clock / 1000) - 25 * 60 * 60;
+			table.age_25_hours = rail.handleWrap(wrapFrom(keyG, old));
+			var stringTime = { kind: 14, content: NostrProtocol.buildContent(s1Armor), tags: [["p", pubA]], created_at: String(Math.floor(clock / 1000)), pubkey: pubG, id: "ab".repeat(32) };
+			table.string_created_at = rail.handleWrap(NostrTools.nip59.createWrap(NostrTools.nip59.createSeal(stringTime, keyG, pubA), pubA));
+			table.not_for_us = rail.handleWrap(NostrTools.nip59.wrapEvent(payment(s1Armor), keyG, pubM));
+			table.own_message = rail.handleWrap(wrapFrom(keyA, payment(s1Armor)));
+
+			// Replies: only to an open send, only from the key it went to, once.
+			table.reply_no_send = rail.handleWrap(wrapFrom(keyG, payment(s2Armor)));
+			var delivered = [];
+			var send = rail.registerPendingSend(1, s2Header.id, pubG);
+			table.reply_wrong_sender = rail.handleWrap(wrapFrom(keyM, payment(s2Armor)));
+			table.reply_before_bind = rail.handleWrap(wrapFrom(keyG, payment(s2Armor)));
+			r.delivered_before_bind = delivered.length;
+			send.bind(function(armor) { delivered.push(armor === s2Armor); });
+			r.delivered_after_bind = delivered.slice();
+			table.reply_second = rail.handleWrap(wrapFrom(keyG, payment(s2Armor)));
+			send.remove();
+			r.send_gone_after_remove = rail.pendingSends.has(s2Header.id) === false;
+
+			// A file being picked holds the reply: a chosen file discards it, a
+			// cancelled pick delivers it.
+			delivered.length = 0;
+			send = rail.registerPendingSend(1, s2Header.id, pubG);
+			send.bind(function(armor) { delivered.push(armor === s2Armor); });
+			send.startFilePick();
+			table.reply_during_pick_cancelled = rail.handleWrap(wrapFrom(keyG, payment(s2Armor)));
+			r.delivered_during_pick = delivered.length;
+			send.endFilePick(false);
+			r.delivered_after_cancelled_pick = delivered.slice();
+			send.remove();
+			delivered.length = 0;
+			send = rail.registerPendingSend(1, s2Header.id, pubG);
+			send.bind(function(armor) { delivered.push(armor === s2Armor); });
+			send.startFilePick();
+			table.reply_during_pick_chosen = rail.handleWrap(wrapFrom(keyG, payment(s2Armor)));
+			send.endFilePick(true);
+			r.delivered_after_chosen_pick = delivered.slice();
+			send.remove();
+			r.table = table;
+
+			// A send holds its wallet's lock until its reply comes, and the reply
+			// comes through the same pipeline as a payment received meanwhile: the
+			// pipeline must not wait for that receive. Wraps are delivered one at
+			// a time and each verdict awaited, as a relay client could.
+			var events = [];
+			var lock = { held: false, waiting: [] };
+			var acquire = function() {
+				return new Promise(function(resolve) {
+					if (lock.held === false) { lock.held = true; resolve(); } else { lock.waiting.push(resolve); }
+				});
+			};
+			var release = function() {
+				var next = lock.waiting.shift();
+				if (next) { next(); } else { lock.held = false; }
+			};
+			receiveHook = function() {
+				events.push("receive asked");
+				return acquire().then(function() { events.push("receive ran"); release(); });
+			};
+			await acquire();
+			events.push("send holds the lock");
+			send = rail.registerPendingSend(1, s2Header.id, pubG);
+			send.bind(function() { events.push("reply delivered"); release(); });
+			var queued = [wrapFrom(keyG, payment(s1Armor)), wrapFrom(keyG, payment(s2Armor))];
+			var pipeline = (async function() {
+				for (var w of queued) { events.push("verdict " + await rail.handleWrap(w)); }
+			})();
+			var timedOut = await Promise.race([pipeline.then(function() { return false; }), new Promise(function(resolve) { setTimeout(function() { resolve(true); }, 2000); })]);
+			await new Promise(function(resolve) { setTimeout(resolve, 0); });
+			if (timedOut) { events.push("deadlock"); }
+			r.lock_order = events;
+			send.remove();
+			receiveHook = function() {};
+
+			// The unwrap budget, shared by every wallet: a wrap over it is left
+			// unmarked, so it is read again once the minute has passed.
+			clock += NostrRail.BUDGET_WINDOW_MILLISECONDS + 1000;
+			var junk = [];
+			for (var i = 0; i < 500; ++i) {
+				junk.push({ kind: 1059, id: (i + 1).toString(16).padStart(64, "0"), pubkey: pubM, created_at: Math.floor(clock / 1000), content: "x", tags: [["p", pubA]], sig: "00" });
+			}
+			var counts = {};
+			junk.forEach(function(w) { var v = rail.handleWrap(w); counts[v] = (counts[v] || 0) + 1; });
+			r.budget_500 = counts;
+			clock += NostrRail.BUDGET_WINDOW_MILLISECONDS + 1000;
+			r.budget_dropped_read_again = rail.handleWrap(junk[NostrRail.UNWRAP_BUDGET]);
+			r.budget_unwrapped_not_read_again = rail.handleWrap(junk[0]);
+
+			// The limit per sender, counted on messages that opened.
+			var keyS = NostrTools.generateSecretKey();
+			var perSender = {};
+			for (var j = 0; j <= NostrRail.SENDER_LIMIT; ++j) {
+				var v = rail.handleWrap(wrapFrom(keyS, { kind: 14, content: "hello " + j, tags: [["p", pubA]] }));
+				perSender[v] = (perSender[v] || 0) + 1;
+			}
+			r.sender_limit = perSender;
+			r.statistics = JSON.parse(JSON.stringify(rail.statistics));
+
+			// Stop: the key is zeroed, the session forgotten, nothing handled.
+			rail.stop();
+			r.after_stop = {
+				key_zeroed: keyACopy.every(function(b) { return b === 0; }),
+				npub: rail.getNpub(1),
+				verdict: rail.handleWrap(first),
+				pending_sends: rail.pendingSends.size
+			};
+			rail = null;
+			return r;
+		} finally {
+			if (rail !== null) { rail.stop(); }
+			Date.now = realNow;
+			Math.random = realRandom;
+		}
 	};
 
 	window.__goldenProbes = async function() {
@@ -420,6 +620,18 @@
 		if (ks) {
 			out.keystore = await keystoreProbe(ks);
 		}
+
+		// ── 11. Nostr rail: identity, one wrap, the inbound verdicts ────────
+		// The npubs of seeds A and B under both networks' labels (the other
+		// network's must equal the other fixture's), one wrap and what it opens
+		// to, and the verdict of every inbound case: the pipeline's checks, the
+		// pending send's hold and consume-once, the lock order, the unwrap
+		// budget and the limit per sender. Payments are the interop S1 (probe 8)
+		// and grin-wallet's S2 for it.
+		out.nostr = await settle(async function() {
+			if (!ioSteps.ok || !io.foreign_s2_present) { throw "the interop S1 or S2 is missing"; }
+			return nostrProbe(isMainnet, xprvA, xprvB, ioSteps.ok.s1_slatepack, foreign);
+		});
 
 		return out;
 	};

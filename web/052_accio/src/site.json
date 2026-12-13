@@ -408,6 +408,21 @@
             "cache": true,
             "sri": true
         },
+        "./scripts/nostr-tools-2.26.1.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/nostr_protocol.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
+        "./scripts/nostr_rail.js": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
         "./scripts/jQuery-3.6.4.js": {
             "versioned": true,
             "cache": true,
@@ -928,6 +943,11 @@
             "cache": true,
             "sri": true
         },
+        "./scripts/nostr-tools license.txt": {
+            "versioned": true,
+            "cache": true,
+            "sri": true
+        },
         "./scripts/js-sha3 license.txt": {
             "versioned": true,
             "cache": true,
@@ -1139,6 +1159,11 @@
             "URL": "https://github.com/necolas/normalize.css",
             "License Path": "./styles/normalize.css license.txt",
             "License Type": "MIT License"
+        },
+        "nostr-tools": {
+            "URL": "https://github.com/nbd-wtf/nostr-tools",
+            "License Path": "./scripts/nostr-tools license.txt",
+            "License Type": "The Unlicense, and MIT License for the libraries it bundles"
         },
         "Open Sans": {
             "URL": "https://fonts.google.com/specimen/Open+Sans",

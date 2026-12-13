@@ -617,5 +617,111 @@
 				"error": "Invalid BIP39 salt initialization vector."
 			}
 		}
+	},
+	"nostr": {
+		"ok": {
+			"npub_a": "npub1fjnsms4edks3a6tkerru5qmww65pgemxt9k296tsycpugy8edudshg9cg0",
+			"npub_b": "npub1h8lc8zla60rz2kr8dpmgx7889ud8wcd6guskgwwlmk0ysy7664asx8sgrf",
+			"npub_a_other_label": "npub1cfgs7nu68wnl37uw09tyjcs6x2jfkh7pp683vj9789lh693gy28qltljkk",
+			"npub_b_other_label": "npub1fuz49r05mwr2ax2hw75x64dstapea6zzvt06mmlkgf3ynttp0sjqmzcmdm",
+			"identity_label": "Accio Nostr identity v1 mainnet",
+			"goblin_public_key": "4636e8924f0b00eba2c1501c492e92f95f233859b2a8b3c2c73924966ec71b9b",
+			"identity_public_key_matches": true,
+			"rail_npub": "npub1fjnsms4edks3a6tkerru5qmww65pgemxt9k296tsycpugy8edudshg9cg0",
+			"s1_header": {
+				"mode": 0,
+				"state": 1,
+				"id": "7339c88af54f43ca9211f8bdb72b739a"
+			},
+			"s2_header": {
+				"mode": 0,
+				"state": 2,
+				"id": "7339c88af54f43ca9211f8bdb72b739a"
+			},
+			"wrap": "{\"kind\":1059,\"content\":\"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\",\"created_at\":1795987955,\"tags\":[[\"p\",\"4ca70dc2b96da11ee976c8c7ca036e76a8146766596ca2e9702603c410f96f1b\"]],\"pubkey\":\"7896e2724ccd2e0f505a66b664e9f3c75bc874af692cc2cb739f04317b1ec314\",\"id\":\"d9987bd80bd8c9c987a21b1c80578cf6d22f367653ff7fd0ff2c10b9602ecd57\",\"sig\":\"1ad54a15dbf869206389a5aab6f4fe6fbf457adb78ba753c27e43bb12e260c5ed2f383101a8185eaf3d84fb5bbd984621dab96e0fc045ec32b1b55e24e3bca4c\"}",
+			"unwrapped": "{\"created_at\":1796083200,\"content\":\"[Goblin] GRIN payment message — open in Goblin (https://goblin.st) to process.\\n\\nBEGINSLATEPACK. 2bhapyWgYoxJmGx o5AXdL1cakV5TrX eBKbTmwKfYYZAhi mfTHJQwdwHUyb1X Di4nbBVAhAjn6Wv NUr7ReSKn4udAvx 4BDip2vzWC8CtSh bSiWxmfvThDmyvc ZJnYBwoc3RWMSSL 7W4bcP1zq8WGJnn z1otUfULfu7NajB QHobzDfd7hh6UPZ MVZRs9h9MeTNvyz S7viTVzxFBxcM7H fBgLmBgQw4Eht7x Yd7eBd2agEGg3jk YaxwAow6tnff7Bb bNythJ5xtLWSPEa 9HyHf86wAWPcpSc B7FUjXWfThesbYF 6uEWHrbf7TALToZ UrU7. ENDSLATEPACK.\",\"tags\":[[\"p\",\"4ca70dc2b96da11ee976c8c7ca036e76a8146766596ca2e9702603c410f96f1b\"],[\"goblin\",\"1\"]],\"kind\":14,\"pubkey\":\"4636e8924f0b00eba2c1501c492e92f95f233859b2a8b3c2c73924966ec71b9b\",\"id\":\"4d1d61a5adfebd3be2bf9439ae1b8ccb445e840cdf48f6df42d223fb392ebc05\"}",
+			"receives": [
+				{
+					"wallet": 1,
+					"url": null,
+					"api": "/v2/foreign",
+					"type": "application/json",
+					"data": "{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"receive_tx\",\"params\":[\"BEGINSLATEPACK. 2bhapyWgYoxJmGx o5AXdL1cakV5TrX eBKbTmwKfYYZAhi mfTHJQwdwHUyb1X Di4nbBVAhAjn6Wv NUr7ReSKn4udAvx 4BDip2vzWC8CtSh bSiWxmfvThDmyvc ZJnYBwoc3RWMSSL 7W4bcP1zq8WGJnn z1otUfULfu7NajB QHobzDfd7hh6UPZ MVZRs9h9MeTNvyz S7viTVzxFBxcM7H fBgLmBgQw4Eht7x Yd7eBd2agEGg3jk YaxwAow6tnff7Bb bNythJ5xtLWSPEa 9HyHf86wAWPcpSc B7FUjXWfThesbYF 6uEWHrbf7TALToZ UrU7. ENDSLATEPACK.\",null,null]}"
+				}
+			],
+			"delivered_before_bind": 0,
+			"delivered_after_bind": [
+				true
+			],
+			"send_gone_after_remove": true,
+			"delivered_during_pick": 0,
+			"delivered_after_cancelled_pick": [
+				true
+			],
+			"delivered_after_chosen_pick": [],
+			"table": {
+				"payment": "receive",
+				"payment_again": "drop: seen",
+				"author_not_signer": "drop: unwrap",
+				"kind_1": "drop: kind",
+				"two_armors": "drop: slatepack",
+				"mode_1": "drop: mode",
+				"age_25_hours": "drop: age",
+				"string_created_at": "drop: shape",
+				"not_for_us": "drop: recipient",
+				"own_message": "drop: own",
+				"reply_no_send": "drop: no send",
+				"reply_wrong_sender": "drop: wrong sender",
+				"reply_before_bind": "held",
+				"reply_second": "drop: consumed",
+				"reply_during_pick_cancelled": "held",
+				"reply_during_pick_chosen": "held"
+			},
+			"lock_order": [
+				"send holds the lock",
+				"receive asked",
+				"verdict receive",
+				"reply delivered",
+				"receive ran",
+				"verdict reply"
+			],
+			"budget_500": {
+				"drop: unwrap": 120,
+				"drop: budget": 380
+			},
+			"budget_dropped_read_again": "drop: unwrap",
+			"budget_unwrapped_not_read_again": "drop: seen",
+			"sender_limit": {
+				"drop: slatepack": 30,
+				"drop: sender limit": 1
+			},
+			"statistics": {
+				"unwraps": 168,
+				"receives": 2,
+				"replies": 4,
+				"dropped": {
+					"seen": 2,
+					"unwrap": 122,
+					"kind": 1,
+					"slatepack": 31,
+					"mode": 1,
+					"age": 1,
+					"shape": 1,
+					"recipient": 1,
+					"own": 1,
+					"no send": 1,
+					"wrong sender": 1,
+					"consumed": 1,
+					"budget": 380,
+					"sender limit": 1
+				}
+			},
+			"after_stop": {
+				"key_zeroed": true,
+				"npub": null,
+				"verdict": "drop: stopped",
+				"pending_sends": 0
+			}
+		}
 	}
 }

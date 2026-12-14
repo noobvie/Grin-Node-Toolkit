@@ -62,7 +62,7 @@ A-24, and the acceptance session gains item 13.
 | **systemd unit** | written, never started | 🔍 audited — 1 hardening finding, fixed |
 | **Pin chain** (`src/` → build → deploy) | complete, never run on a VPS | 🔍 audited — **A-11 CLOSED** (`patches/` folded into `src/`; the golden oracle pins the build output), **A-12 BUILT by P11** (`accio_verify_deployed` + an off-box hash); the standalone download is covered by **P12b** (`accio_verify_standalone` + its own off-box hash) |
 | **Wallet code** `src/` (key storage, service worker, CSP, clipboard/QR, privacy) | ours since 2026-12-03, never run on a VPS | 🔍 reviewed by **P11**, 2026-12-10 — A-24 … A-33: 7 fixed, 1 accepted, 1 open, 1 informational (A-24 fixed by **P11c**, 2026-12-11: a separate IV for the 25th word, version-1 records migrated at unlock; A-32 fixed by **P12b**, 2026-12-12) |
-| **Nostr rail** `src/scripts/nostr_{protocol,rail}.js` + `nostr-tools` 2.26.1 | core built 2026-12-12; wired into the page 2026-12-13 (the setting, unlock / lock, the send dialog; off by default); run only against golden's own relay | ⏳ **not reviewed yet**: R13 reviews both parts, and the real runs are acceptance item 14. The library's provenance is under *Third-party libraries in the wallet* |
+| **Nostr rail** `src/scripts/nostr_{protocol,rail}.js` + `nostr-tools` 2.26.1 | core built 2026-12-12; wired into the page 2026-12-13 (the setting, unlock / lock, the send dialog; off by default); run only against golden's own relay | ⏳ **not reviewed by an audit pass.** R13 (2026-12-13) reviewed both parts for conformance to the approved design, with its own negative controls and a token diff of `api.js`; that is not this audit's security pass. Two send-dialog gaps it found are in the implementation doc (*Nostr rail (Goblin)* → *Pending sends*); the real runs are acceptance item 14. The library's provenance is under *Third-party libraries in the wallet* |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
 | **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
@@ -1419,7 +1419,8 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
     to an npub and to `name@goblin.st`; close the dialog and lock while a send waits; lock during a
     receive; edit the relay set; receive with "Require Payment Proof" on; the standalone page from
     `file://` (does a `null` origin work?); a Goblin restart that sends its S2 again; the S1 file
-    download; nostr-sdk interop; kind-10050 discovery; real relays' limits and NIP-42. Golden's
+    download; no relay answering (the dialog appears after up to 40 s); nostr-sdk interop; kind-10050
+    discovery; real relays' limits and NIP-42. Golden's
     nostr phase covers the same paths against its own relay only. The rail itself is **not
     reviewed** by this audit (see *Status*).
 

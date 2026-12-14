@@ -175,7 +175,12 @@ phase) or its own listener's, and no exception or CSP violation.
 
 What it cannot reach: a real relay and a real Goblin (P14, the acceptance session); the send
 screen's confirmation and modal text with a funded wallet (the refusal of a bare name is in
-`test/ui`); a socket opened inside a worker (none is). The node is unreachable, so the receive
+`test/ui`); a socket opened inside a worker (none is); `api.js`'s own file pickers (step 6 holds
+a reply at class level, and no step opens the dialog's picker, so the six `startFilePick` /
+`endFilePick` calls in `getSlateResponse` are checked by reading only); a relay change while
+Nostr is on (no step requires the new kind-10050 to name the new relay); a reply held across a
+lock (`stop()`'s `remove()` of each pending send is not pinned alone). A mutation of any of these
+three stays GREEN. The node is unreachable, so the receive
 path skips its TTL check on an unknown height. Standalone, the page is `file://` and its origin
 is `null`; the relay and NIP-05 server answer it as any other.
 

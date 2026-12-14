@@ -138,7 +138,8 @@ cannot do this: the rail needs a relay, and the app object that starts it is not
 the page. The harness runs its own relay for the phase: a small RFC 6455 server on 127.0.0.1 that
 speaks NIP-01 (EVENT / REQ / CLOSE, re-broadcast of duplicates) and, when asked, NIP-42 (`AUTH`),
 and serves NIP-05 at `/.well-known/nostr.json`. A shim added to the page before it loads maps
-`wss://relay.golden.invalid` to `ws://127.0.0.1:<port>/page` and the `https://names.golden.invalid`
+`wss://relay.golden.invalid` to `ws://127.0.0.1:<port>/page`, `wss://relay2.golden.invalid` (step
+2b's second relay) to `/page2` on the same server, and the `https://names.golden.invalid`
 fetches to the same server; nothing else is rewritten, and `.invalid` can never resolve, so a
 missed mapping fails as a host the page tried. Two peers connect from Node with keys of their own:
 "goblin", which answers a payment it reads at once with the S2 it is given, as Goblin's
@@ -147,7 +148,10 @@ bundle the page loads, in a separate realm. The page's verdicts are read through
 `NostrRail.prototype.handleWrap`, and the control object through one on its `start`.
 
 In order: (1) Nostr off, the default: no socket, no npub. (2) The test relay typed into "Nostr
-Relays", then "Enable Nostr": a kind-10050 for each wallet, the npub on screen. (3) Five payments
+Relays", then "Enable Nostr": a kind-10050 for each wallet, the npub on screen. (2b) The relays
+changed while Nostr is on, to the second relay and back: each time every wallet publishes a new
+kind-10050 naming the new relay, every socket to the old one closes and none opens to it in the
+next 3 s. (3) Five payments
 refused with their verdicts (mode 1, two armours, rumor author ≠ seal signer, 25 hours old, a
 string `created_at`) and no transaction. (4) The interop S1 from the peer: received; the reply the
 peer reads by Goblin's own rules (`goblin_protocol.rs`: the PREAMBLE, one armour, mode 0, the
@@ -159,10 +163,26 @@ it: no reply and no record; with Nostr back on, the catch-up reads the payment a
 it, once. (6) Sends through the page's rail, with
 the relay holding its OK for 1.5 s so the peer's reply beats it: the reply is taken; one from
 another key is refused; one held while a file is picked is delivered when the pick is cancelled
-and dropped when a file is chosen. (7) `Api.getSlateResponse`, the send dialog's own code, run
+and dropped when a file is chosen. (6f) A file chosen before the reply comes (the file still being
+read): the reply is "consumed", never delivered. (6e) A reply held during a pick, then the rail
+stopped as `lock()` stops it (`NostrRailControl.stop()`), then the pick ended and the dialog bound:
+nothing delivered; the rail is started again as unlock starts it, and its catch-up left to settle.
+(7) `Api.getSlateResponse`, the send dialog's own code, run
 with the app's Api and Message (a stand-in shows the dialog, since the send screen needs a funded
 wallet): the reply over Nostr ends the dialog with the finalizable S2; Cancel rejects and removes
-the send, and a reply after it is "no send". (8) A NIP-05 name resolves to its npub;
+the send, and a reply after it is "no send". (7d) The dialog's own file pickers, opened by a click
+on "Open Response File" with a user gesture, a reply sent while each is open: held, nothing
+delivered, the dialog open. The `<input type="file">` branch runs with `showOpenFilePicker` hidden
+and the chooser intercepted (`Page.setInterceptFileChooserDialog`), which keeps it open until the
+test acts: cancelled (the input's `cancel` event, which Chromium fires when a chooser is
+dismissed), the held reply is delivered once and ends the dialog; the fixture S2 file chosen
+(`DOM.setFileInputFiles`), the file ends the dialog and the reply is never delivered; a file that
+is no response ends the dialog on "Unsupported response from the recipient.", with one chooser
+(the dialog never offers a second pick). The `showOpenFilePicker` branch runs with a stand-in
+picker whose promise the test settles, since Chromium under interception rejects that picker with
+`AbortError` at once and cannot fill it (measured on chrome-headless-shell 158): rejected, one
+delivery; resolved with the S2 as a file, the file wins. Deliveries are counted by a hook on
+`NostrPendingSend.prototype.bind`. (8) A NIP-05 name resolves to its npub;
 `__proto__@…` finds no key. (9) A newer kind-10050 for the peer naming another relay, signed by
 another key, is not followed: no socket to that relay. (10) The relay demands `AUTH`: the rail,
 restarted, authenticates, then subscribes and publishes. (11) No form of either secret key (hex,
@@ -175,12 +195,10 @@ phase) or its own listener's, and no exception or CSP violation.
 
 What it cannot reach: a real relay and a real Goblin (P14, the acceptance session); the send
 screen's confirmation and modal text with a funded wallet (the refusal of a bare name is in
-`test/ui`); a socket opened inside a worker (none is); `api.js`'s own file pickers (step 6 holds
-a reply at class level, and no step opens the dialog's picker, so the six `startFilePick` /
-`endFilePick` calls in `getSlateResponse` are checked by reading only); a relay change while
-Nostr is on (no step requires the new kind-10050 to name the new relay); a reply held across a
-lock (`stop()`'s `remove()` of each pending send is not pinned alone). A mutation of any of these
-three stays GREEN. The node is unreachable, so the receive
+`test/ui`); a socket opened inside a worker (none is); a real `showOpenFilePicker` held open
+(step 7d stands it in; the real picker is a P14 run in a browser with a person at it); a reply
+that comes in the milliseconds between a file chosen in the dialog and its read (step 6f holds
+that order at class level). The node is unreachable, so the receive
 path skips its TTL check on an unknown height. Standalone, the page is `file://` and its origin
 is `null`; the relay and NIP-05 server answer it as any other.
 
@@ -238,6 +256,7 @@ the oracle does not move on 1 January.
 | 2026-12-12 | Node build, content versions | the UI pass (P12): theme fixes in `styles/accio.css` and `unlocked.css`, the wallet colour handed to the stylesheets as `--wallet-color` (`scripts/unlocked.js`), the experimental badge and the privacy-policy links (`index.html`, three keys in each of the five translated catalogs), the IE conditional-comment `<style>` blocks deleted (`index.html`, `errors/_layout.html`), a whitespace-only re-indent in `scripts/boot.js`, an unused build input and a comment in `build/`. Still 203 published, none added or removed. 19 entries moved, each explained (scratch: `D:/tmp/accio_p12/`; the per-build half by R11c's `D:/tmp/accio_r11c/r11c_moves.js`): in each build every FILES table identical, 164 checksums and content versions, 19 template versions, 521 cache-busters and 227 `integrity` values re-derived; `boot_globals.js`, `error_globals.js` and the slate, output and service workers equal once those are normalised; `accio.css` and `unlocked.js` equal to their `src/` bytes; `unlocked.css` one line added; `boot.js` identical with whitespace ignored (acorn tokens identical); the 8 error pages 53 lines removed each (the IE blocks) and nothing else; `index.html` those blocks, the badge, the Privacy section and the cookie notice's link; `languages.js` the three new keys in each translated catalog, every other key, value and order unchanged. Standalone `ed2d7a58…`, the same bytes from two builds. No fixture moved; golden GREEN on both |
 | 2026-12-12 | Node build, content versions | the Nostr rail's core (P13-1): `scripts/nostr-tools-2.26.1.js`, `nostr_protocol.js`, `nostr_rail.js` and `nostr-tools license.txt` added, so 203 → 207 published, none removed. 14 entries moved, each explained by `D:/tmp/accio_p13_1/p13_1_moves.js` (R11c's per-build checks reused, the move rules new; run against a snapshot of the untouched `src/` at `80decb1`): in each build every FILES table identical, 168 checksums and content versions, 19 template versions, 524 cache-busters and 230 `integrity` values re-derived; the four new files equal to their `src/` bytes; the FILES table the old one with the four entries inserted (the scripts after `interaction.js`, the licence after jsQR's) and nothing else; `index.html` the three `<script>` tags inserted after `interaction.js`'s; `boot_globals.js` the `nostr-tools` attribution inserted after normalize.css's; the 8 error pages, `error_globals.js` and the slate, output and service workers equal once FILES / `?N` / SRI are normalised. Standalone `0e04ca61…`: taking out the three inlined scripts (once each), the four entries from each of its 3 FILES tables and the attribution leaves the old page byte for byte; the same bytes from two builds. A mutation of one byte in each kind of file makes the tool fail (14 of 14, with the manifest re-made from each mutated tree, so the move rules catch it and not a stale manifest). One fixture key added, below; golden GREEN ×4 (hosted and standalone, twice), 0 CSP violations with the bundle loaded |
 | 2026-12-13 | Node build, content versions | the Nostr rail wired into the page (P13-2): no file added or removed (207 published). 22 entries moved, each explained by `D:/tmp/accio_p13_2/p13_2_moves.js` (P13-1's per-build checks reused, the move rules new; run against the P13-1 snapshot and `src/` at `69fe345`): in each build every FILES table identical, 168 checksums and content versions, 19 template versions, 524 cache-busters and 230 `integrity` values re-derived; the FILES table the same entries and flags; the 7 changed copied files (`api.js`, `nostr_rail.js`, `wallets.js`, `send_payment_section.js`, `settings_section.js`, `styles/settings_section.css`, `privacy_policy.txt`) equal to their `src/` bytes old and new; `languages.js` each language's Text equal to its catalog's, old and new, and nothing else moved; `index.html` one hunk, equal to `src/index.html`'s with its `{{t.html}}` / `{{dt.html}}` tags rendered by the tool's own escape; the 8 error pages, `boot_globals.js`, `error_globals.js` and the slate, output and service workers equal once FILES / `?N` / SRI are normalised. Standalone `ba6b9b7d…`: its 45 line hunks are exactly the copied scripts', the stylesheet's, `index.html`'s and `languages.js`'s, the privacy policy's `data:` URL re-encoded in both places, its 3 FILES tables unchanged; the same bytes from two builds. One byte changed in each kind of file makes the tool fail (18 of 18, the manifest re-made from each mutated tree). No fixture moved; golden GREEN ×4 with the nostr phase, 0 CSP violations |
+| 2026-12-14 | Node build, content versions | two send-dialog fixes (P13b): `nostr_rail.js` (a chosen file consumes the pending send) and `api.js` (one `.catch(reject)` inserted after the dialog's wait), no file added or removed (207 published). 16 entries moved, explained by `D:/tmp/accio_p13b/moves_p13b.js` (R13's `moves_r13.js` with the move set narrowed to the two scripts): in each build all 205 FILES entries, the 5 FILES tables, 524 cache-busters and 290 `integrity` values re-derived from `src/`; `src/` differs in exactly the two scripts, which equal their `src/` bytes old and new; every other moved entry (`index.html`, the 8 error pages, `boot_globals.js`, `error_globals.js`, the slate, output and service workers) equal once FILES / `?N` / SRI are normalised. Standalone `97362054…`: the old page with the two scripts swapped, byte for byte; the same bytes from two builds. One byte changed in each kind of file makes the tool fail (19 of 19, the manifest re-made from each mutated tree). No fixture moved; golden GREEN ×4 with the nostr phase steps 2b, 6e, 6f and 7d, 0 CSP violations |
 
 The fixtures were recorded on 2026-12-03 from the vendored upstream tree plus the `patches/`
 overlay; that tree became `src/` the same day.

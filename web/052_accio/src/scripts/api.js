@@ -6412,7 +6412,9 @@ class Api {
 																reject(Common.CANCELED_ERROR);
 															}
 														});
-														});
+														
+														// An error while waiting or replacing message rejects, so the dialog ends and its Nostr send is removed
+														}).catch(reject);
 													}
 													
 													// Otherwise

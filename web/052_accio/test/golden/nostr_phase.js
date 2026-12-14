@@ -29,6 +29,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const K = require('./keystore.js');
@@ -39,6 +40,9 @@ const BUNDLE = path.resolve(HERE, '../../src/scripts/nostr-tools-2.26.1.js');
 const GOBLIN_RS = path.resolve(HERE, '../../build/test/vectors/goblin_protocol.rs');
 const RELAY_HOST = 'relay.golden.invalid';
 const RELAY_URL = 'wss://' + RELAY_HOST;
+// A second relay name for step 2b's change of relays; the shim maps it to the same server on another path.
+const RELAY2_HOST = 'relay2.golden.invalid';
+const RELAY2_URL = 'wss://' + RELAY2_HOST;
 const NAMES_HOST = 'names.golden.invalid';
 const EVIL_RELAY_URL = 'wss://evil.golden.invalid';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -150,7 +154,7 @@ class Conn {
 class Relay {
 	constructor(lib) {
 		this.NT = lib.NT; this.inRealm = lib.inRealm;
-		this.events = []; this.conns = new Set(); this.pageFrames = []; this.pageConnections = 0;
+		this.events = []; this.conns = new Set(); this.pageFrames = []; this.pageConnections = 0; this.pathConnections = {};
 		this.auth = false; this.okDelayMs = 0; this.names = {}; this.nip05 = [];
 	}
 	start() {
@@ -170,13 +174,15 @@ class Relay {
 			const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
 			socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
 			const c = new Conn(socket, this, role);
+			// The path names the relay the page asked for: /page is RELAY_URL, /page2 is RELAY2_URL.
+			c.path = req.url;
 			this.conns.add(c);
-			if (role === 'page') { this.pageConnections++; if (this.auth) c.send(['AUTH', c.challenge]); }
+			if (role === 'page') { this.pageConnections++; this.pathConnections[c.path] = (this.pathConnections[c.path] || 0) + 1; if (this.auth) c.send(['AUTH', c.challenge]); }
 		});
 		return new Promise((resolve, reject) => { this.server.once('error', reject); this.server.listen(0, '127.0.0.1', () => resolve(this.server.address().port)); });
 	}
 	stop() { for (const c of [...this.conns]) { try { c.socket.destroy(); } catch { /* gone */ } } this.server.close(); }
-	openPageSockets() { return [...this.conns].filter((c) => c.role === 'page' && c.open).length; }
+	openPageSockets(p) { return [...this.conns].filter((c) => c.role === 'page' && c.open && (p === undefined || c.path === p)).length; }
 	verify(ev) { try { return this.NT.verifyEvent(this.inRealm(ev)) === true; } catch { return false; } }
 	matches(f, ev) {
 		if (f.ids && !f.ids.includes(ev.id)) return false;
@@ -228,7 +234,7 @@ class Peer {
 		this.NT = lib.NT; this.inRealm = lib.inRealm; this.port = port;
 		this.sk = Uint8Array.from(crypto.createHash('sha256').update('accio golden ' + label).digest());
 		this.pk = this.NT.getPublicKey(this.sk);
-		this.received = []; this.replyWith = null; this.oks = new Map(); this.preamble = goblinPreamble();
+		this.received = []; this.replyWith = null; this.replied = []; this.oks = new Map(); this.preamble = goblinPreamble();
 	}
 	async open() {
 		this.ws = new WebSocket(`ws://127.0.0.1:${this.port}/peer`);
@@ -256,7 +262,10 @@ class Peer {
 		// Goblin answers a payment at once (M4: AutoReceive): the reply goes back as soon as the S1 is read.
 		if (read.ok && this.replyWith) {
 			const r = this.replyWith;
-			this.publish(this.wrap(this.payment(r.armour, rumor.pubkey), rumor.pubkey, r.signer || this.sk));
+			const w = this.wrap(this.payment(r.armour, rumor.pubkey), rumor.pubkey, r.signer || this.sk);
+			// Each automatic reply's wrap ID, so a step can ask for the verdict on its own reply.
+			this.replied.push(w.id);
+			this.publish(w);
 		}
 	}
 }
@@ -265,7 +274,7 @@ class Peer {
 function nostrShim(port) {
 	return `(() => {
 	const RealWebSocket = globalThis.WebSocket, realFetch = globalThis.fetch;
-	const map = (url) => { try { const u = new URL(String(url)); if (u.protocol === 'wss:' && u.hostname === ${JSON.stringify(RELAY_HOST)} && u.port === '') return 'ws://127.0.0.1:${port}/page'; } catch (e) { /* not a URL */ } return url; };
+	const map = (url) => { try { const u = new URL(String(url)); if (u.protocol === 'wss:' && u.port === '') { if (u.hostname === ${JSON.stringify(RELAY_HOST)}) return 'ws://127.0.0.1:${port}/page'; if (u.hostname === ${JSON.stringify(RELAY2_HOST)}) return 'ws://127.0.0.1:${port}/page2'; } } catch (e) { /* not a URL */ } return url; };
 	const Shimmed = function(url, protocols) { return (protocols === undefined) ? new RealWebSocket(map(url)) : new RealWebSocket(map(url), protocols); };
 	Shimmed.prototype = RealWebSocket.prototype;
 	for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) Object.defineProperty(Shimmed, k, { value: RealWebSocket[k] });
@@ -366,6 +375,36 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		const kpA = await ev(`(() => { const r = window.__goldenNostr.control.getRail(); for (const [kp, id] of r.identities) if (id.publicKey === ${JSON.stringify(pubA)}) return kp; return null; })()`);
 		check('2 enable', kpA !== null, 'the rail has no identity for seed A');
 
+		// 2b. The relays changed while Nostr is on: each wallet publishes a kind-10050 naming the new relay, every
+		//     socket to the old one closes and none opens again. Then back to the first relay, the same way, for
+		//     the steps after this one.
+		const walletKeys = new Set(lists.map((l) => l.pubkey));
+		const typeRelays = async (u) => {
+			await idle();
+			await clickVisible('div.unlocked div.menu button.settings');
+			await idle();
+			await ev(`(() => { const el = document.querySelector('div.setting[data-setting="Nostr Relays"] input'); el.focus(); el.value = ${JSON.stringify(u)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); return true; })()`);
+			await idle();
+		};
+		const listsNaming = (u) => relay.events.filter((e) => e.kind === 10050 && walletKeys.has(e.pubkey) && JSON.stringify(e.tags) === JSON.stringify([['relay', u]]));
+		const moveRelays = async (label, to, from, toPath, fromPath) => {
+			const had = new Map([...walletKeys].map((k) => [k, listsNaming(to).filter((e) => e.pubkey === k).length]));
+			await typeRelays(to);
+			const fresh = await until(`a new kind-10050 naming ${to} from each wallet`, async () => ([...walletKeys].every((k) => listsNaming(to).filter((e) => e.pubkey === k).length > had.get(k)) ? true : null), 20000).catch(() => false);
+			const published = [...walletKeys].filter((k) => listsNaming(to).filter((e) => e.pubkey === k).length > had.get(k)).length;
+			check(label, fresh, `${published} of ${walletKeys.size} wallet(s) published a kind-10050 naming ${to}`);
+			check(label, listsNaming(to).every((l) => l.content === '' && relay.verify(l)), `a kind-10050 naming ${to} with content or a bad signature`);
+			const closed = await until(`the sockets to ${from} to close`, async () => relay.openPageSockets(fromPath) === 0, 10000).catch(() => false);
+			check(label, closed, `${relay.openPageSockets(fromPath)} socket(s) still open to ${from}`);
+			const opened = await until(`a socket to ${to}`, async () => relay.openPageSockets(toPath) > 0, 10000).catch(() => false);
+			check(label, opened, `no socket to ${to}`);
+			const before = relay.pathConnections[fromPath] || 0;
+			await sleep(3000);
+			check(label, (relay.pathConnections[fromPath] || 0) === before, `a socket opened to ${from} after the change`);
+		};
+		await moveRelays('2b relays changed', RELAY2_URL, RELAY_URL, '/page2', '/page');
+		await moveRelays('2b relays changed back', RELAY_URL, RELAY2_URL, '/page', '/page2');
+
 		// 3. Payments that must not be received: each its verdict, and no transaction.
 		const now = Math.floor(Date.now() / 1000);
 		const strangerKey = stranger.sk;
@@ -453,7 +492,7 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		//    back, so the peer's immediate reply comes first), the reply only from the key paid, once, and held
 		//    while a file is picked.
 		const pageSend = (name, body) => ev(`(async () => {
-			const g = window.__goldenNostr, rail = g.control.getRail(), out = { delivered: [] };
+			const g = window.__goldenNostr, rail = g.control.getRail(), out = { delivered: [] }, v0 = g.verdicts.length;
 			const sent = await window.__goldenNostrInterop.s1();
 			const started = rail.startSend(${JSON.stringify(kpA)}, ${JSON.stringify(goblin.pk)}, sent.s1_slatepack);
 			const ps = started.pendingSend;
@@ -500,6 +539,35 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 			ps.endFilePick(true);
 			await wait(300);`);
 		check('6 pick chosen', JSON.stringify(r6d.delivered) === '[]', `a reply was delivered after a file was chosen: ${JSON.stringify(r6d)}`);
+		// 6f. A file chosen before the reply comes (the file is still being read): the file won, so the reply is
+		//     dropped as consumed, never delivered.
+		const replied6f = goblin.replied.length;
+		const r6f = await pageSend('reply after a file was chosen', `
+			ps.bind((a) => out.delivered.push(a === s2));
+			ps.startFilePick();
+			ps.endFilePick(true);
+			await ps.getDelivery();
+			for (let i = 0; i < 30; i++) await wait(100);`);
+		const v6f = goblin.replied.length > replied6f ? await verdictOf(goblin.replied[goblin.replied.length - 1]).catch(() => 'none') : 'no reply sent';
+		check('6f file chosen first', JSON.stringify(r6f.delivered) === '[]' && JSON.stringify(v6f) === '["drop: consumed"]', `delivered ${JSON.stringify(r6f.delivered)}, the reply's verdict ${JSON.stringify(v6f)}, expected ["drop: consumed"]`);
+		// 6e. A reply held across a stop: it comes during a file pick, then the rail stops as a lock stops it; the
+		//     pick ending and the dialog binding afterwards deliver nothing. The rail is then started again, as an
+		//     unlock starts it, and its catch-up (every wrap read again) is left to settle.
+		const r6e = await pageSend('held across a stop', `
+			ps.startFilePick();
+			for (let i = 0; i < 100 && !g.verdicts.slice(v0).some((x) => x.verdict === 'held'); i++) await wait(100);
+			out.held = g.verdicts.slice(v0).some((x) => x.verdict === 'held');
+			g.control.stop();
+			ps.endFilePick(false);
+			ps.bind((a) => out.delivered.push(a === s2));
+			await wait(500);`);
+		check('6e held across a stop', r6e.held === true && JSON.stringify(r6e.delivered) === '[]', `held ${r6e.held}, delivered ${JSON.stringify(r6e.delivered)} after the rail stopped`);
+		goblin.replyWith = null;
+		await ev('window.__goldenNostr.control.start()', true);
+		const restarted = await until('the rail running again', async () => (await ev('(() => { const r = window.__goldenNostr.control.getRail(); return r !== null && r.isRunning(); })()')) && relay.openPageSockets('/page') > 0, 20000).catch(() => false);
+		check('6e held across a stop', restarted, 'the rail did not start again');
+		let settled = -1;
+		await until('the catch-up to settle', async () => { const n = (await ev('window.__goldenNostr.verdicts.length')); if (n === settled) return true; settled = n; await sleep(2000); return null; }, 60000).catch(() => null);
 		relay.okDelayMs = 0;
 
 		// 7. The send dialog's own code (api.js's modal branch), driven with the app's Api and Message: the
@@ -542,6 +610,109 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		const late = await deliver(goblin.wrap(goblin.payment(s2, pubA), pubA));
 		check('7 dialog cancel', JSON.stringify(late) === '["drop: no send"]', `a reply after Cancel: ${JSON.stringify(late)}`);
 		await idle();
+
+		// 7d. api.js's own file pickers, opened by clicking "Open Response File" (a click with a user gesture). The
+		//     input branch runs with showOpenFilePicker hidden, under CDP's file chooser interception, which keeps
+		//     the chooser open until the test fills or cancels it. The showOpenFilePicker branch runs with a
+		//     stand-in picker the test settles, because CDP aborts that picker at once (measured: AbortError
+		//     within 50 ms) and cannot fill it. In each: a reply that comes while the picker is open is held;
+		//     a cancel delivers it once and the reply ends the dialog; a chosen S2 file ends the dialog and the
+		//     held reply is never delivered. A chosen file that is no response ends the dialog too: the dialog
+		//     never offers a second pick.
+		const refusedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'accio-golden-7d-'));
+		const refusedFile = path.join(refusedDir, 'not_a_response.txt');
+		fs.writeFileSync(refusedFile, 'This file is not a response.\n');
+		const s2File = path.join(FIXTURES, 'interop', `${net}_s2.slatepack`);
+		try {
+			await ev(`(() => { const g = window.__goldenNostr; g.deliveries = 0; window.__goldenRealFsa = window.showOpenFilePicker; const bind = NostrPendingSend.prototype.bind; NostrPendingSend.prototype.bind = function(deliver) { return bind.call(this, function(slatepack) { g.deliveries++; return deliver(slatepack); }); }; return true; })()`);
+			const choosers = [];
+			cdp.on((m) => { if (m.sessionId === tab.sessionId && m.method === 'Page.fileChooserOpened') choosers.push(m.params); });
+			await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true }, tab.sessionId);
+			const npub = NT.nip19.npubEncode(goblin.pk);
+			const pickCase = async (name, picker, ending) => {
+				const label = '7d ' + name;
+				await ev(`(async () => {
+					const control = window.__goldenNostr.control, wallets = control.wallets, api = wallets.api, message = api.message;
+					const d = window.__golden7d = { settled: false, deliveries: window.__goldenNostr.deliveries };
+					window.showOpenFilePicker = ${picker === 'input' ? 'undefined' : 'function() { return new Promise((resolve, reject) => { d.picker = { resolve, reject }; }); }'};
+					const sent = await window.__goldenNostrInterop.s1();
+					d.wantId = Common.toHexString(sent.s1.getId().getData());
+					$(message).on(Message.REPLACE_EVENT + '.golden', function(event, type) {
+						if (type === Api.GET_TRANSACTION_RESPONSE_MESSAGE) {
+							message.show('Golden Nostr', 'golden', true, function() {}, Language.getDefaultTranslation('Cancel'), 'Open Response File', true, Message.VISIBLE_STATE_UNLOCKED);
+						}
+					});
+					api.getSlateResponse(${JSON.stringify(npub)}, wallets.getWallet(${JSON.stringify(kpA)}), sent.s1, Consensus.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE, true, function() { return false; }).then(function(s) {
+						d.id = Common.toHexString(s.getId().getData());
+						d.receiverSignature = s.getReceiverSignature() !== Slate.NO_RECEIVER_SIGNATURE;
+						d.settled = true;
+					}, function(e) {
+						d.rejected = (e === Common.CANCELED_ERROR) ? 'canceled' : String(e && e.message || e);
+						d.settled = true;
+					});
+					const second = () => [...document.querySelectorAll('aside.message:not(.hide) button')].filter((b) => b.getClientRects().length > 0)[1];
+					for (let i = 0; i < 200 && !(second() && !second().disabled && document.querySelector('aside.message h2').textContent === 'Golden Nostr'); i++) await new Promise((r) => setTimeout(r, 100));
+					return true;
+				})()`, true);
+				const choosersBefore = choosers.length;
+				const click = await cdp.send('Runtime.evaluate', { expression: `(() => { const b = [...document.querySelectorAll('aside.message:not(.hide) button')].filter((x) => x.getClientRects().length > 0)[1]; if (!b || b.disabled) throw new Error('no enabled second button'); b.click(); return b.textContent.trim(); })()`, returnByValue: true, userGesture: true }, tab.sessionId);
+				if (click.exceptionDetails) throw new Error(`${label}: ${click.exceptionDetails.exception ? click.exceptionDetails.exception.description : click.exceptionDetails.text}`);
+				check(label, click.result.value === 'Open Response File', `the second button reads ${JSON.stringify(click.result.value)}`);
+				const open = picker === 'input'
+					? await until('the file chooser', async () => (choosers.length > choosersBefore ? choosers[choosers.length - 1] : null), 10000).catch(() => null)
+					: await until('the stand-in picker', () => ev('!!(window.__golden7d && window.__golden7d.picker)'), 10000).catch(() => null);
+				if (!open) { step(label, 'the picker did not open'); return null; }
+				const reply = goblin.wrap(goblin.payment(s2, pubA), pubA);
+				sent.wraps++;
+				await goblin.publish(reply);
+				const verdict = await verdictOf(reply.id).catch(() => 'none');
+				await sleep(1000);
+				const during = await ev('({ settled: window.__golden7d.settled, deliveries: window.__goldenNostr.deliveries - window.__golden7d.deliveries })');
+				check(label, JSON.stringify(verdict) === '["held"]' && during.settled === false && during.deliveries === 0, `while the picker is open: the reply's verdict ${JSON.stringify(verdict)} (expected ["held"]), ${during.deliveries} delivered, dialog ${during.settled ? 'ended' : 'open'}`);
+				if (picker === 'input') {
+					if (ending === 'cancel') {
+						// The browser fires "cancel" on the input when its chooser is dismissed (measured with interception's cancel option).
+						const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: open.backendNodeId }, tab.sessionId);
+						await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function() { this.dispatchEvent(new Event("cancel", { bubbles: true })); }' }, tab.sessionId);
+					} else {
+						await cdp.send('DOM.setFileInputFiles', { files: [ending === 'file' ? s2File : refusedFile], backendNodeId: open.backendNodeId }, tab.sessionId);
+					}
+				} else if (ending === 'cancel') {
+					await ev('window.__golden7d.picker.reject(new DOMException("The user aborted a request.", "AbortError")), true');
+				} else {
+					await ev(`window.__golden7d.picker.resolve([{ getFile: () => Promise.resolve(new File([${JSON.stringify(s2)}], 'response.slatepack')) }]), true`);
+				}
+				const ended = await until('the dialog to end', () => ev('window.__golden7d.settled'), 60000).catch(() => false);
+				const d = await ev(`(() => {
+					const control = window.__goldenNostr.control, api = control.wallets.api, message = api.message, d = window.__golden7d;
+					$(message).off(Message.REPLACE_EVENT + '.golden');
+					message.hide();
+					// A chosen file leaves the loading shown by the click; the send screen hides it once the send ends.
+					api.application.hideLoading();
+					return { id: d.id, wantId: d.wantId, receiverSignature: d.receiverSignature, rejected: d.rejected, deliveries: window.__goldenNostr.deliveries - d.deliveries, pending: control.getRail().pendingSends.size };
+				})()`);
+				d.ended = ended;
+				d.choosers = choosers.length - choosersBefore;
+				await idle();
+				return d;
+			};
+			const finalized = (d) => d && d.ended === true && d.id === d.wantId && d.receiverSignature === true && d.pending === 0;
+			const c1 = await pickCase('input, cancelled', 'input', 'cancel');
+			check('7d input, cancelled', finalized(c1) && c1.deliveries === 1, `the held reply must be delivered once and end the dialog: ${JSON.stringify(c1)}`);
+			const c2 = await pickCase('input, S2 file chosen', 'input', 'file');
+			check('7d input, S2 file chosen', finalized(c2) && c2.deliveries === 0, `the file must end the dialog and the held reply never be delivered: ${JSON.stringify(c2)}`);
+			const c3 = await pickCase('input, a file that is no response', 'input', 'refused');
+			check('7d input, a file that is no response', c3 && c3.ended === true && c3.rejected !== undefined && c3.rejected !== 'canceled' && c3.deliveries === 0 && c3.pending === 0 && c3.choosers === 1, `the dialog must end on the file's error, with one chooser and nothing delivered: ${JSON.stringify(c3)}`);
+			const c4 = await pickCase('showOpenFilePicker, cancelled', 'fsa', 'cancel');
+			check('7d showOpenFilePicker, cancelled', finalized(c4) && c4.deliveries === 1, `the held reply must be delivered once and end the dialog: ${JSON.stringify(c4)}`);
+			const c5 = await pickCase('showOpenFilePicker, S2 file chosen', 'fsa', 'file');
+			check('7d showOpenFilePicker, S2 file chosen', finalized(c5) && c5.deliveries === 0, `the file must end the dialog and the held reply never be delivered: ${JSON.stringify(c5)}`);
+			console.log(`[${net}] nostr 7d: a file that is no response ended the dialog with ${JSON.stringify(c3 && c3.rejected)}`);
+		} finally {
+			await cdp.send('Page.setInterceptFileChooserDialog', { enabled: false }, tab.sessionId).catch(() => {});
+			await ev('(() => { if (window.__goldenRealFsa) window.showOpenFilePicker = window.__goldenRealFsa; return true; })()').catch(() => {});
+			fs.rmSync(refusedDir, { recursive: true, force: true });
+		}
 
 		// 8. Names: NIP-05 through the page's fetch; "__proto__" finds no key.
 		relay.names = { goblin: goblin.pk };
@@ -619,7 +790,7 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		check('13 rail off', !(await ev(`!!document.querySelector('div.nostrStatus:not(.hide) span.npub')`)), 'an npub is on screen with Nostr off');
 
 		// Every socket the page opened: its listener and the test relay, nothing else.
-		const allowed = (u) => u === `ws://127.0.0.1:${port}/page` || H.ownSockets.has(u);
+		const allowed = (u) => u === `ws://127.0.0.1:${port}/page` || u === `ws://127.0.0.1:${port}/page2` || H.ownSockets.has(u);
 		step('sockets', [...tab.sockets].filter((u) => !allowed(u)).map((u) => `the page opened a WebSocket to ${u}; only its listener and the test relay are expected`));
 		// An unlocked wallet asks its default node list over HTTP, unchecked as in the keystore phase, and opens its own
 		// listener (the standalone page's is on SNAP_DOMAIN); any other host fails.

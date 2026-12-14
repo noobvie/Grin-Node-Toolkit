@@ -970,9 +970,11 @@ class NostrPendingSend {
 		// End file pick
 		endFilePick(fileChosen) {
 
-			// The picker closed: a chosen file wins and a held reply is discarded, otherwise the held reply is delivered
+			// The picker closed. A chosen file wins: it consumes the send, so a held reply is discarded and a reply that comes
+			// while the file is read is dropped. Otherwise the held reply is delivered.
 			this.picking = false;
 			if(fileChosen === true) {
+				this.consumed = true;
 				this.held = NostrPendingSend.NO_REPLY;
 			}
 			else {
@@ -983,7 +985,7 @@ class NostrPendingSend {
 		// Offer
 		offer(slatepack) {
 
-			// The first reply consumes the send; any later one is dropped
+			// The first reply, or a chosen file, consumes the send; any later reply is dropped
 			if(this.removed === true || this.consumed === true) {
 				return "consumed";
 			}

@@ -36,7 +36,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | **No phrase map anywhere since 2026-12-06.** Every string is final where it is written: `src/i18n/<id>.json`, the JS sources and the templates. A translation key is the English text, so changing an English string renames a key — see *What replaced the brand map* |
 | Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network; `052_lib_build.sh` stages, checks, writes the manifest and swaps. Node is installed on demand (`_acc_ensure_node`). `build/test/` — **60 tests, 60 pass** (`node --test` from `web/052_accio/build/`, 2026-12-12). See *Site build (Node)* |
-| Nostr rail | **Built 2026-12-12 → 13 (P13-1 core, P13-2 wiring), off by default, never run against a real relay**: Settings → *Nostr Settings* (enable, relays, status with each wallet's npub), started at unlock and stopped first at lock, the send dialog's npub / NIP-05 destination. Golden's nostr phase drives it against its own relay; R13 (2026-12-13) reviewed both parts and confirmed D71–D80 and the build's deviations; the two send-dialog gaps it found were closed by P13b (2026-12-14, *Nostr rail (Goblin)* → *Pending sends*); P14 owes the real runs. The audit has not reviewed it as a security pass. See *Nostr rail (Goblin)* |
+| Nostr rail | **Built 2026-12-12 → 13 (P13-1 core, P13-2 wiring), off by default, never run against a real relay**: Settings → *Nostr Settings* (enable, relays, status with each wallet's npub), started at unlock and stopped first at lock, the send dialog's npub / NIP-05 destination. Golden's nostr phase drives it against its own relay; R13 (2026-12-13) reviewed both parts and confirmed D71–D80 and the build's deviations; the two send-dialog gaps it found were closed by P13b (2026-12-14, *Nostr rail (Goblin)* → *Pending sends*), and R13b (2026-12-14) reproduced P13b and confirmed its decision (consume on choice); P14 owes the real runs. The audit has not reviewed it as a security pass. See *Nostr rail (Goblin)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
@@ -1393,7 +1393,8 @@ own tests from `protocol.rs` on the same inputs, the PREAMBLE and caps byte for 
 read on golden's S1 and grin-wallet's S2, the destination grammar, the relay filter, the 10050
 pick. Golden probe 11 and `nostr_identity.js`, and golden's nostr phase, which drives the setting, the
 rail, a relay change while on, a receive, a lock mid-receive, sends (a reply held across a stop, a
-reply after a chosen file), the send dialog's code and its own file pickers, NIP-05, NIP-42 and the
+reply after a chosen file), the send dialog's code and its own file pickers (the `showOpenFilePicker`
+one through a stand-in), NIP-05, NIP-42 and the
 budget against a relay of its own (`web/052_accio/test/golden/README.md`). `test/ui` renders the
 Nostr settings with their status and the refusal of a bare name. Updating
 the library means a new file name, a new `PROVENANCE.md` row and new values in the vector test;

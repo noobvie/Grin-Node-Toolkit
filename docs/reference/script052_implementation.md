@@ -2,7 +2,7 @@
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
 > **Product code last changed:** 2026-12-14 — two send-dialog fixes on the Nostr rail (P13b): a chosen response file consumes the pending send, so a reply that comes while the file is read is dropped (`nostr_rail.js`), and an error in the dialog's wait for the publish rejects the dialog (`api.js`, one `.catch(reject)` inserted in `getSlateResponse`'s file-send branch); no file added, 207 published (see *Nostr rail (Goblin)* → *Pending sends*). Before that, 2026-12-13 — the Nostr rail wired into the page (P13-2): Settings → *Nostr Settings* (off by default) and its status, the rail started at unlock and stopped first at lock (`wallets.js`), the send screen's npub / NIP-05 destination (`send_payment_section.js`), and the send dialog's Nostr branch, inserted into `Api.getSlateResponse`'s file-send branch only (`api.js`); `nostr_rail.js` gained `NostrRailControl`; `index.html`, `styles/settings_section.css`, `settings_section.js`, five catalogs and `privacy_policy.txt` (no file added, 207 published; see *Nostr rail (Goblin)*). Before that, 2026-12-12 — the core of the Nostr rail (P13-1), which nothing in the page starts yet: `scripts/nostr_protocol.js` and `scripts/nostr_rail.js`, with `nostr-tools` 2.26.1 vendored byte for byte and its licence (203 → 207 published); golden now sees WebSockets, holds an unlocked wallet to its own listener, and gains probe 11 with an outside value for the Nostr identity (see *Nostr rail (Goblin)*, *Invariants*). Earlier the same day — integrity and caching (P12b), shell only, no build byte changed: `/standalone.html` is verified like the site (the build records `current.html.sha256` and prints the page's hash for an off-box copy; `accio_verify_standalone` re-checks it on Status and after an install; audit A-12), the files reached at fixed URLs (`robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png`, every `*license.txt`) are `no-cache` instead of `immutable` in both vhosts (audit A-32), a failed pre-swap build step removes its manifest `.tmp`, and Verify canonicalises a relative site path (see *Build and roll back*, *Nginx, TLS and the onion service*). Earlier the same day — the UI pass (P12): the theme was rendered for the first time and fixed where it failed (a wallet's colour is a stripe handed over as `--wallet-color`, button ink on the focused and pressed fills, placeholders and timestamps on `--acc-hint`, a dark scrollbar via `color-scheme`, a label that showed through a hidden row), `index.html` gained the experimental badge (D19) and privacy-policy links in About and the cookie notice (audit A-33), the IE conditional comments left `index.html` and the error pages, and `web/052_accio/test/ui/` renders every screen at three widths and fails on low contrast (see *Theme — "Orbital Dawn"*, *Invariants*). Before that, 2026-12-11 — the 25th word has its own AES-GCM IV (audit A-24): wallet records carry `Encryption Version` and `BIP39 Salt Initialization Vector`, `Wallet.open` picks the word's IV by the version and refuses a malformed shape, and `Wallets.unlock` re-encrypts every older record before it sets the password, in one transaction (`src/scripts/wallet.js`, `wallets.js`; see *Invariants*, *Build and roll back*). Before that, 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
-> Prose last edited 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
+> Prose last edited 2026-12-14 (*Acceptance runs owed* and *Open items* aligned with mainnet-only acceptance; the first-build log counts re-measured, the onion-port step given mainnet ports). Before that, 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
 
@@ -19,7 +19,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 
 # What shipped
 
-**Status:** designed · built (every menu key live, no stub left) · **not VPS-tested** — nothing has ever run on a VPS: not one build, deploy, send or receive. The next session is the acceptance session (S2), not a build session; it owes every run listed under *Open items*, testnet before mainnet. A menu with no stubs is not a tested one.
+**Status:** designed · built (every menu key live, no stub left) · **not VPS-tested** — nothing has ever run on a VPS: not one build, deploy, send or receive. The next session is the acceptance session (S2), not a build session; it owes every run listed under *Open items*, on mainnet with small amounts. A menu with no stubs is not a tested one.
 
 ## Current state
 
@@ -2270,7 +2270,7 @@ found four stale and then invalidated two of its own by adding markers and comme
 
 # Open items
 
-**Status:** nothing here has run on a VPS. Six to ten defects fixed per review in code that has never run on a box is a reason to trust the acceptance session more, not to shorten it. Run testnet before mainnet.
+**Status:** nothing here has run on a VPS. Six to ten defects fixed per review in code that has never run on a box is a reason to trust the acceptance session more, not to shorten it. Acceptance runs on mainnet with small amounts (operator decision 2026-12-03: nobody runs testnet; the testnet code stays).
 
 ## Known gaps (not fixed)
 
@@ -2574,8 +2574,9 @@ Everything the build authored and reviewed owes a run on a box. Grouped by subje
 
 The real acceptance run — "Rebuild site" on a box **without** Node (accept the NodeSource offer;
 confirm `node --version` is v24), then "Rebuild site" **twice**, then
-`diff /opt/grin/accio-test/site.SHA256SUMS.prev /opt/grin/accio-test/site.SHA256SUMS`. The log
-should read `Rendered 25, copied 165, excluded 10` and `Built 190 files`, and the manifest should
+`diff /opt/grin/accio-main/site.SHA256SUMS.prev /opt/grin/accio-main/site.SHA256SUMS`. The log
+should read `Rendered 32, copied 175, excluded 9.` and `Built 207 files` (a local build of
+`d1e1754`, 2026-12-14), and the manifest should
 equal `web/052_accio/test/golden/oracle/node_hosted.SHA256SUMS` only if the box's domain,
 scheme, onion and year are the oracle's (`oracle/inputs.env`) — otherwise the rendered files
 differ and the copied ones match.
@@ -2622,8 +2623,8 @@ concurrent download during a rebuild to prove it. As ever: **nothing here has ru
 1. `3) Gateway service → 1) Install`, then `→ 3) Self-test` — the self-test probes must
    all pass on the box (16 since the `/listen` rail; see the next list).
 2. `→ 2) nginx glue`, then confirm `nginx -t` and that `/tor/` reaches the gateway.
-3. The real thing: from the browser wallet, **send tGRIN to a Fidelius onion address and have
-   it arrive.** Then re-confirm that `curl` of `/tor/http://127.0.0.1:3413/v2/foreign` is
+3. The real thing: from the browser wallet, **send a small amount of GRIN to the onion address of
+   a grin-wallet you control (Fidelius, or a CLI wallet's listener) and have it arrive.** Then re-confirm that `curl` of `/tor/http://127.0.0.1:3413/v2/foreign` is
    refused.
 4. Confirm the box is running stock nginx: no `load_module`, no `.so` referenced in any conf,
    no `php-fpm` process.
@@ -2688,7 +2689,7 @@ and probe `/tor/` against a hostile onion of your own that answers with `Set-Coo
 
 1. `nginx -t` clean after the deploy, and **every other vhost on the box still answering** —
    that is the check that matters, not Accio's own.
-2. A real **mainnet** GRIN send and receive, *after* the same round trip has passed on testnet.
+2. A real **mainnet** GRIN send and receive, in small amounts.
 3. The certificate issues, the site loads over HTTPS, and the security headers are actually
    present **on an asset response, on `/standalone.html` and on `/scripts/service_worker.js`**,
    not just on `/`. Those are the three locations that set their own `add_header`, so they are
@@ -2705,8 +2706,8 @@ and probe `/tor/` against a hostile onion of your own that answers with `Set-Coo
 **Onion path ports:**
 
 The whole of it, unchanged — but C1 adds one acceptance step that did not exist: after
-enabling the onion, **confirm nginx holds `:7591` and the gateway holds `:7590` at the same
-time**, and that the gateway is still running. That is the check the old status screen could
+enabling the onion, **confirm nginx holds `:7581` and the gateway holds `:7580` at the same
+time** (mainnet; testnet is `:7591` / `:7590`), and that the gateway is still running. That is the check the old status screen could
 not have made. As ever: **nothing here has run on a VPS.**
 
 ### Branding and theme
@@ -2756,7 +2757,7 @@ not have made. As ever: **nothing here has run on a VPS.**
 
 Golden's nostr phase drives the rail against a relay of its own on 127.0.0.1 and a peer built on
 the same library (see *Nostr rail (Goblin)*). Everything below needs a real relay, a real Goblin
-wallet or a funded wallet, and has never run. Testnet first, then one small mainnet payment.
+wallet or a funded wallet, and has never run. Mainnet, small amounts.
 
 - **Receive from Goblin**: Goblin pays the npub shown in Settings; the payment is recorded once and
   Goblin shows it answered.

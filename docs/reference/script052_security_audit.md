@@ -1350,7 +1350,8 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
    *How to watch it:* `inbound_unclaimed` in `/health` should sit at or near zero in steady state
    and tick only around reconnects. A count that climbs while a wallet is idle-but-open means the
    client is not claiming and the rail is failing closed — check that before concluding the
-   address is wrong. **Do not run a mainnet receive until this reads clean on testnet.**
+   address is wrong. **Do not run the first receive until this reads clean with a wallet open and idle** (acceptance
+   is mainnet only, small amounts, operator decision 2026-12-03).
 2. **That the security headers are on the wire** — on `/`, on an asset response, and on
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
    Also check `/robots.txt` and one licence, e.g. `/fonts/open_sans/Open%20Sans%20license.txt` (A-32): each must

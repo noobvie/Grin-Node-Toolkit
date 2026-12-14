@@ -1429,6 +1429,16 @@ class SendPaymentSection extends Section {
 				// Set send as file
 				var sendAsFile = self.getDisplay().find("button.sendAsFile").hasClass("enabled") === true;
 				
+				// Get the recipient address as a Nostr destination, which it's only while Nostr is enabled
+				var nostrDestination = self.getWallets().getNostr().parseDestination(recipientAddress);
+				
+				// Check if the recipient address is a Nostr destination
+				if(NostrRailControl.isNostrDestination(nostrDestination) === true) {
+					
+					// Send as file: Nostr carries the file's slatepack to the recipient and brings back their reply
+					sendAsFile = true;
+				}
+				
 				// Show send error
 				var showSendError = function(message) {
 				
@@ -1466,6 +1476,13 @@ class SendPaymentSection extends Section {
 				
 					// Show send error
 					showSendError(Message.createText(Language.getDefaultTranslation('Recipient address is empty.')));
+				}
+				
+				// Otherwise check if the recipient address is a Nostr destination that can't be paid
+				else if(nostrDestination["type"] === NostrProtocol.REFUSED_DESTINATION) {
+					
+					// Show send error that says why
+					showSendError(Message.createText((nostrDestination["reason"] === NostrProtocol.BARE_NAME_REASON) ? Language.getDefaultTranslation('A Nostr name needs its domain. Include the domain, or paste an npub.') : ((nostrDestination["reason"] === NostrProtocol.BAD_NPUB_REASON) ? Language.getDefaultTranslation('That npub isn\'t valid.') : Language.getDefaultTranslation('That Nostr name isn\'t valid. Use name@domain, or paste an npub.'))));
 				}
 				
 				// Otherwise check if recipient address shows an error
@@ -1658,8 +1675,20 @@ class SendPaymentSection extends Section {
 						// Prevent automatic lock
 						self.getAutomaticLock().prevent();
 					
-						// Get fee for the amount with the base fee
-						self.getWallets().getFee(wallet.getKeyPath(), amount, baseFee).then(function(fee) {
+						// Get the npub a Nostr destination pays
+						self.getWallets().getNostr().resolveDestination(nostrDestination).then(function(nostrRecipient) {
+							
+							// Check if paying over Nostr
+							if(nostrRecipient !== NostrRailControl.NO_RECIPIENT) {
+								
+								// Set recipient address to the npub, which the send and its history keep
+								recipientAddress = nostrRecipient;
+							}
+							
+							// Return getting fee for the amount with the base fee
+							return self.getWallets().getFee(wallet.getKeyPath(), amount, baseFee);
+						
+						}).then(function(fee) {
 						
 							// Enable automatic lock
 							self.getAutomaticLock().allow();
@@ -1670,6 +1699,9 @@ class SendPaymentSection extends Section {
 								// Get fee
 								fee = fee[Api.FEE_FEE_INDEX];
 							
+								// Set Nostr text, which says how a payment over Nostr travels and, for a Nostr name, that the npub shown is the one it led to
+								var nostrText = (NostrRailControl.isNostrDestination(nostrDestination) === false) ? "" : ((nostrDestination["type"] === NostrProtocol.NIP05_DESTINATION) ? Message.createText(Language.getDefaultTranslation('The Nostr name %1$y leads to this npub. While Nostr is on, a name@domain is read as a Nostr name, not as a web address.'), [nostrDestination["address"]]) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) : "") + Message.createText(Language.getDefaultTranslation('Nostr relays carry the payment to this npub and bring back the recipient\'s reply.')) + Message.createLineBreak() + Message.createLineBreak();
+								
 								// Show message and allow showing messages
 								self.getMessage().show(Language.getDefaultTranslation('Confirm Payment Details'), Message.createText((wallet.getName() === Wallet.NO_NAME) ? ((recipientAddress["length"] !== 0) ? Language.getDefaultTranslation('You\'ll be sending %1$c from Wallet %2$s to the following address for a fee of %3$c.') : Language.getDefaultTranslation('You\'ll be sending %1$c from Wallet %2$s for a fee of %3$c.')) : ((recipientAddress["length"] !== 0) ? Language.getDefaultTranslation('You\'ll be sending %1$c from %2$y to the following address for a fee of %3$c.') : Language.getDefaultTranslation('You\'ll be sending %1$c from %2$y for a fee of %3$c.')), [
 												
@@ -1699,7 +1731,7 @@ class SendPaymentSection extends Section {
 										// Display value
 										true
 									]
-								]) + ((recipientAddress["length"] !== 0) ? Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(recipientAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() : Message.createText(Language.getDefaultTranslation('(?<=.) '))) + Message.createText(Language.getDefaultTranslation('Enter your password to continue sending the payment.')) + Message.createLineBreak() + Message.createLineBreak() + Message.createInput(Language.getDefaultTranslation('Password'), [], true) + Message.createLineBreak(), false, function() {
+								]) + ((recipientAddress["length"] !== 0) ? Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(recipientAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() : Message.createText(Language.getDefaultTranslation('(?<=.) '))) + nostrText + Message.createText(Language.getDefaultTranslation('Enter your password to continue sending the payment.')) + Message.createLineBreak() + Message.createLineBreak() + Message.createInput(Language.getDefaultTranslation('Password'), [], true) + Message.createLineBreak(), false, function() {
 								
 									// Hide loading
 									self.getApplication().hideLoading();
@@ -1989,6 +2021,16 @@ class SendPaymentSection extends Section {
 																											true
 																										]
 																									]) + Message.createText(Language.getDefaultTranslation('(?<=.) ')) + ((senderAddress !== SendPaymentSection.NO_SENDER_ADDRESS && senderAddress !== Slate.NO_SENDER_ADDRESS) ? Message.createText(Language.getDefaultTranslation('The sender payment proof address you\'re using for the transaction is the following payment proof address.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(senderAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() : Message.createText(Language.getDefaultTranslation('The transaction doesn\'t have a payment proof.')));
+																									
+																									// Get the wallet's payment over Nostr
+																									var nostrSend = self.getWallets().getNostr().getPendingSend(wallet.getKeyPath());
+																									
+																									// Check if paying over Nostr
+																									if(nostrSend !== NostrRailControl.NO_SEND) {
+																										
+																										// Set text to what the relays did first: a relay accepting the payment isn't the recipient receiving it, so the file stays a way to go on
+																										text = Message.createText((nostrSend.isAccepted() === true) ? Language.getDefaultTranslation('A Nostr relay accepted the payment for the following npub. The payment goes on by itself when the recipient\'s reply comes back over Nostr.') : Language.getDefaultTranslation('No Nostr relay accepted the payment for the following npub, so it has to go another way.')) + Message.createLineBreak() + Message.createLineBreak() + "<span class=\"messageContainer\"><span class=\"message contextMenu rawData\">" + Common.htmlEncode(recipientAddress) + "</span>" + Language.createTranslatableContainer("<span>", Language.getDefaultTranslation('Copy'), [], "copy", true) + "</span>" + Message.createLineBreak() + Message.createLineBreak() + text;
+																									}
 																									
 																									// Set second button
 																									secondButton = Language.getDefaultTranslation('Open Response File');

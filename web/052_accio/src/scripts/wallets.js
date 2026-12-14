@@ -33,6 +33,9 @@ class Wallets {
 			// Set wallets
 			this.wallets = {};
 			
+			// Set Nostr rail control: off by default, run only while unlocked
+			this.nostr = new NostrRailControl(settings, this);
+			
 			// Set unverify address suffixes on close
 			this.unverifyAddressSuffixesOnClose = false;
 			
@@ -1311,6 +1314,9 @@ class Wallets {
 								// Append wallet to list of wallets
 								self.wallets[wallet.getKeyPath()] = wallet;
 								
+								// Give the wallet a Nostr identity if the rail runs
+								self.nostr.addWallet(wallet);
+								
 								// Check if start syncing
 								if(startSyncing === true) {
 								
@@ -2056,12 +2062,27 @@ class Wallets {
 			
 				// Start listener
 				this.listener.start();
+				
+				// Start the Nostr rail if it's turned on
+				this.nostr.start().catch(function(error) {
+				
+				});
 			}
+		}
+		
+		// Get Nostr
+		getNostr() {
+			
+			// Return Nostr rail control
+			return this.nostr;
 		}
 		
 		// Lock
 		lock(closeWallets = true) {
 		
+			// Stop the Nostr rail first: its sockets close, its pending sends go and its keys are zeroed
+			this.nostr.stop();
+			
 			// Check if password exists
 			if(this.password !== Wallets.NO_PASSWORD) {
 		
@@ -2168,6 +2189,9 @@ class Wallets {
 												// Check if wallet exists
 												if(self.walletExists(keyPath) === true) {
 											
+													// Remove the wallet's Nostr identity
+													self.nostr.removeWallet(keyPath);
+													
 													// Close wallet
 													wallet.close();
 													

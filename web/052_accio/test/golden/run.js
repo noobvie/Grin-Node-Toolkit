@@ -12,6 +12,7 @@
 //   node run.js --site <built site dir>            compare (exit 0 = green)
 //   node run.js --site <dir> --write               record fixtures (refuses to overwrite)
 //   node run.js --site <dir> --write --force       re-record (only when a change is INTENDED)
+//   node run.js --site <dir> --only nostr          the nostr phase alone (a control run; never GREEN)
 //
 // Chromium: --chrome <exe>, or $ACCIO_GOLDEN_CHROME, or the newest Playwright
 // chrome-headless-shell / chromium found under the usual cache directories.
@@ -41,16 +42,21 @@ const SETTLE_MS = 4000;
 
 // ── args ────────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
-	const a = { site: '', write: false, force: false, chrome: process.env.ACCIO_GOLDEN_CHROME || '', keepProfile: false };
+	const a = { site: '', write: false, force: false, chrome: process.env.ACCIO_GOLDEN_CHROME || '', keepProfile: false, only: '', net: '' };
 	for (let i = 0; i < argv.length; ++i) {
 		const k = argv[i];
 		if (k === '--site') a.site = argv[++i] || '';
 		else if (k === '--write') a.write = true;
 		else if (k === '--force') a.force = true;
 		else if (k === '--chrome') a.chrome = argv[++i] || '';
+		else if (k === '--only') a.only = argv[++i] || '';
+		else if (k === '--net') a.net = argv[++i] || '';
 		else if (k === '--help' || k === '-h') { a.help = true; }
 		else throw new Error(`unknown argument: ${k}`);
 	}
+	if (a.only && a.only !== 'nostr') throw new Error('--only takes one phase: nostr');
+	if (a.only && a.write) throw new Error('--only cannot record fixtures');
+	if (a.net && (!a.only || !NETS.includes(a.net))) throw new Error('--net takes mainnet or testnet, and only with --only');
 	return a;
 }
 
@@ -699,6 +705,7 @@ function keystoreV2Checks(fx, ks) {
 //      (one transaction), and the next unlock migrates them. A failed
 //      migration must never lock the user out.
 const K = require('./keystore.js');
+const { nostrPhase } = require('./nostr_phase.js');
 const CRYPTO_FIELDS = ['EncryptionVersion', 'Salt', 'NumberOfIterations', 'InitializationVector', 'BIP39SaltInitializationVector', 'EncryptedSeed', 'EncryptedBIP39Salt'];
 
 function hexOf(v) { return v && v.$type === 'Uint8Array' ? v.hex : v; }
@@ -880,10 +887,8 @@ async function keystorePhase(cdp, base, net) {
 // a fresh profile makes on its own, e.g. prices, which are off until the user
 // turns them on.
 function outboundChecks(external) {
-	const env = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8');
-	const m = env.match(/^SNAP_ONION=(\S+)$/m);
-	if (!m) throw new Error('oracle/inputs.env has no SNAP_ONION');
-	return external.filter((h) => h !== m[1]).map((h) => `outbound: a fresh profile tried ${h}; only the site's own onion is expected`);
+	const onion = siteOnion();
+	return external.filter((h) => h !== onion).map((h) => `outbound: a fresh profile tried ${h}; only the site's own onion is expected`);
 }
 
 // An unlocked wallet with the default settings may open one WebSocket: its own
@@ -891,12 +896,22 @@ function outboundChecks(external) {
 // page's host when served, 127.0.0.1 here; SNAP_DOMAIN in the standalone page,
 // which has no host of its own). Any other socket is a rail the user did not
 // turn on. Its HTTP requests go to the default node list and are not checked.
-function socketChecks(sockets) {
+function ownSockets() {
 	const env = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8');
 	const m = env.match(/^SNAP_DOMAIN=(\S+)$/m);
 	if (!m) throw new Error('oracle/inputs.env has no SNAP_DOMAIN');
-	const own = new Set(['ws://127.0.0.1/listen', `wss://${m[1]}/listen`]);
+	return new Set(['ws://127.0.0.1/listen', `wss://${m[1]}/listen`]);
+}
+function socketChecks(sockets) {
+	const own = ownSockets();
 	return sockets.filter((u) => !own.has(u)).map((u) => `an unlocked wallet opened a WebSocket to ${u}; only the site's own listener is expected`);
+}
+
+// The onion the page may try (outboundChecks).
+function siteOnion() {
+	const m = fs.readFileSync(path.join(HERE, 'oracle', 'inputs.env'), 'utf8').match(/^SNAP_ONION=(\S+)$/m);
+	if (!m) throw new Error('oracle/inputs.env has no SNAP_ONION');
+	return m[1];
 }
 
 // The page must run under the production CSP without breaking it: a violation
@@ -909,7 +924,7 @@ function cspChecks(violations) {
 async function main() {
 	const a = parseArgs(process.argv.slice(2));
 	if (a.help || !a.site) {
-		console.log('usage: node run.js --site <built site dir> [--write [--force]] [--chrome <exe>]');
+		console.log('usage: node run.js --site <built site dir> [--write [--force]] [--only nostr [--net mainnet|testnet]] [--chrome <exe>]');
 		return a.help ? 0 : 2;
 	}
 	// A directory is a hosted build, served over http. A single .html file is the
@@ -949,7 +964,7 @@ async function main() {
 		console.log(`index   sha256 ${crypto.createHash('sha256').update(fs.readFileSync(indexFile)).digest('hex')}`);
 		console.log(`browser ${exe}`);
 		let failed = 0;
-		for (const net of NETS) {
+		for (const net of (a.only ? [] : NETS)) {
 			const r = await probeNet(cdp, base, net, probesSrc, misses, server);
 			const fx = path.join(FIXTURES, `${net}.json`);
 			console.log(`\n[${net}] booted in ${(r.bootMs / 1000).toFixed(1)} s; blocked outbound hosts: ${r.external.length ? r.external.join(', ') : 'none'}`);
@@ -976,7 +991,7 @@ async function main() {
 				console.log(`[${net}] PASS — every recorded value matches`);
 			}
 		}
-		for (const net of NETS) {
+		for (const net of (a.only ? [] : NETS)) {
 			const t0 = Date.now();
 			const k = await keystorePhase(cdp, base, net);
 			if (k.length) {
@@ -988,7 +1003,19 @@ async function main() {
 			}
 		}
 		if (K.dismissed.length) console.log(`[keystore] offline notices dismissed: ${K.dismissed.length} (${[...new Set(K.dismissed)].join(', ')})`);
-		if (!single) {
+		const nostrHelpers = { openTab, closeTab, readShim, drainReports, server, RNG_SHIM, FIRST_VISIT_SHIM, CSP_SHIM, READY_EXPR, onion: siteOnion(), ownSockets: ownSockets() };
+		for (const net of (a.net ? [a.net] : NETS)) {
+			const t0 = Date.now();
+			const n = await nostrPhase(cdp, nostrHelpers, base, net, probesSrc);
+			if (n.length) {
+				failed += n.length;
+				console.log(`\n[${net}] nostr FAIL — ${n.length} problem(s):`);
+				for (const line of n) console.log(`  ${line}`);
+			} else {
+				console.log(`\n[${net}] nostr PASS — off opens nothing; on publishes each wallet's relay list; five refused payments make no transaction; the peer's S1 is answered with a plain S2 it reads and B finalizes; the same wrap again and a re-send make no second transaction; a lock mid-receive leaves no record and the unlock's catch-up receives it once; a send's reply is taken once, only from the key paid, held during a file pick; the send dialog ends on the reply and Cancel removes the send; a name resolves and __proto__ does not; a forged relay list is not followed; AUTH answered; no secret key in any frame; a burst over the unwrap budget is dropped unopened; lock and off close every socket (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+			}
+		}
+		if (!single && !a.only) {
 			console.log('');
 			const e = await checkErrorPages(cdp, server, a.site);
 			if (e.length) {
@@ -1007,7 +1034,8 @@ async function main() {
 				console.log('[precache] PASS — every script and stylesheet a cached page loads is cached too');
 			}
 		}
-		console.log(failed ? '\nGOLDEN: RED' : (a.write ? '\nGOLDEN: fixtures recorded' : '\nGOLDEN: GREEN'));
+		if (a.only) console.log(failed ? '\nGOLDEN (nostr phase only): RED' : '\nGOLDEN (nostr phase only): no problem; a partial run is never GREEN');
+		else console.log(failed ? '\nGOLDEN: RED' : (a.write ? '\nGOLDEN: fixtures recorded' : '\nGOLDEN: GREEN'));
 		return failed ? 1 : 0;
 	} finally {
 		cleanup();

@@ -17,7 +17,14 @@ class SettingsSection extends Section {
 			
 			// Set self
 			var self = this;
-			
+
+			// Nostr rail control change event
+			$(this.getWallets().getNostr()).on(NostrRailControl.CHANGE_EVENT, function() {
+
+				// Show Nostr status
+				self.showNostrStatus();
+			});
+
 			// Settings change event
 			$(this.getSettings()).on(Settings.CHANGE_EVENT, function(event, setting) {
 			
@@ -1561,7 +1568,10 @@ class SettingsSection extends Section {
 							
 							// Return waiting until all settings' dependencies are checked
 							return Promise.all(checkingSettingsDependencies).then(function() {
-							
+
+								// Show Nostr status
+								self.showNostrStatus();
+
 								// Set wallet type select value
 								self.getDisplay().find("select.walletType").val(Consensus.getWalletType()).children("option").enable().filter(":selected").disable();
 								
@@ -1603,11 +1613,54 @@ class SettingsSection extends Section {
 		
 		// Get initialize error header
 		getInitializeErrorHeader() {
-		
+
 			// Return initialize error header
 			return Language.getDefaultTranslation('Settings Error');
 		}
-		
+
+		// Show Nostr status
+		showNostrStatus() {
+
+			// Get Nostr status and its display
+			var status = this.getWallets().getNostr().getStatus();
+			var display = this.getDisplay().find("div.nostrStatus");
+
+			// Empty display, and hide it while Nostr is off: then no npub is on screen
+			display.empty();
+			if(status["enabled"] === false) {
+
+				// Hide display
+				display.addClass("hide");
+
+				// Return
+				return;
+			}
+
+			// Say first what stops a payment: payment proofs being required stops every one from a Goblin wallet
+			var lines = [];
+			if(status["requirePaymentProof"] === true) {
+				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Payment proofs are required, so Nostr receives no payments from Goblin wallets.')));
+			}
+			if(status["refusedRelays"] === true) {
+				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Some Nostr relays can\'t be used. A relay is a wss:// address on a named host, and only the first three are used.')));
+			}
+			if(status["running"] === false) {
+				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr isn\'t connected. Check the Nostr relays in the settings.')));
+			}
+
+			// Otherwise list the relays in use and each wallet's npub, which a sender pays
+			else {
+				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr relays in use: %1$y'), [status["relays"].join(", ")]));
+				for(var i = 0; i < status["wallets"]["length"]; ++i) {
+					var wallet = status["wallets"][i];
+					lines.push("<p>" + Language.createTranslatableContainer("<span>", (wallet["name"] === Wallet.NO_NAME) ? Language.getDefaultTranslation('Wallet %1$s') : "%1$y", [(wallet["name"] === Wallet.NO_NAME) ? wallet["walletKeyPath"].toFixed() : wallet["name"]]) + "<span class=\"npub\">" + Common.htmlEncode(wallet["npub"]) + "</span></p>");
+				}
+			}
+
+			// Show lines
+			display.html(lines.join("")).removeClass("hide");
+		}
+
 		// Save setting delay milliseconds
 		static get SAVE_SETTING_DELAY_MILLISECONDS() {
 		

@@ -5914,6 +5914,30 @@ class Api {
 										// Otherwise
 										else {
 										
+											// Start the Nostr send if the destination is an npub and the rail runs: the payment is registered with the
+											// rail, then published, and the recipient's reply is handed to this dialog as if read from their response file
+											var nostrSend = self.wallets.getNostr().startSend(wallet.getKeyPath(), url, encodedSlate);
+											
+											// Check if sending over Nostr
+											if(nostrSend !== NostrRailControl.NO_SEND) {
+												
+												// Every way this dialog ends settles this promise: the Nostr send ends with it, so no later reply is delivered
+												var nostrSettle = function(settle) {
+													
+													// Return settling after removing the Nostr send
+													return function(value) {
+														
+														// Remove Nostr send
+														nostrSend.remove();
+
+														// Settle
+														settle(value);
+													};
+												};
+												resolve = nostrSettle(resolve);
+												reject = nostrSettle(reject);
+											}
+											
 											// Initialize response
 											var response = Api.NO_RESPONSE;
 											
@@ -5987,9 +6011,23 @@ class Api {
 																			// Block input
 																			$("body").addClass("blockInput");
 																			
+																			// Check if sending over Nostr
+																			if(nostrSend !== NostrRailControl.NO_SEND) {
+																				
+																				// A file is being picked: a reply over Nostr waits until the pick ends
+																				nostrSend.startFilePick();
+																			}
+																			
 																			// Open file
 																			var openFile = function(file) {
 																			
+																				// Check if sending over Nostr
+																				if(nostrSend !== NostrRailControl.NO_SEND) {
+																					
+																					// A file was chosen: it wins over a reply over Nostr
+																					nostrSend.endFilePick(true);
+																				}
+																				
 																				// Create file reader
 																				var fileReader = new FileReader();
 																				
@@ -6069,6 +6107,13 @@ class Api {
 																						button.focus().removeClass("focus");
 																					}
 																				}
+																				
+																				// Check if sending over Nostr
+																				if(nostrSend !== NostrRailControl.NO_SEND) {
+																					
+																					// No file was chosen: a reply over Nostr that came meanwhile is delivered now
+																					nostrSend.endFilePick(false);
+																				}
 																			};
 																			
 																			// Check if File System API is supported
@@ -6101,11 +6146,25 @@ class Api {
 																								// Focus on button
 																								button.focus().removeClass("focus");
 																							}
+																							
+																							// Check if sending over Nostr
+																							if(nostrSend !== NostrRailControl.NO_SEND) {
+																								
+																								// No file was chosen: a reply over Nostr that came meanwhile is delivered now
+																								nostrSend.endFilePick(false);
+																							}
 																						}
 																						
 																						// Otherwise
 																						else {
 																						
+																							// Check if sending over Nostr
+																							if(nostrSend !== NostrRailControl.NO_SEND) {
+																								
+																								// A file was chosen: it wins over a reply over Nostr
+																								nostrSend.endFilePick(true);
+																							}
+																							
 																							// Get selected file
 																							fileHandles[0].getFile().then(function(file) {
 																							
@@ -6194,6 +6253,13 @@ class Api {
 																							
 																								// Focus on button
 																								button.focus().removeClass("focus");
+																							}
+																							
+																							// Check if sending over Nostr
+																							if(nostrSend !== NostrRailControl.NO_SEND) {
+																							
+																								// No file was chosen: a reply over Nostr that came meanwhile is delivered now
+																								nostrSend.endFilePick(false);
 																							}
 																						}
 																						
@@ -6292,6 +6358,23 @@ class Api {
 															}
 														});
 													
+														// Return waiting for a relay's answer to a payment sent over Nostr (at once for any other send), then
+														// replace message
+														return ((nostrSend !== NostrRailControl.NO_SEND) ? nostrSend.getDelivery() : Promise.resolve()).then(function() {
+														
+														// Check if cancel occurred while waiting
+														if(cancelOccurred !== Common.NO_CANCEL_OCCURRED && cancelOccurred() === true) {
+															
+															// Turn off message before show not cancelable event API event
+															$(self.message).off(Message.BEFORE_SHOW_NOT_CANCELABLE_EVENT + ".api");
+															
+															// Reject canceled error
+															reject(Common.CANCELED_ERROR);
+															
+															// Return
+															return;
+														}
+														
 														// Return replace message
 														return self.message.replace(Api.GET_TRANSACTION_RESPONSE_MESSAGE, [fileContents, fileName]).then(function(replaceResult) {
 														
@@ -6328,6 +6411,7 @@ class Api {
 																// Reject canceled error
 																reject(Common.CANCELED_ERROR);
 															}
+														});
 														});
 													}
 													
@@ -6420,6 +6504,29 @@ class Api {
 														// Reject canceled error
 														reject(Common.CANCELED_ERROR);
 													});
+													
+													// Check if sending over Nostr
+													if(nostrSend !== NostrRailControl.NO_SEND) {
+														
+														// Get message second button
+														var nostrButton = self.message.messageDisplay.find("button").eq(1);
+														
+														// The dialog is shown and its button events are bound, so it can take a reply: a reply over Nostr sets the
+														// response and clicks the second button, as reading a response file does, and a reply held for the dialog is
+														// delivered at once
+														nostrSend.bind(function(slatepack) {
+															
+															// Check if cancel didn't occur and no response or response error exists
+															if((cancelOccurred === Common.NO_CANCEL_OCCURRED || cancelOccurred() === false) && response === Api.NO_RESPONSE && responseError === Api.NO_RESPONSE_ERROR) {
+																
+																// Set response to the reply
+																response = slatepack;
+																
+																// Trigger click on button
+																nostrButton.trigger("click");
+															}
+														});
+													}
 												}
 												
 												// Otherwise

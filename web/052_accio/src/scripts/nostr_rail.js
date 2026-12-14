@@ -148,8 +148,10 @@ class NostrRail {
 
 				})).then(function() {
 
-					// Connect
-					self.connect();
+					// Connect, unless stop() ran while the keys were being made: a stopped rail opens no socket
+					if(self.running === true) {
+						self.connect();
+					}
 				});
 			}
 
@@ -417,10 +419,33 @@ class NostrRail {
 				throw "Not a plain payment slatepack.";
 			}
 			var pendingSend = this.registerPendingSend(walletKeyPath, header["id"], recipientPublicKey);
+			var published = this.sendSlatepack(walletKeyPath, recipientPublicKey, slatepack);
+			pendingSend.setPublished(published);
 			return {
 				"pendingSend": pendingSend,
-				"published": this.sendSlatepack(walletKeyPath, recipientPublicKey, slatepack)
+				"published": published
 			};
+		}
+
+		// Get pending send
+		getPendingSend(walletKeyPath) {
+
+			// Return the wallet's open send, or no pending send: a send holds its wallet's transactions lock until it
+			// ends, so a wallet has one at most
+			var found = NostrRail.NO_PENDING_SEND;
+			this.pendingSends.forEach(function(pendingSend) {
+				if(pendingSend.walletKeyPath === walletKeyPath && pendingSend.isRemoved() === false) {
+					found = pendingSend;
+				}
+			});
+			return found;
+		}
+
+		// Has public key
+		hasPublicKey(publicKey) {
+
+			// Return if the key is one of this browser's wallets
+			return this.publicKeys.has(publicKey) === true;
 		}
 
 		// Send slatepack
@@ -466,14 +491,16 @@ class NostrRail {
 		}
 
 		// Publish relay lists
-		publishRelayLists() {
+		publishRelayLists(walletKeyPaths = NostrRail.ALL_WALLETS) {
 
 			// Set self
 			var self = this;
 
-			// Return publishing each wallet's kind-10050 list of our relays to our relays
+			// Return publishing each wallet's kind-10050 list of our relays to our relays, or only the given wallets'
 			var createdAt = Math.floor(Date.now() / 1000);
-			return Promise.all(Array.from(this.identities.values()).map(function(identity) {
+			return Promise.all(Array.from(this.identities.values()).filter(function(identity) {
+				return walletKeyPaths === NostrRail.ALL_WALLETS || walletKeyPaths.indexOf(identity["walletKeyPath"]) !== -1;
+			}).map(function(identity) {
 				return self.publish(NostrTools.finalizeEvent(NostrProtocol.buildRelayListTemplate(self.relays, createdAt), identity["secretKey"]), self.relays, identity["walletKeyPath"]);
 			}));
 		}
@@ -612,6 +639,13 @@ class NostrRail {
 		static get NO_NPUB() {
 
 			// Return no npub
+			return null;
+		}
+
+		// No pending send
+		static get NO_PENDING_SEND() {
+
+			// Return no pending send
 			return null;
 		}
 
@@ -866,6 +900,40 @@ class NostrPendingSend {
 			this.deliver = NostrPendingSend.NO_DELIVER;
 			this.picking = false;
 			this.removed = false;
+
+			// Set delivery: the publish's outcome once known, and a promise of it that never rejects
+			this.accepted = NostrPendingSend.NOT_KNOWN;
+			this.delivery = Promise.resolve(false);
+		}
+
+		// Set published
+		setPublished(published) {
+
+			// Set self
+			var self = this;
+
+			// Keep the outcome of publishing the payment: true once a relay accepted it, false if none did
+			this.delivery = published.then(function() {
+				self.accepted = true;
+				return true;
+			}, function() {
+				self.accepted = false;
+				return false;
+			});
+		}
+
+		// Get delivery
+		getDelivery() {
+
+			// Return a promise of whether a relay accepted the payment; it never rejects
+			return this.delivery;
+		}
+
+		// Is accepted
+		isAccepted() {
+
+			// Return true once a relay accepted the payment, false if none did, or not known
+			return this.accepted;
 		}
 
 		// Get recipient public key
@@ -975,6 +1043,13 @@ class NostrPendingSend {
 			// Return no deliver
 			return null;
 		}
+
+		// Not known
+		static get NOT_KNOWN() {
+
+			// Return not known
+			return null;
+		}
 }
 
 // Nostr responder class
@@ -1056,6 +1131,9 @@ class NostrRelay {
 			this.delay = NostrRelay.MINIMUM_RECONNECT_DELAY_MILLISECONDS;
 			this.reconnectTimeout = NostrRelay.NO_TIMEOUT;
 			this.closed = false;
+
+			// Set authenticated: this socket's NIP-42 challenge was answered
+			this.authenticated = false;
 		}
 
 		// Get URL
@@ -1106,6 +1184,7 @@ class NostrRelay {
 					return;
 				}
 				self.delay = NostrRelay.MINIMUM_RECONNECT_DELAY_MILLISECONDS;
+				self.authenticated = false;
 				self.subscriptions.forEach(function(filter, id) {
 					self.send(["REQ", id, filter]);
 				});
@@ -1289,7 +1368,15 @@ class NostrRelay {
 						}
 						else if(typeof message[3] === "string" && message[3].indexOf("auth-required:") === 0 && publish["authenticationRetried"] === false) {
 							publish["authenticationRetried"] = true;
-							publish["waitingForAuthentication"] = true;
+
+							// The relay refused it before it read our answer to its challenge: send it again now if the answer
+							// went already (it reaches the relay before this), else when the challenge comes
+							if(this.authenticated === true) {
+								this.send(["EVENT", publish["event"]]);
+							}
+							else {
+								publish["waitingForAuthentication"] = true;
+							}
 						}
 						else {
 							this.endPublish(message[1], false);
@@ -1315,6 +1402,7 @@ class NostrRelay {
 							});
 						}
 						this.rail.authenticate(this, message[1], walletKeyPaths);
+						this.authenticated = true;
 						this.subscriptions.forEach(function(filter, id) {
 							self.send(["REQ", id, filter]);
 						});
@@ -1431,8 +1519,408 @@ class NostrRelay {
 		}
 }
 
+// Nostr rail control class: the wallet's side of the rail. It keeps the two
+// settings (off by default, and the relays), runs a rail only while the wallets
+// are unlocked and the setting is on, keeps it in step with the wallets created
+// and deleted meanwhile, and answers the send screen and the settings screen.
+// Wallets owns one; start() is called where the listener starts and stop() on
+// every lock.
+class NostrRailControl {
+
+	// Public
+
+		// Constructor
+		constructor(settings, wallets) {
+
+			// Set settings and wallets
+			this.settings = settings;
+			this.wallets = wallets;
+
+			// Set the settings' values to their defaults until read
+			this.enabled = NostrRailControl.SETTINGS_ENABLE_NOSTR_DEFAULT_VALUE;
+			this.relaysText = NostrRailControl.SETTINGS_NOSTR_RELAYS_DEFAULT_VALUE;
+			this.requirePaymentProof = false;
+
+			// Set unlocked (between start() and stop()) and no rail
+			this.unlocked = false;
+			this.rail = NostrRailControl.NO_RAIL;
+
+			// Set self
+			var self = this;
+
+			// Once database is initialized
+			Database.onceInitialized(function() {
+
+				// Return promise
+				return new Promise(function(resolve, reject) {
+
+					// Return creating the settings, then reading them
+					return Promise.all([
+						self.settings.createValue(NostrRailControl.SETTINGS_ENABLE_NOSTR_NAME, NostrRailControl.SETTINGS_ENABLE_NOSTR_DEFAULT_VALUE),
+						self.settings.createValue(NostrRailControl.SETTINGS_NOSTR_RELAYS_NAME, NostrRailControl.SETTINGS_NOSTR_RELAYS_DEFAULT_VALUE)
+					]).then(function() {
+						return Promise.all([
+							self.settings.getValue(NostrRailControl.SETTINGS_ENABLE_NOSTR_NAME),
+							self.settings.getValue(NostrRailControl.SETTINGS_NOSTR_RELAYS_NAME)
+						]);
+					}).then(function(values) {
+
+						// A stored value of another type reads as the default, as the settings screen reads it
+						self.enabled = values[0] === true;
+						self.relaysText = (typeof values[1] === "string") ? values[1] : NostrRailControl.SETTINGS_NOSTR_RELAYS_DEFAULT_VALUE;
+						resolve();
+
+					}).catch(function(error) {
+						reject();
+					});
+				});
+			});
+
+			// Settings change event
+			$(this.settings).on(Settings.CHANGE_EVENT, function(event, setting) {
+
+				// Check what setting changed
+				switch(setting[Settings.DATABASE_SETTING_NAME]) {
+
+					// Enable Nostr: start or stop the rail, and publish the relay list on enable
+					case NostrRailControl.SETTINGS_ENABLE_NOSTR_NAME:
+						self.enabled = setting[Settings.DATABASE_VALUE_NAME] === true;
+						self.restart(true);
+						break;
+
+					// Nostr relays: a running rail starts again on the new relays and publishes them
+					case NostrRailControl.SETTINGS_NOSTR_RELAYS_NAME:
+						self.relaysText = (typeof setting[Settings.DATABASE_VALUE_NAME] === "string") ? setting[Settings.DATABASE_VALUE_NAME] : NostrRailControl.SETTINGS_NOSTR_RELAYS_DEFAULT_VALUE;
+						if(self.enabled === true) {
+							self.restart(true);
+						}
+						break;
+
+					// Require payment proof: Goblin pays without a proof, so the status says the rail receives nothing
+					case Api.SETTINGS_REQUIRE_PAYMENT_PROOF_NAME:
+						self.requirePaymentProof = setting[Settings.DATABASE_VALUE_NAME] === true;
+						self.changed();
+						break;
+				}
+			});
+		}
+
+		// Start
+		start() {
+
+			// Set self
+			var self = this;
+
+			// The wallets are unlocked: read require payment proof, then run the rail if it's on. No relay list is
+			// published here, only when the rail is turned on or its relays change.
+			this.unlocked = true;
+			return this.settings.getValue(Api.SETTINGS_REQUIRE_PAYMENT_PROOF_NAME).then(function(value) {
+				self.requirePaymentProof = value === true;
+			}).catch(function(error) {
+			}).then(function() {
+				return (self.unlocked === true && self.rail === NostrRailControl.NO_RAIL) ? self.restart(false) : Promise.resolve();
+			});
+		}
+
+		// Stop
+		stop() {
+
+			// The wallets are locked: stop the rail, which closes its sockets, drops its pending sends and zeroes its keys
+			this.unlocked = false;
+			if(this.rail !== NostrRailControl.NO_RAIL) {
+				var rail = this.rail;
+				this.rail = NostrRailControl.NO_RAIL;
+				rail.stop();
+				this.changed();
+			}
+		}
+
+		// Add wallet
+		addWallet(wallet) {
+
+			// Set self
+			var self = this;
+
+			// A wallet created or recovered while the rail runs gets its identity and publishes its relay list
+			var rail = this.rail;
+			if(rail === NostrRailControl.NO_RAIL || rail.isRunning() === false) {
+				return;
+			}
+			rail.addWallet(wallet).then(function() {
+				self.changed();
+				return rail.publishRelayLists([wallet.getKeyPath()]);
+			}).catch(function(error) {
+			});
+		}
+
+		// Remove wallet
+		removeWallet(walletKeyPath) {
+
+			// A wallet deleted while the rail runs loses its identity, and its key is zeroed
+			if(this.rail !== NostrRailControl.NO_RAIL) {
+				this.rail.removeIdentity(walletKeyPath);
+				this.changed();
+			}
+		}
+
+		// Get rail
+		getRail() {
+
+			// Return the running rail, or no rail
+			return (this.rail !== NostrRailControl.NO_RAIL && this.rail.isRunning() === true) ? this.rail : NostrRailControl.NO_RAIL;
+		}
+
+		// Get relays
+		getRelays() {
+
+			// Return the relays the rail uses: Goblin's defaults when none are set, otherwise the valid ones of those set
+			// (none, if none is valid: a list that was typed is never replaced by the defaults)
+			var text = this.relaysText.trim();
+			return NostrProtocol.filterRelayUrls((text["length"] === 0) ? NostrProtocol.DEFAULT_RELAYS : text.split(/[\s,]+/u));
+		}
+
+		// Parse destination
+		parseDestination(text) {
+
+			// Read a send's recipient with the destination grammar while the rail is turned on, and as nothing of the
+			// rail's while it's off: then a recipient is read exactly as without the rail
+			if(this.enabled === false) {
+				return {
+					"type": NostrProtocol.OTHER_DESTINATION
+				};
+			}
+			return NostrProtocol.parseDestination(text, NostrTools.nip19.decode);
+		}
+
+		// Is Nostr destination
+		static isNostrDestination(destination) {
+
+			// Return if the destination is paid over Nostr
+			return destination["type"] === NostrProtocol.NPUB_DESTINATION || destination["type"] === NostrProtocol.NIP05_DESTINATION;
+		}
+
+		// Resolve destination
+		resolveDestination(destination) {
+
+			// Set self
+			var self = this;
+
+			// Return promise: the npub a Nostr destination pays, no recipient for any other destination, or a rejection
+			// that says why the destination can't be paid. A name is looked up over NIP-05 (the library refuses a
+			// redirect), and the server's answer counts only if its key is a 64-character lower-case hex string.
+			if(NostrRailControl.isNostrDestination(destination) === false) {
+				return Promise.resolve(NostrRailControl.NO_RECIPIENT);
+			}
+			var rail = this.getRail();
+			if(rail === NostrRailControl.NO_RAIL) {
+				return Promise.reject(Language.getDefaultTranslation('Nostr isn\'t connected. Check the Nostr relays in the settings.'));
+			}
+			var getPublicKey = (destination["type"] === NostrProtocol.NPUB_DESTINATION) ? Promise.resolve(destination["publicKey"]) : new Promise(function(resolve, reject) {
+				var timeout = setTimeout(function() {
+					reject(Language.getDefaultTranslation('That Nostr name doesn\'t lead to a key.'));
+				}, NostrRailControl.NIP05_TIMEOUT_MILLISECONDS);
+				NostrTools.nip05.queryProfile(destination["address"]).then(function(answer) {
+					clearTimeout(timeout);
+					var publicKey = NostrProtocol.checkNip05Answer(answer);
+					if(publicKey === NostrProtocol.NO_PUBLIC_KEY) {
+						reject(Language.getDefaultTranslation('That Nostr name doesn\'t lead to a key.'));
+					}
+					else {
+						resolve(publicKey);
+					}
+				}).catch(function(error) {
+					clearTimeout(timeout);
+					reject(Language.getDefaultTranslation('That Nostr name doesn\'t lead to a key.'));
+				});
+			});
+			return getPublicKey.then(function(publicKey) {
+
+				// A wallet's own messages are dropped on arrival, so a payment between this browser's wallets never arrives
+				if(self.getRail() === NostrRailControl.NO_RAIL) {
+					return Promise.reject(Language.getDefaultTranslation('Nostr isn\'t connected. Check the Nostr relays in the settings.'));
+				}
+				if(self.getRail().hasPublicKey(publicKey) === true) {
+					return Promise.reject(Language.getDefaultTranslation('Wallets in this browser can\'t pay each other over Nostr.'));
+				}
+				return NostrRail.npubOf(publicKey);
+			});
+		}
+
+		// Start send
+		startSend(walletKeyPath, url, encodedSlate) {
+
+			// Called by the send dialog before it shows a file send's slatepack. Return the pending send if the
+			// destination is an npub and the rail runs (the payment is then registered, then published), or no send:
+			// the dialog is then the plain file send.
+			var rail = this.getRail();
+			if(rail === NostrRailControl.NO_RAIL || typeof encodedSlate !== "string" || typeof url !== "string") {
+				return NostrRailControl.NO_SEND;
+			}
+			var destination = NostrProtocol.parseDestination(url, NostrTools.nip19.decode);
+			if(destination["type"] !== NostrProtocol.NPUB_DESTINATION) {
+				return NostrRailControl.NO_SEND;
+			}
+			try {
+				return rail.startSend(walletKeyPath, destination["publicKey"], encodedSlate)["pendingSend"];
+			}
+			catch(error) {
+				return NostrRailControl.NO_SEND;
+			}
+		}
+
+		// Get pending send
+		getPendingSend(walletKeyPath) {
+
+			// Return the wallet's open Nostr send, or no send
+			var rail = this.getRail();
+			var pendingSend = (rail === NostrRailControl.NO_RAIL) ? NostrRail.NO_PENDING_SEND : rail.getPendingSend(walletKeyPath);
+			return (pendingSend === NostrRail.NO_PENDING_SEND) ? NostrRailControl.NO_SEND : pendingSend;
+		}
+
+		// Get status
+		getStatus() {
+
+			// Return what the settings screen shows: if it's on, if a rail runs, its relays, if a typed relay was
+			// refused, each unlocked wallet's npub, and if require payment proof stops Goblin's payments
+			var rail = this.getRail();
+			var text = this.relaysText.trim();
+			var typed = (text["length"] === 0) ? [] : text.split(/[\s,]+/u);
+			var wallets = [];
+			if(rail !== NostrRailControl.NO_RAIL) {
+				try {
+					var list = this.wallets.getWalletsInOrder();
+				}
+				catch(error) {
+					var list = [];
+				}
+				for(var i = 0; i < list["length"]; ++i) {
+					var npub = rail.getNpub(list[i].getKeyPath());
+					if(npub !== NostrRail.NO_NPUB) {
+						wallets.push({
+							"walletKeyPath": list[i].getKeyPath(),
+							"name": list[i].getName(),
+							"npub": npub
+						});
+					}
+				}
+			}
+			return {
+				"enabled": this.enabled === true,
+				"running": rail !== NostrRailControl.NO_RAIL,
+				"relays": (rail !== NostrRailControl.NO_RAIL) ? rail.relays.slice() : this.getRelays(),
+				"refusedRelays": typed["length"] !== NostrProtocol.filterRelayUrls(typed)["length"],
+				"wallets": wallets,
+				"requirePaymentProof": this.requirePaymentProof === true
+			};
+		}
+
+		// Settings enable Nostr name
+		static get SETTINGS_ENABLE_NOSTR_NAME() {
+
+			// Return settings enable Nostr name
+			return "Enable Nostr";
+		}
+
+		// Settings enable Nostr default value
+		static get SETTINGS_ENABLE_NOSTR_DEFAULT_VALUE() {
+
+			// Off until the user turns it on: the relays see the visitor's IP address, the wallet's npub and when it's online
+			return false;
+		}
+
+		// Settings Nostr relays name
+		static get SETTINGS_NOSTR_RELAYS_NAME() {
+
+			// Return settings Nostr relays name
+			return "Nostr Relays";
+		}
+
+		// Settings Nostr relays default value
+		static get SETTINGS_NOSTR_RELAYS_DEFAULT_VALUE() {
+
+			// Return empty: Goblin's default relays
+			return "";
+		}
+
+		// Change event
+		static get CHANGE_EVENT() {
+
+			// Return change event: the rail started, stopped, or its wallets or settings changed
+			return "NostrRailControlChangeEvent";
+		}
+
+		// No rail
+		static get NO_RAIL() {
+
+			// Return no rail
+			return null;
+		}
+
+		// No send
+		static get NO_SEND() {
+
+			// Return no send
+			return null;
+		}
+
+		// No recipient
+		static get NO_RECIPIENT() {
+
+			// Return no recipient
+			return null;
+		}
+
+		// NIP-05 timeout milliseconds
+		static get NIP05_TIMEOUT_MILLISECONDS() {
+
+			// Return 15 seconds
+			return 15 * 1000;
+		}
+
+	// Private
+
+		// Restart
+		restart(publish) {
+
+			// Set self
+			var self = this;
+
+			// Stop the running rail, then start one if the wallets are unlocked, the rail is on and a relay is valid
+			if(this.rail !== NostrRailControl.NO_RAIL) {
+				this.rail.stop();
+				this.rail = NostrRailControl.NO_RAIL;
+			}
+			var relays = this.getRelays();
+			if(this.unlocked === false || this.enabled === false || relays["length"] === 0) {
+				this.changed();
+				return Promise.resolve();
+			}
+			var rail = new NostrRail({
+				"relays": relays
+			});
+			this.rail = rail;
+			return rail.start(this.wallets).then(function() {
+				self.changed();
+				if(self.rail === rail && rail.isRunning() === true && publish === true) {
+					return rail.publishRelayLists().catch(function(error) {
+					});
+				}
+			});
+		}
+
+		// Changed
+		changed() {
+
+			// Trigger change event
+			$(this).trigger(NostrRailControl.CHANGE_EVENT);
+		}
+}
+
 
 // Main function
 
 // Set global object's Nostr rail
 globalThis["NostrRail"] = NostrRail;
+
+// Set global object's Nostr rail control
+globalThis["NostrRailControl"] = NostrRailControl;

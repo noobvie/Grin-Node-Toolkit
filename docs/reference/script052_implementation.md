@@ -36,7 +36,7 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Pin enforcement | **Retired 2026-12-03.** Upstream is no longer pinned; `accio_build` reads `web/052_accio/src/` and verifies nothing against upstream. The golden oracle (`web/052_accio/test/golden/oracle/`) is what pins the build output now |
 | Branding | **No phrase map anywhere since 2026-12-06.** Every string is final where it is written: `src/i18n/<id>.json`, the JS sources and the templates. A translation key is the English text, so changing an English string renames a key — see *What replaced the brand map* |
 | Site build | `web/052_accio/build/build.js` — Node ≥ 20, **zero npm dependencies**, no network; `052_lib_build.sh` stages, checks, writes the manifest and swaps. Node is installed on demand (`_acc_ensure_node`). `build/test/` — **60 tests, 60 pass** (`node --test` from `web/052_accio/build/`, 2026-12-12). See *Site build (Node)* |
-| Nostr rail | **Core built 2026-12-12 (P13-1), no caller**: the protocol, the identity, the inbound pipeline, the pending sends, the responder and the relay client, with `nostr-tools` 2.26.1. Nothing starts it: the setting, the unlock / lock wiring and the send dialog are the next part. See *Nostr rail (Goblin)* |
+| Nostr rail | **Built 2026-12-12 → 13 (P13-1 core, P13-2 wiring), off by default, never run against a real relay**: Settings → *Nostr Settings* (enable, relays, status with each wallet's npub), started at unlock and stopped first at lock, the send dialog's npub / NIP-05 destination. Golden's nostr phase drives it against its own relay; R13 reviews both parts; P14 owes the real runs. The audit has not reviewed it. See *Nostr rail (Goblin)* |
 | Hub 05 key `2` | `run_sub "052_grin_accio.sh" \|\| true` since 2026-08-10. The `_slot_notice` arm is deleted, not aliased |
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
@@ -1296,9 +1296,9 @@ Confirmed by reading the loop, which is driven by `patched[]`, not by a fixed li
 
 Pays a [Goblin](https://goblin.st) wallet and is paid by one: the slatepack travels as an
 encrypted Nostr message (Goblin protocol v1, a NIP-17 direct message) instead of being copied and
-pasted. Built 2026-12-12 as a core with **no caller**: the three scripts load on every page
-(deferred, after `interaction.js`), but nothing creates a `NostrRail`. The setting, starting it at
-unlock and stopping it at lock, and the send dialog's Nostr destination come next.
+pasted. The core was built 2026-12-12 (P13-1); the setting, the unlock / lock wiring and the send
+dialog's Nostr branch the next day (P13-2). Off by default. Never run against a real relay or a
+real Goblin wallet: that is P14 (*Acceptance runs owed* → *Nostr rail (P14)*).
 
 | File (`src/scripts/`) | What |
 |---|---|
@@ -1335,14 +1335,52 @@ wallet, then the subscription and any event refused as `auth-required` are sent 
 a dropped socket reconnects with a backoff from 1 s to 60 s while the rail runs. The subscription
 looks back three days (NIP-59 dates a wrap up to two days early). Publishing the kind-10050 list is
 `publishRelayLists()`, which `start()` does not call: the caller publishes when the rail is
-enabled and when the relays change.
+enabled and when the relays change. An event refused as `auth-required` is sent again once the
+challenge is answered, whichever of the two the relay's answers bring first (P13-2-3).
+
+**The setting** — Settings → *Nostr Settings*: "Enable Nostr" (off by default) and "Nostr
+Relays" (up to three `wss://` addresses separated by spaces; empty means Goblin's defaults). The
+section's own text says what the relays see (the IP address, each wallet's npub, when the wallet
+is online), that Tor Browser on the onion site hides the IP, and that while "Require Payment
+Proof" is on Nostr receives nothing from Goblin wallets (they attach no proof). Below the
+settings, a status shown only while Nostr is on: that warning again when the setting is on, the
+relays refused by the filter, "Nostr relays in use: …" or "Nostr isn't connected", and each
+unlocked wallet's npub (selectable, never its key). Off: no socket, no npub anywhere.
+
+**`NostrRailControl`** (`nostr_rail.js`, so D79's two files stay two) owns the two settings and
+the one `NostrRail`. `Wallets` makes it, starts it after the node and listener connect, stops it
+**first** in `lock()`, adds a wallet on create / recover and removes one on delete. Enabling, or
+changing the relays while enabled, restarts the rail and calls `publishRelayLists()`; adding a
+wallet publishes that wallet's list only. `start()` opens no socket if `stop()` ran while the
+identities were being derived (P13-2-1). A receive's `Interaction` carries the wallet's key path
+and no URL: the listener path reads `getUrl()` only to compare it with `NO_URL`, then takes the key
+path (`wallets.js`, the `REQUEST_RECEIVE_EVENT` handler). A lock between the wallet building its
+reply and the responder sending it leaves no record: the responder refuses once the rail stopped,
+and the listener records a received payment only after `respond()` resolves (golden's step 5b).
+
+**Sending** — the destination grammar applies only while Nostr is on: an `npub1…`, or a
+`name@domain` resolved by NIP-05 (15 s; the library returns `names[name]` unchecked, so only a
+64-character lower-case hex key counts, and `__proto__`, which finds `Object.prototype`, leads
+nowhere). A bare name, a bad npub or a bad name is refused
+with its reason before any fee is asked. A Nostr destination sends as a file (`sendAsFile`), and
+the confirmation names the npub (and, for a name, that it led there and that a `name@domain` is
+read as a Nostr name while Nostr is on). `Api.getSlateResponse` gets the npub as its `url`; in the
+file-send branch, and only there (insertions only, R13 token-diffs it):
+`startSend` registers the send, then publishes; the dialog waits for the publish's outcome, then
+says either "A Nostr relay accepted the payment for the following npub…" or "No Nostr relay
+accepted…", never "delivered"; the S1 file is still offered; the reply is bound only once the
+dialog is shown and its button handlers are in place (a reply that came first is held until then);
+`startFilePick` / `endFilePick` around both file pickers; `remove()` on every resolve and reject.
 
 **Tests.** `build/test/nostr_vectors.test.js`: the bundle's sha256 and size, that loading it opens
 no socket, the NIP-44 vectors (and the spec's extended-length table, which the vector file
 predates), NIP-59's worked example and a forged seal. `build/test/nostr_protocol.test.js`: Goblin's
 own tests from `protocol.rs` on the same inputs, the PREAMBLE and caps byte for byte, the header
 read on golden's S1 and grin-wallet's S2, the destination grammar, the relay filter, the 10050
-pick. Golden probe 11 and `nostr_identity.js` (`web/052_accio/test/golden/README.md`). Updating
+pick. Golden probe 11 and `nostr_identity.js`, and golden's nostr phase, which drives the setting, the
+rail, a receive, a lock mid-receive, sends, the send dialog's code, NIP-05, NIP-42 and the
+budget against a relay of its own (`web/052_accio/test/golden/README.md`). `test/ui` renders the
+Nostr settings with their status and the refusal of a bare name. Updating
 the library means a new file name, a new `PROVENANCE.md` row and new values in the vector test;
 the quarterly read of upstream's history also reads `nostr-tools` releases and Goblin's
 `src/nostr/protocol.rs`.
@@ -2697,3 +2735,34 @@ not have made. As ever: **nothing here has run on a VPS.**
   `BIP39_WALLET_STARTING_HEIGHT`, and the lock screen must show Create and Recover side by side with
   no gap where the `Hardware` button was. Golden does not see the UI or `api.js`'s orchestration,
   so one send and one receive on a software wallet after that deletion are owed here too.
+
+### Nostr rail (P14)
+
+Golden's nostr phase drives the rail against a relay of its own on 127.0.0.1 and a peer built on
+the same library (see *Nostr rail (Goblin)*). Everything below needs a real relay, a real Goblin
+wallet or a funded wallet, and has never run. Testnet first, then one small mainnet payment.
+
+- **Receive from Goblin**: Goblin pays the npub shown in Settings; the payment is recorded once and
+  Goblin shows it answered.
+- **Send to an npub and to `name@goblin.st`**: the confirmation shows the npub (and, for the name,
+  that it led there); the dialog says a relay accepted it, never "delivered"; the S1 file can still
+  be saved; the reply finalizes the payment with no file opened.
+- **Close the dialog while it waits** (Cancel): no payment goes on, and a reply that comes later is
+  dropped.
+- **Lock while a send waits** and **lock while a payment is being received**: no record, no reply
+  sent; after unlock the catch-up receives the payment once.
+- **Edit the relay set while on**: the old sockets close, the new relays get each wallet's
+  kind-10050, and an address the filter refuses is named in the status.
+- **Receive while "Require Payment Proof" is on**: the warning shows, and Goblin's payment is not
+  received.
+- **The standalone page from `file://`**: a send and a receive. Its origin is `null`; whether real
+  relays and NIP-05 servers answer a `null` origin is unknown.
+- **A Goblin restart that sends an S2 again**: the second copy is dropped, no second finalize.
+- **The S1 file download** during a Nostr send: saving it does not end the wait; opening a response
+  file instead discards a reply held meanwhile.
+- **nostr-sdk interop**: Goblin's rust side reads Accio's wraps and Accio reads Goblin's (golden's
+  peer is `nostr-tools` on both sides, so a fault common to both is invisible there).
+- **10050 discovery**: a send to a Goblin user whose relays are not ours reaches them through their
+  kind-10050 list.
+- **Real relays' limits and NIP-42**: rate limits, event size, `auth-required` on the three default
+  relays.

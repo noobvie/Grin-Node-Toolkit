@@ -30,8 +30,10 @@ can run beside one golden run. Run it after any change to a stylesheet, to `inde
 For each width: a first visit (each notice, then the cookie notice), then a returning visitor
 through create, the new passphrase, the wallet (and the expanded wallet list on narrow screens),
 the wallet scrolled, Account, Settings, Log and About (each also scrolled to the end), Send,
-Recover and the unlock screen, then the 404, 503 and generic error pages. The browser reaches
-only 127.0.0.1, so the node and listener notices of an offline wallet appear and are dismissed.
+Settings again with Nostr and "Require Payment Proof" on (its status with the npubs), Send with
+Nostr on refusing a bare name, Recover and the unlock screen, then the 404, 503 and generic
+error pages. The browser reaches only 127.0.0.1, so the node and listener notices of an offline
+wallet appear and are dismissed, and the Nostr status says it isn't connected.
 
 On each screen `audit.js` runs once on the whole page, then once per on-screen control with the
 mouse over it, and once with keyboard focus on it. It reports:

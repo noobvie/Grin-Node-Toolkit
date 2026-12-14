@@ -179,6 +179,33 @@ async function main() {
 					await sleep(800);
 					await a.click('button.sendPayment');
 					await record(a, 'send');
+					// Nostr on with payment proofs required: the status block (its warning, the relays, the npub
+					// line), then the refusal a bare name gets on Send. The relays cannot be reached here, which
+					// changes nothing on screen: the rail runs and shows its npubs while it reconnects.
+					await a.idle();
+					await a.click('div.unlocked div.menu button.settings');
+					for (const setting of ['Enable Nostr', 'Require Payment Proof']) {
+						await a.idle();
+						await a.click(`div.setting[data-setting="${setting}"] div.value button`);
+					}
+					await a.idle();
+					for (let t0 = Date.now(); !(await a.ev(`!!document.querySelector('div.nostrStatus:not(.hide) span.npub')`)); await sleep(300)) {
+						if (Date.now() - t0 > 60000) throw new Error('the npub line did not show');
+					}
+					await a.ev(`(document.querySelector('div.setting[data-setting="Enable Nostr"]').scrollIntoView({ block: 'start' }), true)`);
+					await record(a, 'settings_nostr');
+					await a.click('div.wallets div.list > button');
+					await sleep(800);
+					await a.click('button.sendPayment');
+					// The section slides in disabled; a click before it is enabled does nothing.
+					for (let t0 = Date.now(); !(await a.ev(`[...document.querySelectorAll('button.send')].some((b) => b.getClientRects().length > 0 && !b.disabled)`)); await sleep(200)) {
+						if (Date.now() - t0 > 30000) throw new Error('the Send button stayed disabled');
+					}
+					await a.ev(`(() => { const el = [...document.querySelectorAll('input.recipientAddress')].find((e) => e.getClientRects().length > 0); el.value = 'alice'; el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+					await a.click('button.send');
+					await a.waitFor('the Nostr refusal', (s) => s.message && s.message.heading === 'Send Error' && s.message.enabled);
+					await record(a, 'send_nostr_refused');
+					await a.ok();
 					await a.idle();
 					await a.click('div.wallets button.recover');
 					await a.waitFor('the Recover Wallet message', (s) => s.message && s.message.heading === 'Recover Wallet' && s.message.enabled);

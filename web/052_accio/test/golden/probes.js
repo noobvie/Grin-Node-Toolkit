@@ -87,6 +87,68 @@
 		return sum;
 	};
 
+	// ── Probe 8 helpers: B pays A, the S1 golden sends and its finalize ────
+	// Seed B's S1 of 1 GRIN to seed A at height 2500000, randomness pinned:
+	// the same bytes every time, so grin-wallet's stored S2 keeps matching it.
+	// Another RNG name gives another S1 (another slate ID) from the same keys.
+	var interopS1 = async function(isMainnet, xprvB, senderAddress, receiverAddress, rngName) {
+		__goldenRng.reseed(rngName || "interop-S1");
+		var height = big(2500000);
+		var idsB2 = keyIds(2, Identifier.NO_HEIGHT);
+		var ioIn = big("3000000000"), ioSend = big("1000000000");
+		var ioFee = Slate.getRequiredFee(1, 2, 1, Api.DEFAULT_BASE_FEE);
+		var ioChange = ioIn.minus(ioSend).minus(ioFee);
+		var s1 = new Slate(ioSend, isMainnet, ioFee, height.plus(1), Slate.NO_LOCK_HEIGHT, Slate.NO_RELATIVE_HEIGHT,
+			height.plus(1441), senderAddress, receiverAddress, []);
+		var inCommit = await Crypto.commit(xprvB, ioIn, idsB2[0], Crypto.SWITCH_TYPE_REGULAR);
+		s1 = await Slate.addInputsAsynchronous(s1, [new SlateInput(SlateInput.PLAIN_FEATURES, inCommit)]);
+		var chg = await buildOutput(xprvB, ioChange, idsB2[1]);
+		s1 = await Slate.addOutputsAsynchronous(s1, [new SlateOutput(SlateOutput.PLAIN_FEATURES, chg.commit, chg.proof)]);
+		s1.createOffset();
+		var sum = await blindSum(xprvB, [{ amount: ioChange, id: idsB2[1] }], [{ amount: ioIn, id: idsB2[0] }]);
+		var sk = await s1.applyOffset(sum);
+		var nonce = Secp256k1Zkp.createSecretNonce();
+		await s1.addParticipant(sk, nonce, SlateParticipant.NO_MESSAGE, isMainnet);
+		var wireS1 = s1.serialize(isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL, true);
+		return { s1: s1, sk: sk, nonce: nonce, s1_slatepack: await Slatepack.encodeSlatepack(wireS1) };
+	};
+
+	// B finalizes the S1 above with a receiver's S2 slatepack.
+	var interopFinalize = async function(isMainnet, sent, s2Slatepack) {
+		__goldenRng.reseed("interop-S3");
+		var s1 = sent.s1;
+		var s2Wire = await Slatepack.decodeSlatepack(s2Slatepack);
+		var s3 = new Slate(s2Wire, isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_RESPONSE, s1);
+		if (s1.isCompact() === true && s3.combineOffsets(s1.getOffset()) === false) { throw "combineOffsets failed"; }
+		await s3.finalize(sent.sk, sent.nonce, Api.DEFAULT_BASE_FEE, isMainnet, true);
+		return {
+			receiver_signature_present: s3.getReceiverSignature() !== Slate.NO_RECEIVER_SIGNATURE,
+			excess: hex(s3.getExcess()),
+			tx: JSON.stringify(s3.getTransaction())
+		};
+	};
+
+	// For the nostr phase (nostr_phase.js), on this page's network: probe 8's
+	// S1 as a Slate the wallet can send, and B's finalize of a reply to it.
+	var interopOnThisNetwork = async function(rngName) {
+		var isMainnet = Consensus.getNetworkType() === Consensus.MAINNET_NETWORK_TYPE;
+		var xprvA = await xprvOf(SEED_A, false);
+		var xprvB = await xprvOf(SEED_B, false);
+		var addressOf = async function(xprv) { return Slatepack.publicKeyToSlatepackAddress(Ed25519.publicKeyFromSecretKey(await Crypto.addressKey(xprv, 0))); };
+		return { isMainnet: isMainnet, sent: await interopS1(isMainnet, xprvB, await addressOf(xprvB), await addressOf(xprvA), rngName) };
+	};
+	window.__goldenNostrInterop = {
+		s1: async function(rngName) {
+			var r = await interopOnThisNetwork(rngName);
+			return r.sent;
+		},
+		finalize: async function(s2Slatepack) {
+			var r = await interopOnThisNetwork();
+			var done = await interopFinalize(r.isMainnet, r.sent, s2Slatepack);
+			return { id: hex(r.sent.s1.getId().getData()), receiver_signature_present: done.receiver_signature_present };
+		}
+	};
+
 	// ── Probe 11 helpers: the Nostr rail ───────────────────────────────────
 	// A plain slatepack with one byte of its data changed and the checksum
 	// made again, so only that byte differs (offset 2 is the mode).
@@ -536,42 +598,15 @@
 		// README). Here Accio reads that FOREIGN S2 and finalizes. The S1 is
 		// deterministic, so the stored S2 keeps matching it.
 		var io = out.interop = {};
-		var ioSteps = await settle(async function() {
-			__goldenRng.reseed("interop-S1");
-			var idsB2 = keyIds(2, Identifier.NO_HEIGHT);
-			var ioIn = big("3000000000"), ioSend = big("1000000000");
-			var ioFee = Slate.getRequiredFee(1, 2, 1, Api.DEFAULT_BASE_FEE);
-			var ioChange = ioIn.minus(ioSend).minus(ioFee);
-			var s1 = new Slate(ioSend, isMainnet, ioFee, height.plus(1), Slate.NO_LOCK_HEIGHT, Slate.NO_RELATIVE_HEIGHT,
-				height.plus(1441), out.address_b0.slatepack, out.addresses_a[0].slatepack, []);
-			var inCommit = await Crypto.commit(xprvB, ioIn, idsB2[0], Crypto.SWITCH_TYPE_REGULAR);
-			s1 = await Slate.addInputsAsynchronous(s1, [new SlateInput(SlateInput.PLAIN_FEATURES, inCommit)]);
-			var chg = await buildOutput(xprvB, ioChange, idsB2[1]);
-			s1 = await Slate.addOutputsAsynchronous(s1, [new SlateOutput(SlateOutput.PLAIN_FEATURES, chg.commit, chg.proof)]);
-			s1.createOffset();
-			var sum = await blindSum(xprvB, [{ amount: ioChange, id: idsB2[1] }], [{ amount: ioIn, id: idsB2[0] }]);
-			var sk = await s1.applyOffset(sum);
-			var nonce = Secp256k1Zkp.createSecretNonce();
-			await s1.addParticipant(sk, nonce, SlateParticipant.NO_MESSAGE, isMainnet);
-			var wireS1 = s1.serialize(isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_INITIAL, true);
-			return { s1: s1, sk: sk, nonce: nonce, s1_slatepack: await Slatepack.encodeSlatepack(wireS1) };
+		var ioSteps = await settle(function() {
+			return interopS1(isMainnet, xprvB, out.address_b0.slatepack, out.addresses_a[0].slatepack);
 		});
 		io.s1_slatepack = ioSteps.ok ? { ok: ioSteps.ok.s1_slatepack } : ioSteps;
 		var foreign = (window.__goldenInterop || {})[isMainnet ? "mainnet" : "testnet"];
 		io.foreign_s2_present = typeof foreign === "string" && foreign.length > 0;
 		if (ioSteps.ok && io.foreign_s2_present) {
-			io.finalize_foreign_s2 = await settle(async function() {
-				__goldenRng.reseed("interop-S3");
-				var s1 = ioSteps.ok.s1;
-				var s2Wire = await Slatepack.decodeSlatepack(foreign);
-				var s3 = new Slate(s2Wire, isMainnet, Slate.COMPACT_SLATE_PURPOSE_SEND_RESPONSE, s1);
-				if (s1.isCompact() === true && s3.combineOffsets(s1.getOffset()) === false) { throw "combineOffsets failed"; }
-				await s3.finalize(ioSteps.ok.sk, ioSteps.ok.nonce, Api.DEFAULT_BASE_FEE, isMainnet, true);
-				return {
-					receiver_signature_present: s3.getReceiverSignature() !== Slate.NO_RECEIVER_SIGNATURE,
-					excess: hex(s3.getExcess()),
-					tx: JSON.stringify(s3.getTransaction())
-				};
+			io.finalize_foreign_s2 = await settle(function() {
+				return interopFinalize(isMainnet, ioSteps.ok, foreign);
 			});
 		}
 

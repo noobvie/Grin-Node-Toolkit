@@ -1006,7 +1006,7 @@ acn_deploy_web() {
 
     if [[ "$ACC_NETWORK" == "mainnet" ]]; then
         echo -e "  ${YELLOW}⚠ MAINNET — real GRIN.${RESET}"
-        echo -e "  ${DIM}Deploy here only after a testnet round trip you watched succeed:${RESET}"
+        echo -e "  ${DIM}Start with amounts you can afford to lose, and watch both rails:${RESET}"
         echo -e "  ${DIM}a send out through /tor/ AND a payment in through /listen.${RESET}"
         echo -e "  ${DIM}Custody is still zero — no seed exists on this box either way —${RESET}"
         echo -e "  ${DIM}but a broken inbound rail loses a stranger's real payment.${RESET}"

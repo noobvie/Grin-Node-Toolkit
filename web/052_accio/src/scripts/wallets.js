@@ -1288,26 +1288,16 @@ class Wallets {
 								// Check is storage manager is supported
 								if(typeof navigator === "object" && navigator !== null && "storage" in navigator === true) {
 								
-									// Return requesting for storage to be persistent
-									return navigator["storage"].persist().then(function() {
+									// Request storage to be persistent without waiting for the answer. The wallet is already
+									// saved, and Firefox answers only once the user has answered its permission prompt: waiting
+									// here would hide the recovery words behind that prompt, and a reload would never show them
+									navigator["storage"].persist().catch(function(error) {
 									
-										// Resolve
-										resolve();
-										
-									// Catch errors
-									}).catch(function(error) {
-									
-										// Resolve
-										resolve();
 									});
 								}
 								
-								// Otherwise
-								else {
-								
-									// Resolve
-									resolve();
-								}
+								// Resolve
+								resolve();
 								
 							}).then(function() {
 						
@@ -1664,8 +1654,8 @@ class Wallets {
 						// Return creating a database transaction
 						return Database.createTransaction(Wallets.OBJECT_STORE_NAME, Database.READ_AND_WRITE_MODE, Database.STRICT_DURABILITY).then(function(databaseTransaction) {
 						
-							// Initializ save wallets
-							var saveWallets = [];
+							// Initialize save wallets
+							var saveWallets = Promise.resolve();
 						
 							// Go through all wallets
 							for(var keyPath in self.wallets) {
@@ -1681,8 +1671,8 @@ class Wallets {
 										// Get encryption values
 										let encryptionValues = newEncryptionValues[keyPath];
 										
-										// Append saving wallet to list
-										saveWallets.push(new Promise(function(resolve, reject) {
+										// Save wallet after the previous save, since aborting the database transaction while another wallet's save is still pending fails the abort with that save's abort error, which is a fatal error
+										saveWallets = saveWallets.then(function() {
 										
 											// Return saving wallet
 											return self.saveWallet(wallet, function() {
@@ -1690,35 +1680,29 @@ class Wallets {
 												// Return new values from the encryption values
 												return Wallets.encryptionValuesToNewValues(encryptionValues);
 												
-											}, databaseTransaction).then(function() {
+											}, databaseTransaction).catch(function(error) {
 											
-												// Resolve
-												resolve();
-											
-											// Catch errors
-											}).catch(function(error) {
-											
-												// Reject error
-												reject(Language.getDefaultTranslation('The database failed.'));
+												// Return rejected promise
+												return Promise.reject(Language.getDefaultTranslation('The database failed.'));
 											});
-										}));
+										});
 									}
 									
 									// Otherwise
 									else {
 									
-										// Append saving wallet to list
-										saveWallets.push(new Promise(function(resolve, reject) {
+										// Fail after the previous save
+										saveWallets = saveWallets.then(function() {
 										
-											// Reject error
-											reject(Language.getDefaultTranslation('Changing your password failed.'));
-										}));
+											// Return rejected promise
+											return Promise.reject(Language.getDefaultTranslation('Changing your password failed.'));
+										});
 									}
 								}
 							}
 							
 							// Return saving all wallets
-							return Promise.all(saveWallets).then(function() {
+							return saveWallets.then(function() {
 							
 								// Return committing database transaction
 								return Database.commitTransaction(databaseTransaction).then(function() {

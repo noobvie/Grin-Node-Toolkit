@@ -156,6 +156,10 @@ class Relay {
 		this.NT = lib.NT; this.inRealm = lib.inRealm;
 		this.events = []; this.conns = new Set(); this.pageFrames = []; this.pageConnections = 0; this.pathConnections = {};
 		this.auth = false; this.okDelayMs = 0; this.names = {}; this.nip05 = [];
+		// Who may read gift wraps on the page's sockets: anyone (null), 'one key' as strfry serves them (a
+		// subscription refused with AUTH and CLOSED until the connection has authenticated, the same challenge each
+		// time, the first key kept), or 'nobody' as strfry without its serviceUrl set, the default: every answer refused.
+		this.readers = null; this.wrapRequests = 0; this.answers = 0;
 	}
 	start() {
 		this.server = http.createServer((req, res) => {
@@ -193,9 +197,10 @@ class Relay {
 		for (const k of Object.keys(f)) if (k[0] === '#') { const vals = ev.tags.filter((t) => t[0] === k.slice(1)).map((t) => t[1]); if (!f[k].some((v) => vals.includes(v))) return false; }
 		return true;
 	}
+	mayRead(conn, ev) { return conn.role === 'peer' || this.readers === null || ev.kind !== 1059 || ev.tags.some((t) => t[0] === 'p' && conn.authed.has(t[1])); }
 	// Stores without checking: the peer's way of planting a forged event.
 	plant(ev) { this.events.push(ev); this.broadcast(ev); }
-	broadcast(ev) { for (const c of this.conns) for (const [id, fs2] of c.subs) if (fs2.some((f) => this.matches(f, ev))) c.send(['EVENT', id, ev]); }
+	broadcast(ev) { for (const c of this.conns) for (const [id, fs2] of c.subs) if (fs2.some((f) => this.matches(f, ev)) && this.mayRead(c, ev)) c.send(['EVENT', id, ev]); }
 	onMessage(conn, text) {
 		if (conn.role === 'page') this.pageFrames.push(text);
 		let msg; try { msg = JSON.parse(text); } catch { return; }
@@ -213,13 +218,20 @@ class Relay {
 		} else if (msg[0] === 'REQ') {
 			const id = msg[1], filters = msg.slice(2);
 			if (!authed) { conn.send(['CLOSED', id, 'auth-required: this relay serves only who it knows']); return; }
+			if (conn.role === 'page' && filters.some((f) => (f.kinds || []).includes(1059))) {
+				this.wrapRequests++;
+				if (this.readers !== null && conn.authed.size === 0) { conn.send(['AUTH', conn.challenge]); conn.send(['CLOSED', id, 'ERROR: auth-required: requested filter requires authentication']); return; }
+			}
 			conn.subs.set(id, filters);
-			for (const ev of this.events) if (filters.some((f) => this.matches(f, ev))) conn.send(['EVENT', id, ev]);
+			for (const ev of this.events) if (filters.some((f) => this.matches(f, ev)) && this.mayRead(conn, ev)) conn.send(['EVENT', id, ev]);
 			conn.send(['EOSE', id]);
 		} else if (msg[0] === 'CLOSE') {
 			conn.subs.delete(msg[1]);
 		} else if (msg[0] === 'AUTH') {
 			const ev = msg[1];
+			this.answers++;
+			if (this.readers === 'nobody') { conn.send(['OK', ev && ev.id, false, 'error: relay needs serviceUrl to be configured before AUTH can work']); return; }
+			if (this.readers === 'one key' && conn.authed.size > 0) { conn.send(['OK', ev && ev.id, false, 'error: already authenticated']); return; }
 			const tag = (n) => ((ev && ev.tags || []).find((t) => t[0] === n) || [])[1];
 			const good = ev && ev.kind === 22242 && this.verify(ev) && tag('challenge') === conn.challenge && tag('relay') === RELAY_URL;
 			if (good) { conn.authed.add(ev.pubkey); this.authEvents = (this.authEvents || []).concat([ev]); }
@@ -262,7 +274,9 @@ class Peer {
 		// Goblin answers a payment at once (M4: AutoReceive): the reply goes back as soon as the S1 is read.
 		if (read.ok && this.replyWith) {
 			const r = this.replyWith;
-			const w = this.wrap(this.payment(r.armour, rumor.pubkey), rumor.pubkey, r.signer || this.sk);
+			const answer = this.payment(r.armour, rumor.pubkey);
+			if (r.createdAt !== undefined) answer.created_at = r.createdAt;
+			const w = this.wrap(answer, rumor.pubkey, r.signer || this.sk);
 			// Each automatic reply's wrap ID, so a step can ask for the verdict on its own reply.
 			this.replied.push(w.id);
 			this.publish(w);
@@ -459,6 +473,31 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		check('5 same wrap / re-send', shown5.length === 0, `the wallet showed ${JSON.stringify(shown5)} for a payment it already had`);
 		await idle();
 
+		// 5a. A forged copy of a payment's wrap, its ID on another content, comes first, as a hostile relay would send
+		//     it: the real wrap is still received. Then the rail forgets that wrap, as it does once 10,000 newer ones
+		//     came: sent again it is opened again, and the wallet refuses the slate it already has.
+		const verdictsOf = async (id, count) => until(`${count} verdict(s)`, async () => { const v = (await ev('window.__goldenNostr.verdicts')).filter((x) => x.id === id).map((x) => x.verdict); return v.length >= count ? v : null; }, 10000).catch((e) => e.message);
+		const genuine = goblin.wrap(goblin.payment(s1, pubA), pubA);
+		relay.plant({ ...genuine, content: genuine.content.slice(4) });
+		await verdictsOf(genuine.id, 1);
+		relay.events = relay.events.filter((e) => e.id !== genuine.id);
+		sent.wraps++;
+		await goblin.publish(genuine);
+		const v5a = await verdictsOf(genuine.id, 2);
+		check('5a forged copy first', JSON.stringify(v5a) === '["drop: unwrap","receive"]', `verdicts ${JSON.stringify(v5a)}`);
+		await ev(`(() => { const seen = window.__goldenNostr.control.getRail().seenWraps; for (const id of [...seen]) if (id !== ${JSON.stringify(genuine.id)}) seen.delete(id); return true; })()`);
+		await ev('(() => { window.__goldenMaximum = Object.getOwnPropertyDescriptor(NostrRail, "MAXIMUM_SEEN_WRAPS"); Object.defineProperty(NostrRail, "MAXIMUM_SEEN_WRAPS", { configurable: true, get: () => 2 }); return true; })()');
+		for (let i = 0; i < 2; i++) await deliver(goblin.wrap({ kind: 1, content: 'newer ' + i, tags: [['p', pubA]] }, pubA));
+		sent.wraps++;
+		await goblin.publish(genuine);
+		const v5d = await verdictsOf(genuine.id, 3);
+		check('5a forgotten wrap', JSON.stringify(v5d) === '["drop: unwrap","receive","receive"]', `verdicts ${JSON.stringify(v5d)}`);
+		await ev('(() => { if (window.__goldenMaximum) Object.defineProperty(NostrRail, "MAXIMUM_SEEN_WRAPS", window.__goldenMaximum); else delete NostrRail.MAXIMUM_SEEN_WRAPS; return true; })()');
+		await sleep(4000);
+		const shown5a = await acknowledge();
+		check('5a no second receive', (await txCount()) === 1 && shown5a.length === 0, `${await txCount()} transaction(s), expected 1; the wallet showed ${JSON.stringify(shown5a)}`);
+		await idle();
+
 		// 5b. A lock during a receive: another S1; once the wallet built its reply, and before the responder sends
 		//     it, the Lock button is pressed and the reply waits until the rail is gone. The responder refuses, so
 		//     no reply and no record. Unlocked again with Nostr on, the catch-up reads the payment and receives it.
@@ -550,6 +589,15 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 			for (let i = 0; i < 30; i++) await wait(100);`);
 		const v6f = goblin.replied.length > replied6f ? await verdictOf(goblin.replied[goblin.replied.length - 1]).catch(() => 'none') : 'no reply sent';
 		check('6f file chosen first', JSON.stringify(r6f.delivered) === '[]' && JSON.stringify(v6f) === '["drop: consumed"]', `delivered ${JSON.stringify(r6f.delivered)}, the reply's verdict ${JSON.stringify(v6f)}, expected ["drop: consumed"]`);
+		// 6g. A reply dated far from this browser's clock, as when that clock is wrong: the send it answers takes it.
+		//     Step 3 holds the same age against a payment.
+		goblin.replyWith = { armour: s2, createdAt: Math.floor(Date.now() / 1000) - 25 * 60 * 60 };
+		const r6g = await pageSend('reply with another clock', `
+			ps.bind((a) => out.delivered.push(a === s2));
+			await ps.getDelivery();
+			for (let i = 0; i < 50 && out.delivered.length === 0; i++) await wait(100);`);
+		check('6g another clock', JSON.stringify(r6g.delivered) === '[true]', `delivered ${JSON.stringify(r6g.delivered)}, verdict ${JSON.stringify(await verdictOf(goblin.replied[goblin.replied.length - 1]).catch(() => 'none'))}`);
+		goblin.replyWith = { armour: s2 };
 		// 6e. A reply held across a stop: it comes during a file pick, then the rail stops as a lock stops it; the
 		//     pick ending and the dialog binding afterwards deliver nothing. The rail is then started again, as an
 		//     unlock starts it, and its catch-up (every wrap read again) is left to settle.
@@ -721,6 +769,18 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		check('8 name', named.ok === NT.nip19.npubEncode(goblin.pk), JSON.stringify(named));
 		const proto = await resolve('__proto__@' + NAMES_HOST);
 		check('8 __proto__', proto.error === 'That Nostr name doesn\'t lead to a key.', JSON.stringify(proto));
+		// What Goblin's Receive screen gives out, an nprofile (NIP-19), and its QR code, the same after "nostr:": the
+		// npub shown to confirm is its key's. A secret key is refused, and not shown again.
+		const nprofile = NT.nip19.nprofileEncode(lib.inRealm({ pubkey: goblin.pk, relays: [EVIL_RELAY_URL] }));
+		for (const text of [nprofile, 'nostr:' + nprofile, ('nostr:' + nprofile).toUpperCase()]) {
+			const profile = await resolve(text);
+			check('8 nprofile', profile.ok === NT.nip19.npubEncode(goblin.pk), `${text.slice(0, 18)}…: ${JSON.stringify(profile)}`);
+		}
+		const secret = NT.nip19.nsecEncode(Uint8Array.from(crypto.createHash('sha256').update('accio golden nsec').digest()));
+		for (const text of [secret, 'nostr:' + secret]) {
+			const refusal = await ev(`JSON.stringify(window.__goldenNostr.control.parseDestination(${JSON.stringify(text)}))`);
+			check('8 nsec', JSON.parse(refusal).type === 'refused' && !refusal.includes(secret.slice(5, 20)), refusal.split(secret).join('(the nsec)'));
+		}
 		check('8 name', relay.nip05.length === 2, `${relay.nip05.length} NIP-05 request(s), expected 2`);
 
 		// 9. A recipient's kind-10050 is read only if the recipient signed it: a newer list naming another relay,
@@ -749,6 +809,42 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		check('10 auth', JSON.stringify(k1) === '["drop: kind"]', `after AUTH the subscription delivered ${JSON.stringify(k1)}`);
 		relay.auth = false;
 
+		// 10b. A relay that serves one key per connection: every wallet reads there, each over a socket of its own, with
+		//      one answer to the challenge and one more subscription after it. The first socket also answers for a wallet
+		//      whose kind-10050 is on its way there, so up to one answer per wallet more.
+		const statusText = () => ev(`(document.querySelector('div.nostrStatus') || { textContent: '' }).textContent`);
+		const NOT_DELIVERING = 'Nostr relays not delivering messages to every wallet now: ' + RELAY_URL;
+		const restartWith = async (readers) => {
+			await toggle('Enable Nostr');
+			await until('the page sockets to close', async () => relay.openPageSockets() === 0, 15000);
+			relay.readers = readers; relay.wrapRequests = 0; relay.answers = 0;
+			await toggle('Enable Nostr');
+			await sleep(3000);
+		};
+		await restartWith('one key');
+		const pubs = [...walletKeys];
+		const toEach = await Promise.all(pubs.map((k) => deliver(goblin.wrap({ kind: 1, content: 'to each', tags: [['p', k]] }, k)).catch(() => 'no verdict')));
+		check('10b one key per socket', JSON.stringify(toEach) === JSON.stringify(pubs.map(() => ['drop: kind'])), `a message to each of ${pubs.length} wallets: ${JSON.stringify(toEach)}`);
+		check('10b one key per socket', relay.openPageSockets() === pubs.length && relay.answers >= pubs.length && relay.answers < 2 * pubs.length && relay.wrapRequests === 2 * pubs.length, `${relay.openPageSockets()} socket(s), ${relay.answers} answer(s), ${relay.wrapRequests} subscription(s) for ${pubs.length} wallets`);
+		check('10b status', (await statusText()).includes(RELAY_URL) && !(await statusText()).includes(NOT_DELIVERING), await statusText());
+
+		// 10c. A relay that refuses every answer: no loop, its OK to a payment doesn't count as delivered, and the
+		//      status says so. Once it's repaired the rail reads there again by itself.
+		await restartWith('nobody');
+		check('10c no loop', relay.answers >= pubs.length && relay.answers < 2 * pubs.length && relay.wrapRequests === pubs.length, `${relay.answers} answer(s), ${relay.wrapRequests} subscription(s) in 3 s for ${pubs.length} wallets`);
+		const r10c = await pageSend('a relay nobody reads', `out.accepted = await ps.getDelivery();`);
+		check('10c not accepted', r10c.accepted === false, JSON.stringify(r10c));
+		check('10c status', (await statusText()).includes(NOT_DELIVERING), await statusText());
+		relay.readers = 'one key';
+		const waiting = goblin.wrap({ kind: 1, content: 'waiting', tags: [['p', pubA]] }, pubA);
+		sent.wraps++;
+		await goblin.publish(waiting);
+		const readAgain = await until('the message that waited', async () => ev(`window.__goldenNostr.verdicts.some((x) => x.id === ${JSON.stringify(waiting.id)} && x.verdict === 'drop: kind')`), 60000).catch((e) => e.message);
+		check('10c repaired', readAgain === true, `the rail did not read there again: ${readAgain}`);
+		check('10c repaired', await until('the status', async () => !(await statusText()).includes(NOT_DELIVERING), 30000).catch(() => false), await statusText());
+		await restartWith(null);
+		check('10c one socket', relay.openPageSockets() === 1 && relay.answers === 0, `${relay.openPageSockets()} socket(s), ${relay.answers} answer(s) on a relay that never asks`);
+
 		// 11. Nothing secret left the page: the identity's key in no frame the relay received, in any form.
 		const keys = await ev(`[...window.__goldenNostr.control.getRail().identities.values()].map((i) => Common.toHexString(i.secretKey))`);
 		const forms = [];
@@ -770,6 +866,17 @@ async function nostrPhase(cdp, H, base, net, probesSrc) {
 		const overBudget = burstVerdicts.filter((x) => x.verdict === 'drop: budget').length;
 		const opened = burstVerdicts.filter((x) => x.verdict === 'drop: kind').length;
 		check('12 budget', burstVerdicts.length === burst.length && overBudget >= 5 && opened <= 120 && opened + overBudget === burst.length, `${burstVerdicts.length} verdict(s): ${opened} unwrapped, ${overBudget} over the budget`);
+
+		// 12b. The budget is spent: a wallet that waits for a reply still gets it, once, a moment later.
+		goblin.replyWith = { armour: s2 };
+		const r12b = await pageSend('reply over the budget', `
+			ps.bind((a) => out.delivered.push(a === s2));
+			await ps.getDelivery();
+			for (let i = 0; i < 100 && out.delivered.length === 0; i++) await wait(100);
+			await wait(1000);`);
+		const v12b = await verdictOf(goblin.replied[goblin.replied.length - 1]).catch(() => 'none');
+		check('12b reply over the budget', JSON.stringify(r12b.delivered) === '[true]' && JSON.stringify(v12b) === '["deferred"]', `delivered ${JSON.stringify(r12b)}, verdict ${JSON.stringify(v12b)}`);
+		goblin.replyWith = null;
 
 		// 13. Lock: every socket closes. Unlock with Nostr on: the rail is back. Nostr off: every socket closes.
 		await idle();

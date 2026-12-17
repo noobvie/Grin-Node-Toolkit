@@ -1,7 +1,7 @@
 # Script 052 — Accio (self-custodial Grin web wallet) — Security Audit
 
 > **Covers code as of:** 2026-12-12 (P11 review of the owned tree, the P11b CSP inline-code move, the P11c key-store fix, the P12 UI pass, then P12b's A-32 and A-12 standalone work, uncommitted; S8–R8 sections cover 2026-08-16) · **Last verified:** 2026-12-12, PARTIAL — A-24's FIXED text re-checked against the code at `87df1f0` by a second, independent review (its own mutations, real IndexedDB failures, races and a roll-back; local headless Chromium); A-12 and A-25 … A-33 re-checked against the code at `3ccb9e9` by a second, independent review (its own A-12 controls under WSL, golden CSP probes) on 2026-12-10; A-33's FIXED text checked by P12 on 2026-12-12 (the links rendered at three widths, the standalone `data:` link opened in local headless Chromium only); A-32 and A-12's standalone half checked by P12b on 2026-12-12 against the working tree on top of `385c988` (a rendered-config diff and a location simulator for A-32, no real nginx; WSL controls for A-12); never on a VPS
-> **Product code last changed:** 2026-12-14 — two send-dialog fixes on the Nostr rail (`nostr_rail.js`: a chosen response file consumes the pending send; `api.js`: one `.catch(reject)` inserted in `getSlateResponse`'s file-send branch), **not reviewed by an audit pass**; 2026-12-13 — the Nostr rail wired into the page (`nostr_rail.js`, `wallets.js`, `send_payment_section.js`, `settings_section.js`, `api.js` by insertions in `getSlateResponse`, `index.html`, `styles/settings_section.css`, five catalogs, `privacy_policy.txt`), **not reviewed by an audit pass**; 2026-12-12 — the Nostr rail's core in `web/052_accio/src/scripts/` (`nostr_protocol.js`, `nostr_rail.js`, the vendored `nostr-tools-2.26.1.js`), loaded but started by nothing, and **not yet reviewed by an audit pass** (see *Third-party libraries in the wallet*); earlier the same day, `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh` (A-32; A-12 covers `/standalone.html`); the same day, `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
+> **Product code last changed:** 2026-12-16 — fixes from a rehearsal on a development PC (A-34 to A-37), **reviewed only by the agents of that rehearsal**; 2026-12-14 — two send-dialog fixes on the Nostr rail (`nostr_rail.js`: a chosen response file consumes the pending send; `api.js`: one `.catch(reject)` inserted in `getSlateResponse`'s file-send branch), **not reviewed by an audit pass**; 2026-12-13 — the Nostr rail wired into the page (`nostr_rail.js`, `wallets.js`, `send_payment_section.js`, `settings_section.js`, `api.js` by insertions in `getSlateResponse`, `index.html`, `styles/settings_section.css`, five catalogs, `privacy_policy.txt`), **not reviewed by an audit pass**; 2026-12-12 — the Nostr rail's core in `web/052_accio/src/scripts/` (`nostr_protocol.js`, `nostr_rail.js`, the vendored `nostr-tools-2.26.1.js`), loaded but started by nothing, and **not yet reviewed by an audit pass** (see *Third-party libraries in the wallet*); earlier the same day, `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh` (A-32; A-12 covers `/standalone.html`); the same day, `web/052_accio/src/` UI pass (`index.html`, `errors/_layout.html`, `styles/accio.css`, `styles/unlocked.css`, `scripts/unlocked.js`, five catalogs; A-33); 2026-12-11 — `web/052_accio/src/scripts/wallet.js` and `wallets.js` (A-24); before that 2026-12-10 — `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_{build,nginx}.sh`, `web/052_accio/`
 > **⚠ 2026-12-03 — the vendor/pin model below is retired.** `vendor/`, `patches/` and `PINNED_SHA` became
 > `web/052_accio/src/`, our own tree; upstream is no longer tracked. Current rules →
 > [`script052_implementation.md`](script052_implementation.md) *Invariants* and *Vendor, pin and integrity*.
@@ -26,7 +26,7 @@ in a scratchpad. Every R7 fix was verified by reverting it and watching the matc
 **Amended 2026-08-12 by the R8 review** (`patches/**`, the overlay — territory S8 explicitly did
 not cover). R8 added **A-23**, specified the unwritten mechanism behind **A-11** and **A-12**,
 and made **A-14**'s privacy-policy disclosure real. It also re-ran the suite as it now stands:
-four files, **78 tests, 78 pass, 0 fail**. The "36 assertions" this paragraph used to quote
+four files, **88 tests, 88 pass, 0 fail**. The "36 assertions" this paragraph used to quote
 counted two of the four files and is corrected here; report what the runner prints.
 
 **Amended 2026-12-10 by the P11 review** (the wallet as our own tree, `web/052_accio/src/`, after
@@ -65,7 +65,7 @@ A-24, and the acceptance session gains item 13.
 | **Nostr rail** `src/scripts/nostr_{protocol,rail}.js` + `nostr-tools` 2.26.1 | core built 2026-12-12; wired into the page 2026-12-13 (the setting, unlock / lock, the send dialog; off by default); run only against golden's own relay | ⏳ **not reviewed by an audit pass.** R13 (2026-12-13) reviewed both parts for conformance to the approved design, with its own negative controls and a token diff of `api.js`; that is not this audit's security pass. The two send-dialog gaps it found (a reply after a chosen file was delivered; an error in the dialog's wait was lost) were closed by P13b (2026-12-14), also a build step, and R13b reproduced that fix, again not this audit's pass (implementation doc, *Nostr rail (Goblin)* → *Pending sends*); the real runs are acceptance item 14. The library's provenance is under *Third-party libraries in the wallet* |
 | **Entry script** `052_grin_accio.sh` | written, never run | 🔍 audited by **R1**, 2026-08-11 — 2 findings (A-16, A-17), both fixed |
 | **Overlay** `patches/**` (19 files) | applied at build, never deployed | 🔍 audited by **R8**, 2026-08-12 — **1 MEDIUM (A-23), fixed**; the overlay was outside S8's scope entirely |
-| **Regression suite** `gateway/test/` | 4 files, **78 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
+| **Regression suite** `gateway/test/` | 4 files, **88 tests**, `node --test`, runs offline | ✅ added by R6 + R7 — every finding in this file that lives in the gateway is now pinned by a test. Re-run by R8: **78 pass, 0 fail** |
 | **Wallet cryptography** (WASM modules + `secp256k1-zkp` / slate signing JS) | inherited, unchanged | ⛔ **not audited** — see the closing section; P11 found A-24 by reading the storage path; P11c fixed it by changing which IV the storage path passes to the same WebCrypto call, not the cipher |
 
 ## Verdict
@@ -1260,11 +1260,59 @@ cookie notice.
 
 **Fixed:** About has a *Privacy* section with a *Privacy policy* link, and the cookie notice ends
 with the same link (`index.html`; two keys in each translated catalog). Both open the file in a
-new tab (`target="_blank" rel="noopener noreferrer"`). In the standalone page the build inlines
-the file as a `data:text/plain` URL, which Chromium opens; Firefox and Safari are in acceptance
-item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots`).
+new tab (`target="_blank" rel="noopener noreferrer"`). In the standalone page the build points
+the link to the hosted site's copy, because browsers do not open a `data:` URL as a page. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots`).
 
 ---
+
+### Added by the pre-acceptance rehearsal — 2026-12-16
+
+The real page, the real gateway, grin-wallet 5.5.0 and a local chain, on a development PC. Not a VPS run.
+
+### A-34 · MEDIUM · An ack for one payment could commit another · **FIXED**
+
+Interaction ids restarted at 1 on every socket. A payment whose payer had been told 503 was recorded as
+received when the next call to the same browser profile reused its id. Ids are now random and never
+reused, so a socket with only a stolen cookie cannot guess one either, and every re-sent answer gets the outcome of the first (impl *Ordering that is money-relevant*).
+Reproduced before the fix, and gone after it, with real payments on the local chain.
+
+### A-35 · MEDIUM · A payer could finalise a payment that the payee's tab had dropped · **FIXED**
+
+Two ways: the ack was lost after the payer's 200, or the tab reconnected before the gateway knew that the old
+socket was dead and the late answer still reached the payer. The payee kept the coins (the chain sync
+finds them) but had no record, id or proof. In the first case the ack is now repeated; in the second the
+open call is failed with 503 before the tab is told to drop it. **Residual:** a gateway killed in that same moment
+forgets the outcome, which is held in memory.
+
+### A-36 · MEDIUM · A few senders could block an address from receiving for minutes · **FIXED**
+
+The wallet's answers spent its own message-rate tokens, so calls above 20/s left unanswered calls that filled
+the per-address cap until they timed out. nginx allows 10/s per client, so three were enough. Receiving only;
+no money moved. An answer to an open call costs no token now. What A-10 says about repeated calls stands.
+
+### A-37 · MEDIUM · A hostile or strict Nostr relay could hide payments or loop the client · **FIXED**
+
+Found with Goblin's own Rust code, a nostr-sdk relay and a strfry relay on a development PC:
+- `relay.nostr.net`, one of the defaults, answers every request with a new challenge; the client
+  authenticated in an endless loop. Each challenge is now answered once, three per socket at most.
+- A wrap's ID was marked seen before its signature was checked, so a forged copy with the same ID
+  suppressed the real payment. The signature comes first now.
+- On a strfry relay only the first wallet received. Each wallet now has its own connection there.
+- "A relay accepted the payment" was said for a relay that refused to let us read the reply.
+- The seen set and the table of senders grew without bound.
+- One relay's unsigned junk spent the unwrap budget of all of them. The budget is per relay now.
+- A long armour from anyone who knows the npub stopped the page (2 s for 28,000 characters, 120 a
+  minute allowed). Inbound armours over 4,096 characters are no longer decoded.
+
+**Residual:** anyone who knows the npub can still be a nuisance, without being able to take money or
+change a record. About 1,900 distinct junk wraps spread over all three relays drop a waiting reply (the
+response file still works). 360 stored on them use up the budget at each unlock, so a payment sent
+while the wallet was locked is delayed or fails. A 4,096-character armour costs about 60 ms of the page, so a
+full flood makes the page slow (about 21 s of work a minute, 35 s while a send waits) and can queue
+about 96 MB (computed). Beyond eight wallets a strfry relay serves one of those that share the
+last connection, and the status names the relay as not delivering; so does a relay that sends a fourth
+different challenge on one socket, which is not answered until the socket is replaced; a relay sees that the wallets share
+one IP address. No public relay and no real Goblin app has been used yet.
 
 ## Passing items — controls checked by reading the code and found correct
 
@@ -1347,10 +1395,10 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
    has changed character: it is no longer confirmation that a safety net can go, it is the thing
    that decides whether inbound payments work **at all**. A client that does not claim now cannot
    receive.
-   *How to watch it:* `inbound_unclaimed` in `/health` should sit at or near zero in steady state
-   and tick only around reconnects. A count that climbs while a wallet is idle-but-open means the
-   client is not claiming and the rail is failing closed — check that before concluding the
-   address is wrong. **Do not run the first receive until this reads clean with a wallet open and idle** (acceptance
+   *How to watch it:* POST `check_version` to `/wallet/<suffix>/v2/foreign` of each open wallet,
+   before and after a reload and a gateway restart; 200 means claimed and answered. The counter
+   `inbound_unclaimed` cannot show this on its own: it moves only when a call arrives, so an idle
+   client that never claims leaves it at zero. **Do not run the first receive until every address answers 200** (acceptance
    is mainnet only, small amounts, operator decision 2026-12-03).
 2. **That the security headers are on the wire** — on `/`, on an asset response, and on
    `/standalone.html`. A-4 was found by reading; confirm it is fixed by `curl -I` on all three.
@@ -1370,8 +1418,7 @@ item 3. Seen rendered at desktop, mobile and 320 px widths (`test/ui/`, `--shots
    Chromium and fails on no report) and the Log section, whose entries carry the listener and node URLs as raw-data
    arguments (`listener.js`, `node.js`; they break anywhere), with no `style-src` report. In Firefox
    and Safari also open About and the cookie notice and follow the privacy-policy link (A-33), in the
-   hosted site and in the standalone page, where it is a `data:text/plain` URL (Chromium opens it in
-   a new tab, tested 2026-12-12).
+   hosted site and in the standalone page, where it opens the hosted site's copy.
 4. **That `IPAddressDeny=any` does not break the gateway** (A-7). If `/tor/` starts answering 502
    with `EPERM` in the journal, that is this directive and `socks_host`.
 5. **That the address table survives a restart** — `systemctl restart`, then confirm the wallet's

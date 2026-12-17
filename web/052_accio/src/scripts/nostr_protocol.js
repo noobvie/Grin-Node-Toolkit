@@ -253,11 +253,58 @@ class NostrProtocol {
 		// Parse destination
 		static parseDestination(text, decodeNip19) {
 
-			// Read what was typed as a send's recipient while the rail is on. An npub, or a NIP-05 name with its domain,
-			// is a Nostr destination. A bare name is refused, since a default domain could pay a stranger. A Grin
-			// address, a URL or anything else keeps the meaning it has without the rail.
+			// Read what was typed as a send's recipient while the rail is on. An npub, an nprofile (what Goblin copies and
+			// shows as a QR code), either after "nostr:" (NIP-21), or a NIP-05 name with its domain, is a Nostr
+			// destination. A bare name is refused, since a default domain could pay a stranger. A Grin address, a URL or
+			// anything else keeps the meaning it has without the rail.
 			var value = (typeof text === "string") ? text.trim() : "";
+			var isNostrUri = /^nostr:/iu.test(value);
+			if(isNostrUri === true) {
+				value = value.substring(NostrProtocol.NOSTR_URI_PREFIX["length"]);
+			}
 			var lowerCase = value.toLowerCase();
+
+			// Check if a secret key is anywhere in it, before it can be read as a name or a URL: it must reach no server and
+			// no message. A copied key can hold a line break, a space or a character nobody sees.
+			if(/n(?:sec|cryptsec)1[02-9ac-hj-np-z]{20,}/u.test(lowerCase.replace(/[\s\u00AD\u200B-\u200F\u2060\uFEFF]/gu, "")) === true) {
+
+				// Return refused
+				return {
+					"type": NostrProtocol.REFUSED_DESTINATION,
+					"reason": NostrProtocol.BAD_NAME_REASON
+				};
+			}
+
+			// Check if nprofile
+			if(/^nprofile1[^@]*$/u.test(lowerCase) === true) {
+
+				// Decode it, unless the case is mixed, which bech32 forbids
+				try {
+					var profile = (value === lowerCase || value === value.toUpperCase()) ? decodeNip19(lowerCase) : null;
+				}
+
+				// Catch errors
+				catch(error) {
+					var profile = null;
+				}
+
+				// Check if it's an nprofile of a 32-byte key
+				if(typeof profile === "object" && profile !== null && profile["type"] === "nprofile" && typeof profile["data"] === "object" && profile["data"] !== null && NostrProtocol.isHexPublicKey(profile["data"]["pubkey"]) === true) {
+
+					// Return the public key alone: nobody signed the relays an nprofile names, and the recipient's
+					// own signed list is read when sending
+					return {
+						"type": NostrProtocol.NPUB_DESTINATION,
+						"publicKey": profile["data"]["pubkey"]
+					};
+				}
+
+				// Return refused
+				return {
+					"type": NostrProtocol.REFUSED_DESTINATION,
+					"reason": NostrProtocol.BAD_NAME_REASON
+				};
+			}
 
 			// Check if npub
 			if(lowerCase.indexOf(NostrProtocol.NPUB_PREFIX) === 0) {
@@ -296,6 +343,16 @@ class NostrProtocol {
 				return {
 					"type": NostrProtocol.REFUSED_DESTINATION,
 					"reason": NostrProtocol.BAD_NPUB_REASON
+				};
+			}
+
+			// Check if anything else after "nostr:", or another Nostr entity, which names no one to pay
+			if(isNostrUri === true || /^(?:note|nevent|naddr|nrelay)1[02-9ac-hj-np-z]{20,}$/u.test(lowerCase) === true) {
+
+				// Return refused
+				return {
+					"type": NostrProtocol.REFUSED_DESTINATION,
+					"reason": NostrProtocol.BAD_NAME_REASON
 				};
 			}
 
@@ -703,6 +760,13 @@ class NostrProtocol {
 
 			// Return no message
 			return null;
+		}
+
+		// Nostr URI prefix
+		static get NOSTR_URI_PREFIX() {
+
+			// Return Nostr URI prefix (NIP-21)
+			return "nostr:";
 		}
 
 		// Npub prefix

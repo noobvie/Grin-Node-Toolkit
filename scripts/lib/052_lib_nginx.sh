@@ -500,6 +500,12 @@ $gw_include
         add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
     }
 
+    # nginx's mime.types has no entry for .webmanifest. No add_header here, so the
+    # server block's whole header set is inherited.
+    location = /site.webmanifest {
+        default_type application/manifest+json;
+    }
+
     # ⚠ try_files belongs HERE, never in the server block. At server level it is
     # inherited by every location that does not define its own — including the
     # proxied gateway ones — and would 404 each of them looking for a file that
@@ -609,6 +615,11 @@ $gw_include
     location ~* \.(?:js|css|json|wasm|png|ico|svg|txt|woff|woff2|vert|frag)\$ {
         include $hdrs;
         add_header Cache-Control "public, max-age=63072000, no-transform, immutable" always;
+    }
+
+    # Same as the clearnet vhost.
+    location = /site.webmanifest {
+        default_type application/manifest+json;
     }
 
     location / {
@@ -742,6 +753,8 @@ _acn_reload() {
 # their own modes because `chmod` here is targeted, never recursive from $ACC_DIR.
 _acn_fix_site_perms() {
     [[ -d "$ACC_SITE_DIR" ]] || return 0
+    # Traverse on the parent too: a 077 umask leaves /opt/grin itself 700.
+    chmod a+x "$(dirname "$ACC_DIR")" 2>/dev/null || true
     chmod 755 "$ACC_DIR" 2>/dev/null || true
     chmod -R a+rX "$ACC_SITE_DIR" 2>/dev/null || true
     if [[ -d "$(_acn_standalone_dir)" ]]; then
@@ -879,29 +892,83 @@ _acn_offer_rebuild() {
     return 0
 }
 
-# Write the TLS vhost and load it. Returns 1, having put the HTTP-only bootstrap
-# back, if either step fails.
+# Is nginx's config accepted with this vhost disabled? `nginx -t` reads every file
+# on the box, so a failure may belong to another product. Returns 0 when the config
+# is fine without $1 (the fault is in our file), 1 when it fails either way. The
+# link is put back in both cases.
+_acn_fault_is_ours() {
+    local link="$1" target rc=0
+    target="$(readlink "$link" 2>/dev/null)" || return 0
+    rm -f "$link" || return 0
+    nginx -t &>/dev/null || rc=1
+    ln -sf "$target" "$link" || error "Could not enable $target again. Run: ln -s $target $link"
+    return "$rc"
+}
+
+# Write the TLS vhost and load it. If either step fails, returns 1 with a config
+# nginx accepts back on disk: the TLS vhost that was there before, when it was
+# for this domain and still loads, otherwise the HTTP bootstrap. When the config
+# is accepted and only the reload fails, or when another file on the box is the
+# broken one, replacing ours cures nothing: the working vhost stays.
 #
 # ⚠ A FAILED `nginx -t` LEAVES THE RUNNING CONFIG ALONE BUT NOT THE FILE. Left
 #   on disk, the broken vhost fails the next reload by any other product, or the
 #   next boot, and nginx stops for the whole box. So a known-good file replaces
-#   it, at the cost of HTTPS for this vhost until the cause is fixed and the
-#   action re-run. ACCIO_HTTPS goes off with it: the install summary and the
-#   next build read that key, not the vhost, and would otherwise advertise an
-#   https:// URL that answers nothing.
+#   it. The bootstrap is the last resort because it only redirects to https://,
+#   which nothing answers once the TLS block is gone: the site is down. Only then
+#   does ACCIO_HTTPS go off, the key the install summary and the next build read.
 _acn_apply_ssl_vhost() {
-    local domain="$1" onion="$2"
+    local domain="$1" onion="$2" vhost prev=""
+    vhost="$(_acn_vhost)"
+    # Kept outside /etc/nginx: a copy beside loaded config can be loaded too.
+    if grep -qE '^[[:space:]]*listen 443 ssl' "$vhost" 2>/dev/null \
+       && grep -qF "server_name $domain;" "$vhost" 2>/dev/null; then
+        prev=$(mktemp) && cat "$vhost" > "$prev" || { rm -f "$prev"; prev=""; }
+    fi
     if _acn_write_ssl_vhost "$domain" "$onion" && _acn_reload; then
+        if [[ -n "$prev" ]]; then rm -f "$prev"; fi
         return 0
     fi
-    error "The TLS vhost failed to load. Restoring the HTTP-only bootstrap:"
-    error "Accio will answer on HTTP only until this is fixed and re-run."
+    if nginx -t &>/dev/null; then
+        if [[ -n "$prev" ]]; then rm -f "$prev"; fi
+        error "The new vhost is valid, but nginx did not reload. It takes effect once"
+        error "nginx runs again: systemctl status nginx"
+        return 1
+    fi
+    if [[ -n "$prev" ]]; then
+        error "The new TLS vhost failed to load. Putting the previous one back."
+        if cat "$prev" > "$vhost"; then
+            rm -f "$prev"
+            if _acn_reload; then
+                warn "https://$domain still answers, with its previous config."
+                return 1
+            fi
+            if ! _acn_fault_is_ours "$(_acn_link)"; then
+                error "Another nginx file on this box is broken (see above), not Accio's."
+                error "Nothing of Accio was changed. Fix that file, then re-run this."
+                return 1
+            fi
+        fi
+        rm -f "$prev"
+    fi
+    error "The TLS vhost failed to load. Writing the HTTP bootstrap instead:"
+    error "https://$domain is DOWN until the cause is fixed and this is re-run."
     if ! { _acn_write_http_vhost "$domain" && _acn_reload; }; then
         error "The bootstrap did not load either. Fix $(_acn_vhost) by hand, or"
         error "remove it, before nginx is next reloaded or the box rebooted."
     fi
     _acc_conf_set ACCIO_HTTPS off || true
     return 1
+}
+
+# After a domain change whose certificate did not arrive: the vhost now names the new
+# domain only. Say so, and how to go back. $1 the old domain, $2 the new one.
+_acn_say_old_site() {
+    if [[ -n "$1" && "$1" != "$2" ]]; then
+        warn "https://$1 no longer answers: this site has one domain at a time."
+        warn "To go back, re-run this and enter $1 (its certificate is kept)."
+    fi
+    return 0
 }
 
 # Write the onion front and load it, checking that nginx really holds its port
@@ -912,36 +979,67 @@ _acn_apply_onion_vhost() {
     if _acn_write_onion_vhost && _acn_reload "127.0.0.1:$ACC_TOR_FRONT_PORT"; then
         return 0
     fi
-    error "The onion vhost failed to load. Removing it."
+    if nginx -t &>/dev/null || ! _acn_fault_is_ours "$(_acn_onion_link)"; then
+        error "The onion vhost is kept: the fault is not in it. Once nginx reloads"
+        error "cleanly (see above), re-run this."
+        return 1
+    fi
+    error "The onion vhost failed to load. Removing it: the onion front is CLOSED"
+    error "until \"Tor hidden service\" is re-run with the error above fixed."
     rm -f "$(_acn_onion_link)" "$(_acn_onion_vhost)" \
         || error "Could not remove $(_acn_onion_vhost). Remove it by hand."
     _acn_reload || true
     return 1
 }
 
+# _acn_gateway_sync key=value ...
+#
+# Write domain, onion or tor_port into gateway.json and restart a running gateway
+# if that changed anything. The gateway builds its Origin allowlist from domain
+# and onion at startup, so a name recorded only in $ACC_CONF leaves every request
+# from that origin answered 403: the page loads and can neither send nor receive.
+# Returns 0 with nothing to do when the gateway is not installed (its installer
+# reads the same values from $ACC_CONF), 1 when the file could not be updated.
+_acn_gateway_sync() {
+    local conf_json="$ACC_DIR/gateway.json" out
+    [[ -f "$conf_json" ]] || return 0
+    command -v node &>/dev/null || { warn "node not found — $conf_json was not updated ($*)."; return 1; }
+    out=$(node -e '
+        const fs = require("node:fs");
+        const [file, ...pairs] = process.argv.slice(1);
+        const d = JSON.parse(fs.readFileSync(file, "utf8"));
+        let changed = false;
+        for (const p of pairs) {
+            const i = p.indexOf("="), k = p.slice(0, i), raw = p.slice(i + 1);
+            const v = k === "tor_port" ? Number(raw) : raw;
+            if (d[k] !== v) { d[k] = v; changed = true; }
+        }
+        if (changed) fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+        console.log(changed ? "changed" : "same");
+    ' "$conf_json" "$@" 2>/dev/null) || {
+        warn "Could not update $conf_json ($*). Run \"3) Gateway service → Install / update\"."
+        return 1
+    }
+    if [[ "$out" == "changed" ]] && systemctl is-active --quiet "$ACC_SERVICE" 2>/dev/null; then
+        if systemctl restart "$ACC_SERVICE" 2>/dev/null; then
+            success "Gateway restarted with: $*"
+        else
+            warn "Gateway restart failed — journalctl -u $ACC_SERVICE -n 40"
+            return 1
+        fi
+    fi
+    return 0
+}
+
 # Forget the onion everywhere this product records it: ACCIO_ONION, which the
 # TLS vhost turns into Onion-Location and the build bakes in, and the gateway's
-# onion listener (tor_port in gateway.json). Used when the hidden service is
+# onion listener and allowed Origin (tor_port and onion in gateway.json). Used when the hidden service is
 # closed. ACCIO_ONION left set would make the NEXT deploy advertise the closed
 # onion and send every Tor Browser visitor to an address that does not answer.
 # The KEY in $(_acn_hs_dir) is not touched.
 _acn_onion_forget() {
     _acc_conf_set ACCIO_ONION "" || warn "Could not clear ACCIO_ONION in $ACC_CONF."
-    local conf_json="$ACC_DIR/gateway.json"
-    if [[ -f "$conf_json" ]] && command -v node &>/dev/null; then
-        node -e '
-            const fs = require("node:fs");
-            const file = process.argv[1];
-            const d = JSON.parse(fs.readFileSync(file, "utf8"));
-            d.tor_port = 0;
-            fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
-        ' "$conf_json" 2>/dev/null \
-            || warn "Could not set tor_port=0 in $conf_json. Set it by hand and restart."
-        if systemctl is-active --quiet "$ACC_SERVICE" 2>/dev/null; then
-            systemctl restart "$ACC_SERVICE" 2>/dev/null \
-                || warn "Gateway restart failed. Check: journalctl -u $ACC_SERVICE -n 40"
-        fi
-    fi
+    _acn_gateway_sync tor_port=0 onion= || true
     return 0
 }
 
@@ -980,11 +1078,7 @@ acn_refresh_vhost() {
     fi
     if [[ -f "$(_acn_onion_vhost)" ]]; then
         did=1
-        if ! _acn_apply_onion_vhost; then
-            rc=1
-            warn "The onion front is now CLOSED. Re-run \"Tor hidden service\" once"
-            warn "the error above is fixed."
-        fi
+        _acn_apply_onion_vhost || rc=1
     fi
     if [[ "$did" -eq 0 ]]; then return 0; fi
 
@@ -992,6 +1086,35 @@ acn_refresh_vhost() {
         success "Vhosts refreshed — gateway routes are ahead of the static ones."
     fi
     return "$rc"
+}
+
+# Rocky/Alma only, a no-op elsewhere: firewalld closes 80/443 by default, which
+# fails certbot and every visitor, and an enforcing SELinux stops nginx from
+# connecting to the gateway (502 on /tor/, /listen and /wallet/) and from binding
+# the onion port. 80/443 are opened, as Script 02 does. The SELinux settings are
+# box-wide policy, so they are printed for the operator and not applied.
+_acn_rhel_network_check() {
+    if command -v firewall-cmd &>/dev/null && firewall-cmd --state &>/dev/null; then
+        if ! firewall-cmd --query-service=http &>/dev/null \
+            || ! firewall-cmd --query-service=https &>/dev/null; then
+            if firewall-cmd --permanent --add-service=http --add-service=https &>/dev/null \
+                && firewall-cmd --reload &>/dev/null; then
+                success "firewalld: opened HTTP/HTTPS (80/443)."
+            else
+                warn "firewalld: could not open 80/443 — certbot will fail until they are open."
+            fi
+        fi
+    fi
+    if command -v getenforce &>/dev/null && [[ "$(getenforce 2>/dev/null)" == "Enforcing" ]]; then
+        if [[ "$(getsebool httpd_can_network_connect 2>/dev/null)" != *"--> on" ]]; then
+            warn "SELinux is enforcing and nginx may not connect to the gateway. Run once:"
+            echo -e "  ${CYAN}setsebool -P httpd_can_network_connect on${RESET}"
+        fi
+        warn "SELinux: before enabling the onion (package policycoreutils-python-utils):"
+        echo -e "  ${CYAN}semanage port -a -t http_port_t -p tcp $ACC_TOR_FRONT_PORT${RESET}"
+        echo ""
+    fi
+    return 0
 }
 
 # =============================================================================
@@ -1023,11 +1146,13 @@ acn_deploy_web() {
     local cur domain
     cur="$(_acc_conf_get ACCIO_DOMAIN "")"
     echo -e "  ${DIM}Example: wallet.grin.money  (testnet: testwallet.grin.money)${RESET}"
-    echo -ne "  Domain${cur:+ [current: $cur]}: "
+    echo -ne "  Domain${cur:+ [current: $cur]} (q = cancel): "
     read -r domain || true
     domain="${domain// /}"
-    domain="${domain:-$cur}"
-    if [[ -z "$domain" ]] || ! nginx_validate_domain "$domain"; then
+    if [[ "${domain,,}" == "q" ]]; then info "Cancelled."; pause; return 0; fi
+    # Lowercase, as a browser sends it: the gateway compares the Origin exactly.
+    domain="${domain:-$cur}"; domain="${domain,,}"
+    if [[ "$domain" != *.* ]] || ! nginx_validate_domain "$domain"; then
         error "Not a usable domain name."
         pause; return 0
     fi
@@ -1059,6 +1184,7 @@ acn_deploy_web() {
     fi
 
     nginx_install_with_certbot || { pause; return 0; }
+    _acn_rhel_network_check
     acn_write_headers_snippet || { pause; return 0; }
 
     mkdir -p "$ACC_SITE_DIR" || { error "Cannot create $ACC_SITE_DIR"; pause; return 0; }
@@ -1083,6 +1209,8 @@ acn_deploy_web() {
             pause; return 0
         fi
         success "HTTP vhost live: $(_acn_vhost)"
+        # True until the TLS vhost loads: the summary and the next build read it.
+        _acc_conf_set ACCIO_HTTPS off || true
 
         local email; email="$(_acc_conf_get ACCIO_LE_EMAIL "")"
         echo ""
@@ -1090,7 +1218,8 @@ acn_deploy_web() {
         local em; read -r em || true
         email="${em:-$email}"
         if [[ -z "$email" ]]; then
-            error "certbot needs an email address. Nothing else was changed."
+            error "certbot needs an email address. No certificate was requested."
+            _acn_say_old_site "$cur" "$domain"
             pause; return 0
         fi
         _acc_conf_set ACCIO_LE_EMAIL "$email"
@@ -1098,7 +1227,8 @@ acn_deploy_web() {
         # --no-redirect: we write our own 301 in the vhost below, and letting
         # certbot rewrite this file would fight the next deploy.
         if ! certbot --nginx -d "$domain" --non-interactive --agree-tos -m "$email" --no-redirect; then
-            error "certbot failed. The HTTP vhost is live and nothing is broken."
+            error "certbot failed. Only the plain-HTTP vhost for $domain is live."
+            _acn_say_old_site "$cur" "$domain"
             echo -e "  ${DIM}Check: DNS for $domain points at this box, and port 80 is open.${RESET}"
             echo -e "  ${DIM}Cloudflare? Set the record to 'DNS only' (grey cloud) and retry.${RESET}"
             pause; return 0
@@ -1117,6 +1247,7 @@ acn_deploy_web() {
 
     local was_https; was_https="$(_acc_conf_get ACCIO_HTTPS "off")"
     _acc_conf_set ACCIO_HTTPS on
+    _acn_gateway_sync "domain=$domain" || true
 
     if [[ -f "$(_acn_gw_snippet)" ]]; then
         success "Gateway routes included (/tor/, /listen, /wallet/<suffix>)."
@@ -1276,20 +1407,9 @@ TORRC
 
     # The gateway opens its onion listener only when tor_port is non-zero.
     local conf_json="$ACC_DIR/gateway.json"
-    if [[ -f "$conf_json" ]] && command -v node &>/dev/null; then
-        node -e '
-            const fs = require("node:fs");
-            const [file, port] = process.argv.slice(1);
-            const d = JSON.parse(fs.readFileSync(file, "utf8"));
-            d.tor_port = Number(port);
-            fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
-        ' "$conf_json" "$ACC_TOR_PORT" 2>/dev/null \
-            && success "Gateway onion listener enabled (tor_port=$ACC_TOR_PORT)." \
-            || warn "Could not set tor_port in $conf_json — set it by hand and restart."
-        if systemctl is-active --quiet "$ACC_SERVICE" 2>/dev/null; then
-            systemctl restart "$ACC_SERVICE" 2>/dev/null \
-                && success "Gateway restarted." \
-                || warn "Gateway restart failed — journalctl -u $ACC_SERVICE -n 40"
+    if [[ -f "$conf_json" ]]; then
+        if _acn_gateway_sync "tor_port=$ACC_TOR_PORT"; then
+            success "Gateway onion listener enabled (tor_port=$ACC_TOR_PORT)."
         fi
     else
         warn "No $conf_json — install the gateway, then re-run this action so"
@@ -1336,6 +1456,8 @@ TORRC
 
     local prev; prev="$(_acc_conf_get ACCIO_ONION "")"
     _acc_conf_set ACCIO_ONION "$onion"
+    # Known only now that tor has minted it; the listener was opened above.
+    _acn_gateway_sync "onion=$onion" || true
     echo ""
     success "Onion address: ${BOLD}$onion${RESET}"
     echo ""
@@ -1349,8 +1471,8 @@ TORRC
         if _acn_apply_ssl_vhost "$domain" "$onion"; then
             success "Onion-Location header added to https://$domain"
         else
-            warn "The onion itself is up; re-run \"Deploy / update the web front\""
-            warn "once the error above is fixed, to restore HTTPS."
+            warn "The onion itself is up. Once the error above is fixed, re-run"
+            warn "\"Deploy / update the web front\" so the site advertises it."
         fi
     fi
 
@@ -1587,7 +1709,7 @@ acn_nginx_menu() {
         echo -e "  ${RED}0${RESET}) Back"
         echo ""
         echo -ne "${BOLD}Select [1-5 / 0]: ${RESET}"
-        local choice; read -r choice || true
+        local choice; read -r choice || choice=0   # EOF → Back, not an endless redraw
         case "$choice" in
             1) acn_deploy_web   || true ;;
             2) acn_onion_enable || true ;;

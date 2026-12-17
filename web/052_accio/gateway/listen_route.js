@@ -49,15 +49,19 @@
  *    one place, and nothing downstream re-derives it.
  */
 
+const crypto = require('node:crypto');
 const ws = require('./ws');
 const guard = require('./guard');
 const { MintError } = require('./store');
 
-// §6, mapped to what we return to the inbound sender. 401 and 403 are defined
+// §6: the status the client puts on the wire, and what we return to the inbound
+// sender. The wire carries real HTTP numbers (Common.HTTP_*_STATUS in the
+// client's common.js), NOT the 0-4 of its internal *_RESPONSE constants: a table
+// keyed on those refuses every payment as malformed. 401 and 403 are defined
 // in the client's constant set but are never emitted by it; they are accepted
 // here anyway, because a status set that silently drops two of its five values
 // is a bug waiting for a future client version.
-const CLIENT_STATUS_TO_HTTP = { 0: 200, 1: 401, 2: 403, 3: 404, 4: 415 };
+const CLIENT_STATUS_TO_HTTP = { 200: 200, 401: 401, 403: 403, 404: 404, 415: 415 };
 
 // §6 again: the client answers `application/json` for an object payload and
 // `text/plain` for anything else. Nothing else may reach a browser from here —
@@ -73,6 +77,14 @@ const FOREIGN_API = '/v2/foreign';
 // dropped, because silence costs the client a 120 s stall (script052_design.md §11 item 9).
 const RATE_VIOLATIONS_BEFORE_CLOSE = 50;
 
+// How long the outcome of an answered interaction is remembered, and for how
+// many. The tab re-sends an unacknowledged answer on its next socket for up to
+// 120 s (its RESPONSE_TIMEOUT_SECONDS), so this only has to outlive that. The cap
+// is shared by every wallet, so it must hold 120 s of calls from several senders
+// at nginx's rate: losing an entry early loses the record of a paid payment.
+const OUTCOME_TTL_MS = 5 * 60 * 1000;
+const MAX_OUTCOMES = 20000;
+
 class ListenHub {
 	constructor(cfg, log, store, stats) {
 		this.cfg = cfg;
@@ -83,6 +95,8 @@ class ListenHub {
 		this.bySession = new Map();      // sid → Set<conn>
 		this.inFlight = 0;
 		this.reading = 0;                // inbound bodies being buffered
+
+		this.outcomes = new Map();       // interaction id → { sid, ok, at }
 		this.shuttingDown = false;
 
 		// ⚠ `state.owned` is a MIRROR of the store's table, and a mirror nobody
@@ -234,7 +248,6 @@ class ListenHub {
 			// confirmed on it by `Own URL`. Delivery is routed by this set, not
 			// by the session alone; see deliver().
 			owned: new Set(),
-			nextInteraction: 1,
 			tokens: cfg.ws_message_burst,
 			lastRefill: now,
 			violations: 0,
@@ -298,7 +311,13 @@ class ListenHub {
 		// immediately and its own retry brings it straight back. Parsing first is
 		// affordable because the frame was already size-capped by ws.js, and the
 		// error we send is 1:1 with the frame we refused, never an amplifier.
-		if (!this._takeToken(state)) {
+		//
+		// The answer to a call we relayed costs no token: the calls set its pace, not
+		// the tab, and an answer dropped here holds its call, and the address with it,
+		// until inbound_timeout_ms. One answer settles one call, so it stays bounded.
+		const solicited = typeof msg.Request !== 'string'
+			&& typeof msg.Interaction === 'number' && state.pending.has(msg.Interaction);
+		if (!solicited && !this._takeToken(state)) {
 			if (typeof msg.Request === 'string' && typeof msg.Index === 'number'
 				&& Number.isFinite(msg.Index)) {
 				this._error(state, msg.Index, 'rate limit exceeded');
@@ -597,11 +616,15 @@ class ListenHub {
 
 		// §5: `toFixed()` is called on this to build jQuery event namespaces, so
 		// it MUST be a plain integer — 1.5 and 2 both render as "2" and would
-		// cross-wire two live interactions. Wrap BEFORE taking the id, not after:
-		// checking the value we have already handed out would use the unsafe one
-		// exactly once and only then start again.
-		if (!Number.isSafeInteger(conn.nextInteraction)) conn.nextInteraction = 1;
-		const id = conn.nextInteraction++;
+		// cross-wire two live interactions.
+		//
+		// Random, not a counter, for two reasons. After a drop the tab re-sends its
+		// unacknowledged answer on the new socket under the old id; if that id were
+		// handed out again, by this gateway or by a restarted one, the ack of an
+		// unrelated call would commit a payment whose sender was told it failed. And
+		// a socket with nothing but a stolen cookie could guess a counter and cancel
+		// its owner's calls. (randomInt needs a range under 2^48.)
+		const id = crypto.randomInt(1, 2 ** 47);
 
 		const frame = JSON.stringify({
 			Interaction: id,
@@ -688,10 +711,14 @@ class ListenHub {
 
 	_onInteractionResponse(state, msg) {
 		const pending = state.pending.get(msg.Interaction);
-		// No pending interaction under that id: the inbound request already gave
-		// up, or this is a duplicate. There is nothing to answer and nothing to
-		// ack — the tab's own 120 s timeout will roll it back.
-		if (!pending || pending.answered) return;
+		// No pending interaction under that id: the sender already gave up, or the
+		// tab is re-sending an answer whose ack it never saw. Silence is wrong for
+		// both — the tab would hold the wallet for 120 s and then drop the payment,
+		// even one whose sender has our 200 and will finalise.
+		if (!pending || pending.answered) {
+			this._answerResend(state, msg.Interaction);
+			return;
+		}
 
 		const status = CLIENT_STATUS_TO_HTTP[msg.Status];
 		if (typeof msg.Status !== 'number' || status === undefined
@@ -743,12 +770,70 @@ class ListenHub {
 		//
 		// Note also: a REJECTED payment is still HTTP 200. `respondWithError`
 		// only leaves the 200 when the payload is a bare number, so a JSON-RPC
-		// error object (user declined, invalid params) arrives here as Status 0
+		// error object (user declined, invalid params) arrives here as Status 200
 		// with an error body. That is correct JSON-RPC and we must not
 		// "helpfully" translate it into a 4xx.
+		const outcome = { sid: state.sid, ok: null, at: Date.now() };
+		this._rememberOutcome(pending.id, outcome);
 		writeAndFlush(pending.res, status, type, body,
-			() => this._ack(pending),
-			() => this._nack(pending, 'response could not be delivered to the sender'));
+			() => this._finishOutcome(pending.id, outcome, true),
+			() => this._finishOutcome(pending.id, outcome, false));
+	}
+
+	/** Map order is insertion order, so the oldest entries are at the front. */
+	_rememberOutcome(id, outcome) {
+		const oldest = outcome.at - OUTCOME_TTL_MS;
+		for (const [key, o] of this.outcomes) {
+			if (this.outcomes.size < MAX_OUTCOMES && o.at >= oldest) break;
+			this.outcomes.delete(key);
+		}
+		this.outcomes.set(id, outcome);
+	}
+
+	/**
+	 * The sender has the bytes, or will never have them. First result only:
+	 * writeAndFlush reports once, and an ack must never follow a nack.
+	 */
+	_finishOutcome(id, outcome, ok) {
+		if (outcome.ok !== null) return;
+		outcome.ok = ok;
+		this._sendOutcome(id, outcome);
+	}
+
+	/**
+	 * To every socket of the session: after a few quick reconnects the hub cannot
+	 * tell which one the tab still reads, and a tab ignores an id it is not waiting
+	 * for.
+	 */
+	_sendOutcome(id, outcome) {
+		for (const conn of this.bySession.get(outcome.sid) || []) {
+			if (outcome.ok) this._ack({ id, conn });
+			else this._nack({ id, conn }, 'response could not be delivered to the sender');
+		}
+	}
+
+	/**
+	 * A re-sent answer gets the outcome of the FIRST one. If the response is still
+	 * being written, there is nothing to say yet: the outcome goes out when known. An id of
+	 * another session is treated as unknown.
+	 */
+	_answerResend(state, id) {
+		const outcome = this.outcomes.get(id);
+		if (!outcome || outcome.sid !== state.sid) {
+			// The tab may have reconnected before its old socket is known to be dead. The
+			// call is then still open there, and a late copy of the answer would have the
+			// sender finalise what this nack tells the tab to drop: close it first. The
+			// answer is not accepted from here instead, because a re-send arrives before
+			// this socket has claimed the address, and a cookie alone must never be able
+			// to answer a payment.
+			for (const c of this.bySession.get(state.sid) || []) {
+				const open = c.pending.get(id);
+				if (open) this._failPending(open, 503, 'the payee wallet disconnected');
+			}
+			this._nack({ id, conn: state }, 'no such interaction');
+			return;
+		}
+		if (outcome.ok !== null) this._sendOutcome(id, outcome);
 	}
 
 	/**

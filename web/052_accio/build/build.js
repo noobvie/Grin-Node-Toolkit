@@ -48,6 +48,8 @@ function parseArgs(argv) {
     return o;
 }
 
+const siteOrigin = (o) => "http" + (o.https ? "s" : "") + "://" + php.rawurlencode(o.domain);
+
 // The domain is printed unescaped into URLs, robots.txt and the service
 // worker, so it is validated here instead of escaped there: a hostname is
 // letters, digits, dots and hyphens (rawurlencode leaves all of them alone).
@@ -115,7 +117,7 @@ function render(o, outDir, isStandalone) {
         templates: site.templates, generated, standalone: isStandalone, treeKey: treeKey(o),
     });
     const lang = i18nLib.DEFAULT_LANGUAGE;
-    const origin = "http" + (o.https ? "s" : "") + "://" + php.rawurlencode(o.domain);
+    const origin = siteOrigin(o);
     const server = { https: o.https, domain: o.domain, onion: o.onion, origin };
     const ctxBase = { i18n, res, site, lang, year: o.year, server };
 
@@ -209,7 +211,7 @@ function main() {
     try {
         const n = render(o, work, true);
         const log = (m) => process.stderr.write("  " + m + "\n");
-        const page = standalone.fold(work, log);
+        const page = standalone.fold(work, siteOrigin(o), log);
         if (page.includes("{{")) fail("the artefact still contains '{{'");
         fs.writeFileSync(o.standalone, page);
         process.stdout.write("rendered=" + n.rendered + " copied=" + n.copied + " excluded=" + n.excluded + "\n");

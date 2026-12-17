@@ -135,3 +135,43 @@ section.cookieAcceptance > div > button > span {
 	white-space: break-spaces;
 	cursor: pointer !important;
 }
+
+/* On a narrow screen the notice opens over the password form, so it is kept to the cookie itself:
+   what the browser's local storage remembers is in the privacy policy that it links. */
+@media only screen and (max-width: 700px) {
+
+	section.cookieAcceptance > div {
+		padding: 0.4em 0;
+	}
+
+	section.cookieAcceptance > div > span,
+	section.cookieAcceptance > div > p > span.localStorage {
+		display: none;
+	}
+
+	section.cookieAcceptance > div > p {
+		font-size: 9.5pt;
+		line-height: 1.35em;
+		padding: 0 0.8em 0 1em;
+		text-align: start;
+	}
+
+	section.cookieAcceptance > div > button {
+		margin-right: 1em;
+	}
+}
+
+/* The longer languages need the last few pixels of the smallest screens. */
+@media only screen and (max-width: 380px) {
+
+	section.cookieAcceptance > div > p {
+		font-size: 8.5pt;
+		line-height: 1.3em;
+		padding: 0 0.6em 0 0.8em;
+	}
+
+	section.cookieAcceptance > div > button {
+		margin-right: 0.7em;
+		font-size: 9.5pt;
+	}
+}

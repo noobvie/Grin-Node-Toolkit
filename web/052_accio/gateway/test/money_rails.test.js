@@ -86,7 +86,7 @@ test('inbound money goes only to a socket that claimed that address', (t) => {
 	// Settle it so nothing is left parked on a 180 s timer.
 	hub._onInteractionResponse(payee, {
 		Interaction: payee.sent[0].Interaction,
-		Status: 0, Type: 'application/json', Data: Buffer.from('{"ok":1}').toString('base64'),
+		Status: 200, Type: 'application/json', Data: Buffer.from('{"ok":1}').toString('base64'),
 	});
 	assert.equal(res2.status, 200);
 	assert.equal(cfg.listen_enabled, true);
@@ -197,7 +197,7 @@ test('an accepted payment refreshes the session, which IS the address lifetime',
 
 	hub._onInteractionResponse(payee, {
 		Interaction: payee.sent[0].Interaction,
-		Status: 0, Type: 'application/json', Data: Buffer.from('{"ok":1}').toString('base64'),
+		Status: 200, Type: 'application/json', Data: Buffer.from('{"ok":1}').toString('base64'),
 	});
 
 	assert.equal(res.status, 200, 'the sender gets the answer it was waiting for');
@@ -233,6 +233,215 @@ test('a payment the tab never answers is failed, not acked', (t) => {
 	assert.equal(hub.inFlight, 0, 'and the slot is returned');
 	const acks = payee.sent.filter((m) => m.Status === 'Succeeded');
 	assert.equal(acks.length, 0, 'nothing was acked — an ack would have it record a payment it lost');
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// What the tab really sends. The numbers come from the client's own source, so a
+// table here that agrees only with this test file cannot pass.
+test('the status numbers the client puts on the wire are the ones we accept', (t) => {
+	const fs = require('node:fs');
+	const path = require('node:path');
+	const scripts = path.join(__dirname, '..', '..', 'src', 'scripts');
+	const common = fs.readFileSync(path.join(scripts, 'common.js'), 'utf8');
+	const listener = fs.readFileSync(path.join(scripts, 'listener.js'), 'utf8');
+	const body = listener.slice(listener.indexOf('respondWithError(interaction, data) {'));
+	const names = [...new Set([...listener.matchAll(/"Status": Common\.(HTTP_\w+)/g),
+		...body.slice(0, body.indexOf('sendResponse(')).matchAll(/status = Common\.(HTTP_\w+)/g)].map((m) => m[1]))];
+	assert.ok(names.length >= 5, `found the client's statuses: ${names}`);
+
+	for (const name of names) {
+		const wire = Number(new RegExp(`get ${name}\\(\\) \\{[^}]*?return (\\d+);`).exec(common)[1]);
+		const { store, hub } = makeHub();
+		t.after(() => hub.shutdown());
+		const sid = store.createSession();
+		const suffix = store.mint(sid);
+		const payee = attachSocket(hub, sid);
+		payee.owned.add(suffix);
+		const res = makeRes();
+		hub.deliver({ suffix, body: Buffer.from('{}'), res });
+		hub._onInteractionResponse(payee, { Interaction: payee.sent[0].Interaction, Status: wire, Type: 'text/plain', Data: '' });
+		assert.equal(res.status, wire, `${name} reaches the sender unchanged`);
+	}
+});
+
+const answer = (id) => ({ Interaction: id, Status: 200, Type: 'application/json', Data: Buffer.from('{"ok":1}').toString('base64') });
+
+test('an answer re-sent after a drop cannot be acked by someone else\'s call', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	const suffix = store.mint(sid);
+
+	const before = attachSocket(hub, sid);
+	before.owned.add(suffix);
+	const payer = makeRes();
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: payer });
+	const id = before.sent[0].Interaction;
+	before.ws.close();                       // dropped before the tab answered
+	assert.equal(payer.status, 503, 'the payer is told it failed');
+
+	const after = attachSocket(hub, sid);
+	after.owned.add(suffix);
+	hub._onInteractionResponse(after, answer(id));
+	assert.equal(after.sent.length, 1, 'the re-sent answer is not met with silence');
+	assert.ok('Error' in after.sent[0] && after.sent[0].Interaction === id, 'it is refused, so the tab drops the payment now');
+
+	// ⚠ THE NEGATIVE CONTROL. With one counter per socket this id equals the old one.
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: makeRes() });
+	assert.notEqual(after.sent[1].Interaction, id, 'an id is never handed out twice');
+	hub._onInteractionResponse(after, answer(after.sent[1].Interaction));
+	assert.ok(!after.sent.some((m) => m.Interaction === id && m.Status === 'Succeeded'), 'the failed payment is never acked');
+});
+
+test('an answer whose ack was lost is acked again, for its own session only', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	const suffix = store.mint(sid);
+	const before = attachSocket(hub, sid);
+	before.owned.add(suffix);
+	const payer = makeRes();
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: payer });
+	const id = before.sent[0].Interaction;
+	hub._onInteractionResponse(before, answer(id));
+	assert.equal(payer.status, 200, 'the payer has the response and will finalise');
+	before.ws.close();                       // the ack may never have arrived
+
+	const stranger = attachSocket(hub, store.createSession());
+	hub._onInteractionResponse(stranger, answer(id));
+	assert.ok('Error' in stranger.sent[0], 'another session learns nothing from the id');
+
+	const after = attachSocket(hub, sid);
+	hub._onInteractionResponse(after, answer(id));
+	assert.deepEqual(after.sent, [{ Interaction: id, Status: 'Succeeded' }],
+		'the tab records the payment the sender is about to finalise');
+});
+
+test('a re-send that overtakes the write gets the result on every live socket of the session', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	for (const ok of [true, false]) {
+		const old = attachSocket(hub, sid);
+		const now = attachSocket(hub, sid);
+		const id = ok ? 11 : 12;
+		const outcome = { sid, ok: null, at: Date.now() };
+		hub._rememberOutcome(id, outcome);
+		hub._onInteractionResponse(now, answer(id));
+		assert.equal(now.sent.length, 0, 'no ack before the sender has the bytes');
+		hub._finishOutcome(id, outcome, ok);
+		hub._finishOutcome(id, outcome, !ok);
+		for (const c of [old, now]) {
+			assert.equal(c.sent.length, 1, 'exactly one verdict');
+			assert.equal('Error' in c.sent[0], !ok);
+			c.ws.close();
+		}
+	}
+});
+
+test('an answer re-sent while the old socket still looks alive fails the call for both sides', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	const suffix = store.mint(sid);
+	const old = attachSocket(hub, sid);
+	old.owned.add(suffix);
+	const payer = makeRes();
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: payer });
+	const id = old.sent[0].Interaction;
+
+	const stranger = attachSocket(hub, store.createSession());
+	hub._onInteractionResponse(stranger, answer(id));
+	assert.equal(payer.status, null, 'another session cannot fail the call');
+
+	const now = attachSocket(hub, sid);
+	hub._onInteractionResponse(now, answer(id));
+	assert.ok('Error' in now.sent[0], 'the tab drops the payment');
+	assert.equal(payer.status, 503, 'and the payer is told it failed');
+
+	// The old socket's copy arrives last.
+	hub._onInteractionResponse(old, answer(id));
+	assert.equal(payer.status, 503, 'the payer never gets a response to finalise');
+	assert.ok(!old.sent.some((m) => m.Status === 'Succeeded'), 'and it is never acked');
+});
+
+test('the answer to a relayed call is never lost to the message rate limit', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	const suffix = store.mint(sid);
+	const tab = attachSocket(hub, sid);
+	tab.owned.add(suffix);
+	const payer = makeRes();
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: payer });
+	const id = tab.sent[0].Interaction;
+	const spent = () => { tab.tokens = 0; tab.lastRefill = Date.now() + 60000; };
+
+	// A request that also names the pending id still pays for itself.
+	spent();
+	hub._onMessage(tab, JSON.stringify({ Request: 'Check URL', Index: 7, URL: suffix, Interaction: id }));
+	assert.match(String(tab.sent[1].Error), /rate limit/, 'the exemption is for answers only');
+
+	spent();
+	hub._onMessage(tab, JSON.stringify(answer(id)));
+	assert.equal(payer.status, 200, 'the payer gets the answer');
+});
+
+test('an answer that could not be written to the payer is refused, never acked', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const sid = store.createSession();
+	const suffix = store.mint(sid);
+	const tab = attachSocket(hub, sid);
+	tab.owned.add(suffix);
+	const payer = makeRes();
+	payer.end = function () { this.writableEnded = true; };   // never flushed
+	hub.deliver({ suffix, body: Buffer.from('{}'), res: payer });
+	const id = tab.sent[0].Interaction;
+	hub._onInteractionResponse(tab, answer(id));
+	assert.equal(tab.sent.length, 1, 'nothing is said while the write is open');
+	payer.emit('close');
+	assert.equal(tab.sent.length, 2);
+	assert.ok('Error' in tab.sent[1] && !('Status' in tab.sent[1]), 'the tab must not record what the payer never got');
+});
+
+test('an answer to a call that is not open here still costs a token', (t) => {
+	const { store, hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const tab = attachSocket(hub, store.createSession());
+	tab.tokens = 0; tab.lastRefill = Date.now() + 60000;
+	hub._onMessage(tab, JSON.stringify(answer(123456)));
+	assert.equal(tab.sent.length, 0, 'over the limit it is dropped, not answered');
+	assert.equal(tab.violations, 1);
+});
+
+test('interaction ids are integers that the next gateway, or a stranger, cannot predict', (t) => {
+	const ids = [];
+	for (let i = 0; i < 2; i += 1) {
+		const { store, hub } = makeHub();
+		t.after(() => hub.shutdown());
+		const sid = store.createSession();
+		const suffix = store.mint(sid);
+		const tab = attachSocket(hub, sid);
+		tab.owned.add(suffix);
+		for (let n = 0; n < 4; n += 1) hub.deliver({ suffix, body: Buffer.from('{}'), res: makeRes() });
+		ids.push(...tab.sent.map((m) => m.Interaction));
+	}
+	assert.equal(new Set(ids).size, 8, 'no id is used twice, across a restart included');
+	assert.ok(ids.every((n) => Number.isSafeInteger(n) && n > 0));
+	const steps = ids.slice(1).map((n, i) => Math.abs(n - ids[i]));
+	assert.ok(Math.min(...steps) > 1000, 'neighbouring calls do not have neighbouring ids');
+});
+
+test('remembered outcomes are bounded in number and in age', (t) => {
+	const { hub } = makeHub();
+	t.after(() => hub.shutdown());
+	const now = Date.now();
+	for (let i = 0; i < 25000; i += 1) hub._rememberOutcome(i, { sid: 's', ok: true, at: now });
+	assert.equal(hub.outcomes.size, 20000);
+	assert.ok(hub.outcomes.has(24999) && !hub.outcomes.has(0), 'the newest are kept');
+	hub._rememberOutcome(25000, { sid: 's', ok: true, at: now + 6 * 60 * 1000 });
+	assert.equal(hub.outcomes.size, 1, 'and old ones go with the next');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

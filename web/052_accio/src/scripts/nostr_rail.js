@@ -17,18 +17,26 @@
 //   while the wallets are unlocked, is zeroed by stop(), is never stored and is
 //   shown only as its npub. It is permanent: a new identity is a new wallet.
 // - the relay client: NIP-01 (REQ, EVENT, OK, EOSE, CLOSED, NOTICE, CLOSE)
-//   and NIP-42 (an AUTH challenge is answered with a kind-22242 event per
-//   wallet, then the subscription and any event refused as auth-required are
-//   sent again). No pings: a relay drops an idle socket and the client
-//   reconnects, with a capped backoff, while the rail runs.
+//   and NIP-42. One connection per relay reads for every wallet, until one of
+//   our relays sends an AUTH challenge: then each wallet gets a connection of
+//   its own there, eight at most, the last one shared. A challenge is answered
+//   once, and the subscription and any event refused as auth-required are sent
+//   again only when the relay accepts the answer. Where it refuses the answer
+//   or closes the subscription, the client asks again after a delay that
+//   doubles up to ten minutes, and the relay's OK to a payment doesn't count
+//   while it lasts: nobody may be able to read the payment there. No pings: a
+//   relay drops an idle socket and the client reconnects, with a capped
+//   backoff, while the rail runs.
 // - the inbound pipeline, handleWrap(), run in this order, every failure
-//   silent: the wrap's shape and size; a wrap already seen this session; the
+//   silent: the wrap's shape; a wrap already seen this session; its size; the
 //   global unwrap budget (a wrap over it is dropped unmarked, so the next
-//   catch-up reads it again); the wrap marked seen, synchronously, before
-//   anything can wait, so the same wrap from two relays runs once; the unwrap
-//   (seal signature, rumor author = seal signer); the rumor's shape; kind 14,
-//   content size, not our own; age; a limit per sender; exactly one plain
-//   slatepack; then its slate state. A Standard1 is handed to the wallet's
+//   catch-up reads it again, or opened a little later if its wallet waits for
+//   a reply); the wrap's own ID and signature, since a relay can state any ID;
+//   the wrap marked seen, synchronously, before anything can wait, so the same
+//   wrap from two relays runs once; the unwrap (seal signature, rumor author =
+//   seal signer); the rumor's shape; kind 14, content size, not our own; age,
+//   except for the reply a send waits for; a limit per sender; exactly one
+//   plain slatepack; then its slate state. A Standard1 is handed to the wallet's
 //   listener as a receive and never awaited: a send holds its wallet's
 //   transactions lock until its reply comes, and that reply comes through this
 //   same pipeline. A Standard2 goes to the pending send with its slate ID, only
@@ -74,17 +82,30 @@ class NostrRail {
 			this.identities = new Map();
 			this.publicKeys = new Map();
 
-			// Set wraps seen this session, unwrap times for the budget, and message times per sender
+			// Set wraps seen this session (verified ones by ID, forged ones by what they are), unwrap times per relay for the
+			// budget, and message times per sender
 			this.seenWraps = new Set();
-			this.unwrapTimes = [];
+			this.forgedWraps = new Set();
+			this.unwrapTimes = new Map();
 			this.senderTimes = new Map();
 
-			// Set pending sends by slate ID
+			// Set pending sends by slate ID, and the wraps over the budget kept for them
 			this.pendingSends = new Map();
+			this.deferredWraps = new Map();
+			this.deferredTimeout = NostrRail.NO_TIMEOUT;
 
 			// Set relay clients by URL, and the subscription start
 			this.clients = new Map();
 			this.since = 0;
+
+			// Set readers: for each of our relays that asks who reads (NIP-42), the clients that share out the wallets, the
+			// relay's first client first
+			this.readers = new Map();
+			this.nextReader = 0;
+
+			// Set changed, called when a relay starts or stops delivering, and the delivery last told
+			this.changed = ("changed" in options === true) ? options["changed"] : NostrRail.NO_CHANGED;
+			this.lastDelivery = "";
 
 			// Set statistics
 			this.statistics = {
@@ -173,6 +194,7 @@ class NostrRail {
 				client.close();
 			});
 			this.clients.clear();
+			this.readers.clear();
 
 			// Remove every pending send
 			Array.from(this.pendingSends.values()).forEach(function(pendingSend) {
@@ -189,7 +211,9 @@ class NostrRail {
 
 			// Forget this session, so the next unlock's catch-up reads every wrap again
 			this.seenWraps.clear();
-			this.unwrapTimes = [];
+			this.forgedWraps.clear();
+			this.clearDeferredWraps();
+			this.unwrapTimes = new Map();
 			this.senderTimes.clear();
 		}
 
@@ -293,7 +317,7 @@ class NostrRail {
 		}
 
 		// Handle wrap
-		handleWrap(wrap) {
+		handleWrap(wrap, relay = NostrRail.NO_RELAY) {
 
 			// Runs to the end without waiting: nothing between the seen check and the mark can yield. Returns its verdict.
 			var now = Date.now();
@@ -310,8 +334,10 @@ class NostrRail {
 			if(this.seenWraps.has(wrap["id"]) === true) {
 				return this.drop("seen");
 			}
+
+			// From here to the verification the ID is only what a relay says it is. Nothing is marked under it, or a forged
+			// copy from one relay would keep the real wrap of another relay out.
 			if(NostrProtocol.utf8Length(wrap["content"]) > NostrProtocol.MAXIMUM_WRAP_CONTENT_BYTES) {
-				this.seenWraps.add(wrap["id"]);
 				return this.drop("size");
 			}
 			var identity = NostrRail.NO_IDENTITY;
@@ -322,22 +348,50 @@ class NostrRail {
 				}
 			}
 			if(identity === NostrRail.NO_IDENTITY) {
-				this.seenWraps.add(wrap["id"]);
 				return this.drop("recipient");
 			}
 
-			// Check the unwrap budget, shared by every wallet: a wrap over it is left unmarked
-			while(this.unwrapTimes["length"] !== 0 && this.unwrapTimes[0] <= now - NostrRail.BUDGET_WINDOW_MILLISECONDS) {
-				this.unwrapTimes.shift();
+			// Check if it's a forged one that was opened before
+			var fingerprint = NostrRail.fingerprintOf(wrap);
+			if(fingerprint === NostrRail.NO_FINGERPRINT) {
+				return this.drop("wrap");
 			}
-			if(this.unwrapTimes["length"] >= NostrRail.UNWRAP_BUDGET) {
-				return this.drop("budget");
+			if(this.forgedWraps.has(fingerprint) === true) {
+				return this.drop("seen");
 			}
 
-			// Mark the wrap seen, then unwrap it: the library checks the seal's signature and that the rumor's author signed the seal
-			this.seenWraps.add(wrap["id"]);
-			this.unwrapTimes.push(now);
+			// Check the unwrap budget of the relay that sent it, shared by every wallet: a wrap over it is left unmarked, and
+			// kept for later if the wallet waits for a reply, which it could be. Each relay has its own, since a relay can
+			// make up any number of wraps and would otherwise spend what the others' real ones need.
+			var times = this.unwrapTimes.get(relay) || [];
+			this.unwrapTimes.set(relay, times);
+			while(times["length"] !== 0 && times[0] <= now - NostrRail.BUDGET_WINDOW_MILLISECONDS) {
+				times.shift();
+			}
+			if(times["length"] >= NostrRail.UNWRAP_BUDGET) {
+				return (this.deferWrap(wrap, fingerprint, identity, relay) === true) ? NostrRail.DEFERRED_VERDICT : this.drop("budget");
+			}
+			times.push(now);
+
+			// Return opening it
+			return this.openWrap(wrap, fingerprint, identity, now);
+		}
+
+		// Open wrap
+		openWrap(wrap, fingerprint, identity, now) {
+
+			// Runs to the end without waiting, like handleWrap(), its only caller but readDeferredWrap(). Check that the wrap
+			// is the event its ID and signature say, and mark it seen. Each set forgets its oldest entry when it's full: a
+			// wrap read a second time is stopped by its slate, which the wallet's listener refuses once received, and by its
+			// send, which takes one reply.
 			++this.statistics["unwraps"];
+			if(NostrTools.verifyEvent(wrap) !== true) {
+				NostrRail.addBounded(this.forgedWraps, fingerprint, NostrRail.MAXIMUM_FORGED_WRAPS);
+				return this.drop("unwrap");
+			}
+			NostrRail.addBounded(this.seenWraps, wrap["id"], NostrRail.MAXIMUM_SEEN_WRAPS);
+
+			// Unwrap it: the library checks the seal's signature and that the rumor's author signed the seal
 			try {
 				var rumor = NostrTools.nip59.unwrapEvent(wrap, identity["secretKey"]);
 			}
@@ -358,7 +412,10 @@ class NostrRail {
 			if(this.publicKeys.has(rumor["pubkey"]) === true) {
 				return this.drop("own");
 			}
-			if(NostrProtocol.isWithinAgeWindow(rumor["created_at"], Math.floor(now / 1000)) === false) {
+
+			// Check its age, unless it's the reply a send waits for: that one is bound to the send by its slate ID and the key
+			// paid, and a clock that is wrong here would lose it
+			if(NostrProtocol.isWithinAgeWindow(rumor["created_at"], Math.floor(now / 1000)) === false && this.isAwaitedReply(rumor) === false) {
 				return this.drop("age");
 			}
 			if(this.allowSender(rumor["pubkey"], now) === false) {
@@ -366,7 +423,7 @@ class NostrRail {
 			}
 
 			// Check that it holds exactly one plain slatepack
-			var slatepack = NostrProtocol.extractSlatepack(rumor["content"]);
+			var slatepack = NostrRail.extractInboundSlatepack(rumor["content"]);
 			var header = NostrProtocol.readSlatepack(slatepack);
 			if(header === NostrProtocol.NO_SLATEPACK) {
 				return this.drop("slatepack");
@@ -419,7 +476,7 @@ class NostrRail {
 				throw "Not a plain payment slatepack.";
 			}
 			var pendingSend = this.registerPendingSend(walletKeyPath, header["id"], recipientPublicKey);
-			var published = this.sendSlatepack(walletKeyPath, recipientPublicKey, slatepack);
+			var published = this.sendSlatepack(walletKeyPath, recipientPublicKey, slatepack, true);
 			pendingSend.setPublished(published);
 			return {
 				"pendingSend": pendingSend,
@@ -441,6 +498,18 @@ class NostrRail {
 			return found;
 		}
 
+		// Get delivering relays
+		getDeliveringRelays() {
+
+			// Set self
+			var self = this;
+
+			// Return our relays that serve every wallet's subscription now
+			return this.relays.filter(function(relay) {
+				return self.isDelivering(relay) === true;
+			});
+		}
+
 		// Has public key
 		hasPublicKey(publicKey) {
 
@@ -449,7 +518,7 @@ class NostrRail {
 		}
 
 		// Send slatepack
-		sendSlatepack(walletKeyPath, recipientPublicKey, slatepack) {
+		sendSlatepack(walletKeyPath, recipientPublicKey, slatepack, waitsForReply = false) {
 
 			// Set self
 			var self = this;
@@ -464,7 +533,7 @@ class NostrRail {
 				}
 
 				// Return publishing the wrap
-				return self.publish(NostrTools.nip59.wrapEvent(NostrProtocol.buildRumorTemplate(slatepack, recipientPublicKey), identity["secretKey"], recipientPublicKey), relays, walletKeyPath);
+				return self.publish(NostrTools.nip59.wrapEvent(NostrProtocol.buildRumorTemplate(slatepack, recipientPublicKey), identity["secretKey"], recipientPublicKey), relays, walletKeyPath, waitsForReply);
 			});
 		}
 
@@ -506,7 +575,7 @@ class NostrRail {
 		}
 
 		// Publish
-		publish(event, relays, walletKeyPath) {
+		publish(event, relays, walletKeyPath, waitsForReply = false) {
 
 			// Set self
 			var self = this;
@@ -523,8 +592,17 @@ class NostrRail {
 				var remaining = relays["length"];
 				var settled = false;
 				relays.forEach(function(relay) {
-					var client = self.getClient(relay);
+					var client = self.getClient(relay, walletKeyPath);
 					client.publish(event, NostrRail.PUBLISH_TIMEOUT_MILLISECONDS, walletKeyPath).then(function() {
+
+						// One of our relays that won't serve this wallet its messages would never bring the reply to a payment
+						// it sends, so its OK to that payment doesn't count. Our own reply to a payment is different: the
+						// payer reads it with another key and can then finalize, so any relay's OK must count, or a payment
+						// that goes through would leave no record here.
+						var reader = self.findClient(relay, walletKeyPath);
+						if(waitsForReply === true && client.isTransient() === false && typeof reader !== "undefined" && reader.isRefusing(walletKeyPath) === true) {
+							throw "The relay refuses to be read.";
+						}
 						if(settled === false) {
 							settled = true;
 							resolve(relay);
@@ -621,6 +699,27 @@ class NostrRail {
 			return null;
 		}
 
+		// No changed
+		static get NO_CHANGED() {
+
+			// Return no changed
+			return null;
+		}
+
+		// No client
+		static get NO_CLIENT() {
+
+			// Return no client
+			return null;
+		}
+
+		// Maximum readers
+		static get MAXIMUM_READERS() {
+
+			// Return the most connections to one of our relays: with three relays, 24 sockets at most
+			return 8;
+		}
+
 		// All wallets
 		static get ALL_WALLETS() {
 
@@ -663,6 +762,13 @@ class NostrRail {
 			return "reply";
 		}
 
+		// Deferred verdict
+		static get DEFERRED_VERDICT() {
+
+			// Return deferred verdict
+			return "deferred";
+		}
+
 		// Held verdict
 		static get HELD_VERDICT() {
 
@@ -673,8 +779,37 @@ class NostrRail {
 		// Unwrap budget
 		static get UNWRAP_BUDGET() {
 
-			// Return the most unwraps a minute, all wallets together: each is two ECDH and a signature check on the page's thread
+			// Return the most unwraps a minute, all wallets together: each is two ECDH and two signature checks on the page's thread
 			return 120;
+		}
+
+		// Maximum seen wraps
+		static get MAXIMUM_SEEN_WRAPS() {
+
+			// Return the most verified wraps remembered: more than half an hour of them at the budget's and the deferred
+			// wraps' full rate
+			return 10000;
+		}
+
+		// Maximum forged wraps
+		static get MAXIMUM_FORGED_WRAPS() {
+
+			// Return the most forged wraps remembered, which only saves opening one twice
+			return 1000;
+		}
+
+		// Maximum deferred wraps
+		static get MAXIMUM_DEFERRED_WRAPS() {
+
+			// Return the most wraps of one relay kept for a waiting send, each at most 64 KiB
+			return 500;
+		}
+
+		// Deferred interval milliseconds
+		static get DEFERRED_INTERVAL_MILLISECONDS() {
+
+			// Return a quarter of a second between two deferred wraps, so the page stays responsive
+			return 250;
 		}
 
 		// Sender limit
@@ -729,8 +864,193 @@ class NostrRail {
 			return "drop: " + reason;
 		}
 
+		// Fingerprint of
+		static fingerprintOf(wrap) {
+
+			// Return the wrap's stated ID, the hash its ID should be, and its signature. A forged copy of a wrap never shares
+			// all three with it. No fingerprint if its fields can't be hashed.
+			if(typeof wrap["sig"] !== "string" || wrap["sig"]["length"] > NostrRail.SIGNATURE_LENGTH) {
+				return NostrRail.NO_FINGERPRINT;
+			}
+			try {
+				return wrap["id"] + " " + NostrTools.getEventHash(wrap) + " " + wrap["sig"];
+			}
+			catch(error) {
+				return NostrRail.NO_FINGERPRINT;
+			}
+		}
+
+		// Add bounded
+		static addBounded(set, value, maximum) {
+
+			// Add the value, forgetting the oldest one if the set is full
+			if(set["size"] >= maximum && set.has(value) === false) {
+				set.delete(set.values().next()["value"]);
+			}
+			set.add(value);
+		}
+
+		// Extract inbound slatepack
+		static extractInboundSlatepack(content) {
+
+			// Return the message's slatepack, or no slatepack if it's longer than a payment's can be. Decoding Base58 takes
+			// time that grows with the square of the length: 28,000 characters stop the page for two seconds, and anyone who
+			// knows the npub can send them.
+			var slatepack = NostrProtocol.extractSlatepack(content);
+			return (slatepack !== NostrProtocol.NO_SLATEPACK && slatepack["length"] > NostrRail.MAXIMUM_INBOUND_ARMOR_LENGTH) ? NostrProtocol.NO_SLATEPACK : slatepack;
+		}
+
+		// Maximum inbound armor length
+		static get MAXIMUM_INBOUND_ARMOR_LENGTH() {
+
+			// Return the most characters of an armour that is decoded: a Standard1 or a Standard2 takes under 2,000
+			return 4096;
+		}
+
+		// Is awaited reply
+		isAwaitedReply(rumor) {
+
+			// Return if the rumor is a plain Standard2 with the slate ID of an open send, from the key that send went to.
+			// Check the key first: anyone can send an old message, and reading a slatepack is the slow part.
+			if(Array.from(this.pendingSends.values()).some(function(pendingSend) {
+				return pendingSend.getRecipientPublicKey() === rumor["pubkey"];
+			}) === false) {
+				return false;
+			}
+			var header = NostrProtocol.readSlatepack(NostrRail.extractInboundSlatepack(rumor["content"]));
+			if(header === NostrProtocol.NO_SLATEPACK || header["state"] !== NostrProtocol.STANDARD_TWO_STATE) {
+				return false;
+			}
+			var pendingSend = this.pendingSends.get(header["id"]);
+			return typeof pendingSend !== "undefined" && pendingSend.getRecipientPublicKey() === rumor["pubkey"];
+		}
+
+		// Is waiting for reply
+		isWaitingForReply(walletKeyPath) {
+
+			// Return if the wallet has an open send no reply or file has ended yet
+			return Array.from(this.pendingSends.values()).some(function(pendingSend) {
+				return pendingSend.walletKeyPath === walletKeyPath && pendingSend.isWaiting() === true;
+			});
+		}
+
+		// Defer wrap
+		deferWrap(wrap, fingerprint, identity, relay) {
+
+			// Anyone can spend the budget with junk, and a wrap doesn't show its sender until it's opened. Keep a wrap to a
+			// wallet that waits for a reply and open it soon, unless its stated ID already shows it's forged. Return if it's kept.
+			if(this.isWaitingForReply(identity["walletKeyPath"]) === false || fingerprint.indexOf(wrap["id"] + " " + wrap["id"] + " ") !== 0) {
+				return false;
+			}
+			if(this.deferredWraps.has(fingerprint) === false) {
+				if(Array.from(this.deferredWraps.values()).filter(function(deferredWrap) {
+					return deferredWrap["relay"] === relay;
+				})["length"] >= NostrRail.MAXIMUM_DEFERRED_WRAPS) {
+					return false;
+				}
+				this.deferredWraps.set(fingerprint, {
+					"wrap": wrap,
+					"publicKey": identity["publicKey"],
+					"relay": relay
+				});
+			}
+			this.scheduleDeferredWrap();
+			return true;
+		}
+
+		// Schedule deferred wrap
+		scheduleDeferredWrap() {
+
+			// Set self
+			var self = this;
+
+			// Open the next deferred wrap after the interval
+			if(this.deferredTimeout === NostrRail.NO_TIMEOUT && this.deferredWraps["size"] !== 0) {
+				this.deferredTimeout = setTimeout(function() {
+					self.deferredTimeout = NostrRail.NO_TIMEOUT;
+					self.readDeferredWrap();
+					self.scheduleDeferredWrap();
+				}, NostrRail.DEFERRED_INTERVAL_MILLISECONDS);
+			}
+		}
+
+		// Read deferred wrap
+		readDeferredWrap() {
+
+			// Open the oldest deferred wrap whose wallet still waits. The others go unmarked, as a wrap over the budget does.
+			while(this.running === true && this.deferredWraps["size"] !== 0) {
+				var entry = this.deferredWraps.entries().next()["value"];
+				this.deferredWraps.delete(entry[0]);
+				var identity = this.publicKeys.get(entry[1]["publicKey"]);
+				if(typeof identity === "undefined" || this.isWaitingForReply(identity["walletKeyPath"]) === false) {
+					this.drop("budget");
+				}
+				else if(this.seenWraps.has(entry[1]["wrap"]["id"]) === false && this.forgedWraps.has(entry[0]) === false) {
+					this.openWrap(entry[1]["wrap"], entry[0], identity, Date.now());
+					return;
+				}
+			}
+		}
+
+		// Clear deferred wraps
+		clearDeferredWraps() {
+
+			// Forget every deferred wrap
+			this.deferredWraps.clear();
+			if(this.deferredTimeout !== NostrRail.NO_TIMEOUT) {
+				clearTimeout(this.deferredTimeout);
+				this.deferredTimeout = NostrRail.NO_TIMEOUT;
+			}
+		}
+
+		// No relay
+		static get NO_RELAY() {
+
+			// Return no relay
+			return null;
+		}
+
+		// No fingerprint
+		static get NO_FINGERPRINT() {
+
+			// Return no fingerprint
+			return null;
+		}
+
+		// No timeout
+		static get NO_TIMEOUT() {
+
+			// Return no timeout
+			return null;
+		}
+
+		// Signature length
+		static get SIGNATURE_LENGTH() {
+
+			// Return the hex length of a Schnorr signature
+			return 128;
+		}
+
+		// Maximum idle senders
+		static get MAXIMUM_IDLE_SENDERS() {
+
+			// Return how many senders are remembered before those of earlier hours are forgotten
+			return 1000;
+		}
+
 		// Allow sender
 		allowSender(senderPublicKey, now) {
+
+			// Forget the senders of earlier hours once there are many
+			if(this.senderTimes["size"] >= NostrRail.MAXIMUM_IDLE_SENDERS) {
+				var self = this;
+				Array.from(this.senderTimes.keys()).forEach(function(sender) {
+					var times = self.senderTimes.get(sender);
+					if(times["length"] === 0 || times[times["length"] - 1] <= now - NostrRail.SENDER_WINDOW_MILLISECONDS) {
+						self.senderTimes.delete(sender);
+					}
+				});
+			}
 
 			// Return if the sender has room left this hour, counting this message
 			var times = (this.senderTimes.get(senderPublicKey) || []).filter(function(time) {
@@ -806,11 +1126,15 @@ class NostrRail {
 		// Subscribe
 		subscribe() {
 
-			// Send each of our relays the subscription for every wallet's key, or close it if there is none
+			// Send each of our relays the subscription for every wallet's key, or close it if there is none. A relay that
+			// asks who reads has its wallets shared out instead.
 			var publicKeys = Array.from(this.publicKeys.keys());
 			for(var i = 0; i < this.relays["length"]; ++i) {
 				var client = this.clients.get(this.relays[i]);
-				if(typeof client !== "undefined") {
+				if(this.readers.has(this.relays[i]) === true) {
+					this.divideWallets(this.relays[i]);
+				}
+				else if(typeof client !== "undefined") {
 					if(publicKeys["length"] !== 0) {
 						client.subscribe(NostrRail.WRAP_SUBSCRIPTION_ID, NostrProtocol.giftWrapFilter(publicKeys, this.since));
 					}
@@ -821,11 +1145,112 @@ class NostrRail {
 			}
 		}
 
+		// Divide wallets
+		divideWallets(relay, askingClient = NostrRail.NO_CLIENT) {
+
+			// Set self
+			var self = this;
+
+			// One of our relays asks who reads. Such a relay takes one key per connection (strfry) or refuses a
+			// subscription that names a key which didn't authenticate (rust-nostr), so a connection naming every wallet
+			// reads for one of them at most. Give each wallet a connection of its own. The last one allowed takes all the
+			// wallets left, so the number of sockets is bounded.
+			if(this.readers.has(relay) === false) {
+				this.readers.set(relay, [this.clients.get(relay)]);
+			}
+			var readers = this.readers.get(relay);
+			var changedReaders = new Set();
+
+			// Take the wallets that are gone off their readers, and close a reader left without one. The first stays: it
+			// also answers the relay's queries.
+			readers.slice().forEach(function(reader, index) {
+				var left = reader.getWallets().filter(function(walletKeyPath) {
+					return self.identities.has(walletKeyPath) === true;
+				});
+				if(left["length"] !== reader.getWallets()["length"]) {
+					reader.setWallets(left);
+					changedReaders.add(reader);
+				}
+				if(left["length"] === 0 && index !== 0) {
+					readers.splice(readers.indexOf(reader), 1);
+					changedReaders.delete(reader);
+					self.closeClient(reader.getName());
+				}
+			});
+
+			// Give each wallet without a reader an empty one, a new one, or the last one
+			this.identities.forEach(function(identity, walletKeyPath) {
+				if(readers.some(function(reader) {
+					return reader.getWallets().indexOf(walletKeyPath) !== -1;
+				}) === true) {
+					return;
+				}
+				var reader = readers.find(function(reader) {
+					return reader.getWallets()["length"] === 0;
+				});
+				if(typeof reader === "undefined") {
+					if(readers["length"] < NostrRail.MAXIMUM_READERS) {
+						var name = relay + " " + (self.nextReader++).toFixed();
+						reader = new NostrRelay(self, relay, false, name);
+						self.clients.set(name, reader);
+						readers.push(reader);
+					}
+					else {
+						reader = readers[readers["length"] - 1];
+					}
+				}
+				reader.setWallets(reader.getWallets().concat([walletKeyPath]));
+				changedReaders.add(reader);
+			});
+
+			// Connect each changed reader again, since a relay may keep the key a connection first gave. The one being
+			// asked right now hasn't given one yet.
+			changedReaders.forEach(function(reader) {
+				if(reader !== askingClient) {
+					reader.restart();
+				}
+			});
+		}
+
+		// Find client
+		findClient(relay, walletKeyPath) {
+
+			// Return the client a wallet uses on a relay: its reader where the wallets are shared out, else the relay's one
+			// client. Undefined if none is open.
+			var reader = (this.readers.get(relay) || []).find(function(reader) {
+				return reader.getWallets().indexOf(walletKeyPath) !== -1;
+			});
+			return (typeof reader === "undefined") ? this.clients.get(relay) : reader;
+		}
+
+		// Is delivering
+		isDelivering(relay) {
+
+			// Return if the relay serves the subscription of every wallet now
+			var readers = this.readers.get(relay) || [this.clients.get(relay)];
+			return readers.every(function(reader, index) {
+				return typeof reader !== "undefined" && (reader.isReading() === true || (readers["length"] > 1 && index === 0 && reader.getWallets()["length"] === 0));
+			});
+		}
+
+		// Delivery changed
+		deliveryChanged() {
+
+			// Tell that the relays which deliver are others than last told
+			var delivery = this.getDeliveringRelays().join(" ");
+			if(this.running === true && delivery !== this.lastDelivery) {
+				this.lastDelivery = delivery;
+				if(this.changed !== NostrRail.NO_CHANGED) {
+					this.changed();
+				}
+			}
+		}
+
 		// Get client
-		getClient(relay) {
+		getClient(relay, walletKeyPath = NostrRail.ALL_WALLETS) {
 
 			// Return the relay's client, opening one: a relay not in our set gets a transient client, closed once idle
-			var client = this.clients.get(relay);
+			var client = this.findClient(relay, walletKeyPath);
 			if(typeof client === "undefined") {
 				client = new NostrRelay(this, relay, this.relays.indexOf(relay) === -1);
 				this.clients.set(relay, client);
@@ -848,14 +1273,23 @@ class NostrRail {
 		// Authenticate
 		authenticate(client, challenge, walletKeyPaths) {
 
-			// Answer a relay's NIP-42 challenge once for each wallet's key: every wallet on our relays, which read for all of
-			// them, and only the sending wallet on a recipient's relay, which would otherwise learn every npub in this browser
+			// Set self
+			var self = this;
+
+			// Answer a relay's NIP-42 challenge once with each given wallet's key, in their order, since a relay may keep the
+			// first only. Return the answers' event IDs, each with its wallet.
 			var createdAt = Math.floor(Date.now() / 1000);
-			this.identities.forEach(function(identity) {
-				if(walletKeyPaths === NostrRail.ALL_WALLETS || walletKeyPaths.indexOf(identity["walletKeyPath"]) !== -1) {
-					client.send(["AUTH", NostrTools.finalizeEvent(NostrProtocol.buildAuthenticationTemplate(client.getUrl(), challenge, createdAt), identity["secretKey"])]);
+			var answers = new Map();
+			Array.from(new Set(walletKeyPaths)).forEach(function(walletKeyPath) {
+				var identity = self.identities.get(walletKeyPath);
+				if(typeof identity !== "undefined") {
+					var event = NostrTools.finalizeEvent(NostrProtocol.buildAuthenticationTemplate(client.getUrl(), challenge, createdAt), identity["secretKey"]);
+					if(client.send(["AUTH", event]) === true) {
+						answers.set(event["id"], walletKeyPath);
+					}
 				}
 			});
+			return answers;
 		}
 
 		// Wrap subscription ID
@@ -1006,6 +1440,13 @@ class NostrPendingSend {
 			}
 		}
 
+		// Is waiting
+		isWaiting() {
+
+			// Return if it's open and neither a reply nor a chosen file has ended its wait
+			return this.removed === false && this.consumed === false;
+		}
+
 		// Is removed
 		isRemoved() {
 
@@ -1115,12 +1556,17 @@ class NostrRelay {
 	// Public
 
 		// Constructor
-		constructor(rail, url, transient) {
+		constructor(rail, url, transient, name = url) {
 
-			// Set rail, URL and if transient (a recipient's relay, closed once idle, never reconnected)
+			// Set rail, URL, if transient (a recipient's relay, closed once idle, never reconnected) and the rail's name for
+			// the client
 			this.rail = rail;
 			this.url = url;
 			this.transient = transient;
+			this.name = name;
+
+			// Set the wallets it authenticates and reads for, once its relay asks who reads
+			this.walletKeyPaths = [];
 
 			// Set socket, subscriptions, publishes waiting for OK, queries waiting for EOSE
 			this.socket = NostrRelay.NO_SOCKET;
@@ -1134,8 +1580,95 @@ class NostrRelay {
 			this.reconnectTimeout = NostrRelay.NO_TIMEOUT;
 			this.closed = false;
 
-			// Set authenticated: this socket's NIP-42 challenge was answered
-			this.authenticated = false;
+			// Set when the socket opened, this socket's NIP-42 challenges answered, and the answers to the newest one: for each
+			// event ID its wallet, and if the relay accepted it
+			this.openedAt = NostrRelay.NO_TIME;
+			this.challenges = new Set();
+			this.authentications = new Map();
+
+			// Set if the relay serves the subscriptions and since when, and the delay and timer for asking again
+			this.reading = false;
+			this.readingSince = NostrRelay.NO_TIME;
+			this.subscriptionDelay = NostrRelay.MINIMUM_SUBSCRIPTION_DELAY_MILLISECONDS;
+			this.subscriptionTimeout = NostrRelay.NO_TIMEOUT;
+
+			// Set what the relay refused since it last served the subscriptions: the subscriptions, and wallets' answers
+			this.refusedSubscriptions = false;
+			this.refusedWallets = new Set();
+		}
+
+		// Get name
+		getName() {
+
+			// Return the rail's name for the client
+			return this.name;
+		}
+
+		// Get wallets
+		getWallets() {
+
+			// Return the key paths of the wallets it reads for
+			return this.walletKeyPaths;
+		}
+
+		// Set wallets
+		setWallets(walletKeyPaths) {
+
+			// Set self
+			var self = this;
+
+			// Keep the wallets and the subscription for their keys alone, sent on the next connect or once the relay
+			// accepts our answer to its challenge
+			this.walletKeyPaths = walletKeyPaths;
+			if(walletKeyPaths["length"] === 0) {
+				this.subscriptions.delete(NostrRail.WRAP_SUBSCRIPTION_ID);
+			}
+			else {
+				this.subscriptions.set(NostrRail.WRAP_SUBSCRIPTION_ID, NostrProtocol.giftWrapFilter(walletKeyPaths.map(function(walletKeyPath) {
+					return self.rail.identities.get(walletKeyPath)["publicKey"];
+				}), this.rail.since));
+			}
+		}
+
+		// Is reading
+		isReading() {
+
+			// Set self
+			var self = this;
+
+			// Return if the relay serves the subscriptions, and refused none of the wallets' answers
+			return this.reading === true && this.walletKeyPaths.some(function(walletKeyPath) {
+				return self.refusedWallets.has(walletKeyPath);
+			}) === false;
+		}
+
+		// Is refusing
+		isRefusing(walletKeyPath) {
+
+			// Return if the relay refused to serve the subscriptions or to take the wallet's answer to its challenge
+			return this.refusedSubscriptions === true || (this.reading === false && this.refusedWallets.has(walletKeyPath) === true);
+		}
+
+		// Restart
+		restart() {
+
+			// Connect again on a new socket. What waits for an answer is sent again on it.
+			if(this.closed === true) {
+				return;
+			}
+			var socket = this.socket;
+			this.socket = NostrRelay.NO_SOCKET;
+			this.endReading();
+			if(socket !== NostrRelay.NO_SOCKET) {
+				try {
+					socket.close();
+				}
+				catch(error) {
+				}
+			}
+			if(this.reconnectTimeout === NostrRelay.NO_TIMEOUT) {
+				this.connect();
+			}
 		}
 
 		// Get URL
@@ -1185,15 +1718,17 @@ class NostrRelay {
 				if(self.socket !== socket) {
 					return;
 				}
-				self.delay = NostrRelay.MINIMUM_RECONNECT_DELAY_MILLISECONDS;
-				self.authenticated = false;
-				self.subscriptions.forEach(function(filter, id) {
-					self.send(["REQ", id, filter]);
-				});
+				self.openedAt = Date.now();
+				self.challenges.clear();
+				self.authentications.clear();
+				self.refusedWallets.clear();
+				self.sendSubscriptions();
 				self.queries.forEach(function(query, id) {
 					self.send(["REQ", id, query["filter"]]);
 				});
 				self.publishes.forEach(function(publish) {
+					publish["waitingForAuthentication"] = false;
+					publish["authenticationRetried"] = false;
 					self.send(["EVENT", publish["event"]]);
 				});
 			};
@@ -1209,6 +1744,14 @@ class NostrRelay {
 			socket.onclose = function() {
 				if(self.socket === socket) {
 					self.socket = NostrRelay.NO_SOCKET;
+					self.endReading();
+
+					// Start the delay over only after a socket that lasted: a relay that takes one and closes it at once
+					// isn't asked every second
+					if(self.openedAt !== NostrRelay.NO_TIME && Date.now() - self.openedAt >= NostrRelay.STEADY_MILLISECONDS) {
+						self.delay = NostrRelay.MINIMUM_RECONNECT_DELAY_MILLISECONDS;
+					}
+					self.openedAt = NostrRelay.NO_TIME;
 					self.reconnect();
 				}
 			};
@@ -1268,6 +1811,7 @@ class NostrRelay {
 					"reject": reject,
 					"walletKeyPath": walletKeyPath,
 					"authenticationRetried": false,
+					"waitingForAuthentication": false,
 					"timeout": setTimeout(function() {
 						self.endPublish(event["id"], false);
 					}, timeout)
@@ -1322,6 +1866,7 @@ class NostrRelay {
 				self.endQuery(id);
 			});
 			this.subscriptions.clear();
+			this.endReading();
 			if(this.socket !== NostrRelay.NO_SOCKET) {
 				var socket = this.socket;
 				this.socket = NostrRelay.NO_SOCKET;
@@ -1357,12 +1902,17 @@ class NostrRelay {
 						}
 					}
 					else if(this.subscriptions.has(message[1]) === true) {
-						this.rail.handleWrap(message[2]);
+						this.startReading();
+						this.rail.handleWrap(message[2], this.url);
 					}
 					break;
 
-				// The relay's answer to a published event
+				// The relay's answer to a published event, or to our answer to its challenge
 				case "OK":
+					if(this.authentications.has(message[1]) === true) {
+						this.endAuthentication(message[1], message[2] === true);
+						break;
+					}
 					var publish = this.publishes.get(message[1]);
 					if(typeof publish !== "undefined") {
 						if(message[2] === true) {
@@ -1371,10 +1921,13 @@ class NostrRelay {
 						else if(typeof message[3] === "string" && message[3].indexOf("auth-required:") === 0 && publish["authenticationRetried"] === false) {
 							publish["authenticationRetried"] = true;
 
-							// The relay refused it before it read our answer to its challenge: send it again now if the answer
-							// went already (it reaches the relay before this), else when the challenge comes
-							if(this.authenticated === true) {
+							// The relay refused it before it read our answer to its challenge: send it again now if it accepted the
+							// answer since, give up if it refused every answer, else wait for the challenge or its verdict
+							if(this.hasAuthentication(true) === true) {
 								this.send(["EVENT", publish["event"]]);
+							}
+							else if(this.authentications["size"] !== 0 && this.hasAuthentication(NostrRelay.NOT_ANSWERED) === false) {
+								this.endPublish(message[1], false);
 							}
 							else {
 								publish["waitingForAuthentication"] = true;
@@ -1392,30 +1945,170 @@ class NostrRelay {
 					if(this.queries.has(message[1]) === true) {
 						this.endQuery(message[1]);
 					}
+					else if(this.subscriptions.has(message[1]) === true) {
+						if(message[0] === "EOSE") {
+							this.startReading();
+						}
+
+						// A subscription closed while our answer to the challenge is out isn't refused yet. Either way nothing
+						// comes over it any more: ask again, later each time.
+						else {
+							if(this.hasAuthentication(NostrRelay.NOT_ANSWERED) === false) {
+								this.refusedSubscriptions = true;
+							}
+							this.endReading();
+							this.scheduleSubscriptions();
+						}
+					}
 					break;
 
-				// A NIP-42 challenge: authenticate, then send the subscriptions and the refused events again
+				// A NIP-42 challenge: answer it once. A relay repeats its challenge with every subscription it refuses, so
+				// nothing is sent again here, only once the relay accepts an answer.
 				case "AUTH":
-					if(typeof message[1] === "string" && message[1]["length"] <= NostrRelay.MAXIMUM_CHALLENGE_LENGTH) {
-						var walletKeyPaths = NostrRail.ALL_WALLETS;
-						if(this.transient === true) {
-							walletKeyPaths = Array.from(this.publishes.values()).map(function(publish) {
-								return publish["walletKeyPath"];
-							});
+					if(typeof message[1] === "string" && message[1]["length"] <= NostrRelay.MAXIMUM_CHALLENGE_LENGTH && this.challenges.has(message[1]) === false && this.challenges["size"] < NostrRelay.MAXIMUM_CHALLENGES) {
+
+						// Share the wallets out over connections, on our relays only
+						if(this.transient === false) {
+							this.rail.divideWallets(this.url, this);
 						}
-						this.rail.authenticate(this, message[1], walletKeyPaths);
-						this.authenticated = true;
-						this.subscriptions.forEach(function(filter, id) {
-							self.send(["REQ", id, filter]);
-						});
-						this.publishes.forEach(function(publish) {
-							if(publish["waitingForAuthentication"] === true) {
-								publish["waitingForAuthentication"] = false;
-								self.send(["EVENT", publish["event"]]);
-							}
+
+						// Answer for the wallets read for, then for those whose events wait. On a recipient's relay those are the
+						// only ones: it would otherwise learn every npub in this browser.
+						this.challenges.add(message[1]);
+						this.authentications.clear();
+						this.rail.authenticate(this, message[1], this.walletKeyPaths.concat(Array.from(this.publishes.values()).map(function(publish) {
+							return publish["walletKeyPath"];
+						}))).forEach(function(walletKeyPath, id) {
+							self.authentications.set(id, {
+								"walletKeyPath": walletKeyPath,
+								"accepted": NostrRelay.NOT_ANSWERED
+							});
 						});
 					}
 					break;
+			}
+		}
+
+		// Has authentication
+		hasAuthentication(accepted) {
+
+			// Return if an answer to the newest challenge was accepted (true), refused (false) or has no verdict yet
+			return Array.from(this.authentications.values()).some(function(authentication) {
+				return authentication["accepted"] === accepted;
+			});
+		}
+
+		// End authentication
+		endAuthentication(id, accepted) {
+
+			// Set self
+			var self = this;
+
+			// Keep the relay's first verdict on an answer
+			var authentication = this.authentications.get(id);
+			if(authentication["accepted"] !== NostrRelay.NOT_ANSWERED) {
+				return;
+			}
+			authentication["accepted"] = accepted;
+			if(accepted === true) {
+				this.refusedWallets.delete(authentication["walletKeyPath"]);
+			}
+			else {
+				this.refusedWallets.add(authentication["walletKeyPath"]);
+			}
+
+			// Once every answer has its verdict, send the subscriptions and the events that waited, once, if one was accepted
+			if(this.hasAuthentication(NostrRelay.NOT_ANSWERED) === false) {
+				var isAccepted = this.hasAuthentication(true);
+				if(isAccepted === true) {
+					this.sendSubscriptions();
+				}
+				else if(this.reading === false) {
+					this.scheduleSubscriptions();
+				}
+				Array.from(this.publishes.entries()).forEach(function(entry) {
+					if(entry[1]["waitingForAuthentication"] === true) {
+						entry[1]["waitingForAuthentication"] = false;
+						if(isAccepted === true) {
+							self.send(["EVENT", entry[1]["event"]]);
+						}
+						else {
+							self.endPublish(entry[0], false);
+						}
+					}
+				});
+			}
+			this.rail.deliveryChanged();
+		}
+
+		// Send subscriptions
+		sendSubscriptions() {
+
+			// Set self
+			var self = this;
+
+			// Send every subscription now, in place of any later attempt
+			if(this.subscriptionTimeout !== NostrRelay.NO_TIMEOUT) {
+				clearTimeout(this.subscriptionTimeout);
+				this.subscriptionTimeout = NostrRelay.NO_TIMEOUT;
+			}
+			this.subscriptions.forEach(function(filter, id) {
+				self.send(["REQ", id, filter]);
+			});
+		}
+
+		// Schedule subscriptions
+		scheduleSubscriptions() {
+
+			// Set self
+			var self = this;
+
+			// Send the subscriptions again after a delay that doubles each time
+			if(this.closed === true || this.subscriptionTimeout !== NostrRelay.NO_TIMEOUT || this.subscriptions["size"] === 0) {
+				return;
+			}
+			this.subscriptionTimeout = setTimeout(function() {
+				self.subscriptionTimeout = NostrRelay.NO_TIMEOUT;
+
+				// Check if the relay took no answer to its challenge: it repeats that challenge on this socket, so only a new
+				// socket can bring one to answer
+				if(self.challenges["size"] !== 0 && self.hasAuthentication(true) === false) {
+					self.refusedSubscriptions = true;
+					self.restart();
+				}
+				else {
+					self.sendSubscriptions();
+				}
+			}, this.subscriptionDelay);
+			this.subscriptionDelay = Math.min(this.subscriptionDelay * 2, NostrRelay.MAXIMUM_SUBSCRIPTION_DELAY_MILLISECONDS);
+		}
+
+		// Start reading
+		startReading() {
+
+			// The relay serves the subscriptions
+			this.refusedSubscriptions = false;
+			if(this.reading === false) {
+				this.reading = true;
+				this.readingSince = Date.now();
+				this.rail.deliveryChanged();
+			}
+		}
+
+		// End reading
+		endReading() {
+
+			// Nothing comes over the subscriptions any more. Start their delay over only after they were served for a while.
+			if(this.subscriptionTimeout !== NostrRelay.NO_TIMEOUT) {
+				clearTimeout(this.subscriptionTimeout);
+				this.subscriptionTimeout = NostrRelay.NO_TIMEOUT;
+			}
+			if(this.reading === true) {
+				this.reading = false;
+				if(Date.now() - this.readingSince >= NostrRelay.STEADY_MILLISECONDS) {
+					this.subscriptionDelay = NostrRelay.MINIMUM_SUBSCRIPTION_DELAY_MILLISECONDS;
+				}
+				this.rail.deliveryChanged();
 			}
 		}
 
@@ -1504,6 +2197,48 @@ class NostrRelay {
 
 			// Return one minute
 			return 60 * 1000;
+		}
+
+		// Minimum subscription delay milliseconds
+		static get MINIMUM_SUBSCRIPTION_DELAY_MILLISECONDS() {
+
+			// Return five seconds
+			return 5 * 1000;
+		}
+
+		// Maximum subscription delay milliseconds
+		static get MAXIMUM_SUBSCRIPTION_DELAY_MILLISECONDS() {
+
+			// Return ten minutes
+			return 10 * 60 * 1000;
+		}
+
+		// Steady milliseconds
+		static get STEADY_MILLISECONDS() {
+
+			// Return how long a socket or a subscription must last for its delay to start over: one minute
+			return 60 * 1000;
+		}
+
+		// No time
+		static get NO_TIME() {
+
+			// Return no time
+			return null;
+		}
+
+		// Not answered
+		static get NOT_ANSWERED() {
+
+			// Return not answered
+			return null;
+		}
+
+		// Maximum challenges
+		static get MAXIMUM_CHALLENGES() {
+
+			// Return the most NIP-42 challenges answered on one socket
+			return 3;
 		}
 
 		// Maximum query events
@@ -1782,8 +2517,9 @@ class NostrRailControl {
 		// Get status
 		getStatus() {
 
-			// Return what the settings screen shows: if it's on, if a rail runs, its relays, if a typed relay was
-			// refused, each unlocked wallet's npub, and if require payment proof stops Goblin's payments
+			// Return what the settings screen shows: if it's on, if a rail runs, its relays that deliver every wallet's
+			// messages now and those that don't, if a typed relay was refused, each unlocked wallet's npub, and if require
+			// payment proof stops Goblin's payments
 			var rail = this.getRail();
 			var text = this.relaysText.trim();
 			var typed = (text["length"] === 0) ? [] : text.split(/[\s,]+/u);
@@ -1806,10 +2542,17 @@ class NostrRailControl {
 					}
 				}
 			}
+			var relays = (rail !== NostrRailControl.NO_RAIL) ? rail.relays.slice() : this.getRelays();
+			var silentRelays = (rail === NostrRailControl.NO_RAIL || wallets["length"] === 0) ? [] : relays.filter(function(relay) {
+				return rail.isDelivering(relay) === false;
+			});
 			return {
 				"enabled": this.enabled === true,
 				"running": rail !== NostrRailControl.NO_RAIL,
-				"relays": (rail !== NostrRailControl.NO_RAIL) ? rail.relays.slice() : this.getRelays(),
+				"relays": relays.filter(function(relay) {
+					return silentRelays.indexOf(relay) === -1;
+				}),
+				"silentRelays": silentRelays,
 				"refusedRelays": typed["length"] !== NostrProtocol.filterRelayUrls(typed)["length"],
 				"wallets": wallets,
 				"requirePaymentProof": this.requirePaymentProof === true
@@ -1898,7 +2641,14 @@ class NostrRailControl {
 				return Promise.resolve();
 			}
 			var rail = new NostrRail({
-				"relays": relays
+				"relays": relays,
+				"changed": function() {
+
+					// A relay started or stopped delivering, which the status shows
+					if(self.rail === rail) {
+						self.changed();
+					}
+				}
 			});
 			this.rail = rail;
 			return rail.start(this.wallets).then(function() {

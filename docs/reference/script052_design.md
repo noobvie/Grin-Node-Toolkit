@@ -1211,15 +1211,17 @@ and is the base64 of the **empty string** when the client is answering with a ba
 (L:826).
 
 **`Status` here is a number** — an HTTP status the gateway should return to the inbound
-sender (`common.js:1184-1229`):
+sender (`common.js:1184-1229`). **The HTTP column is what travels.** The 0-4 are names
+inside the client (`respondWithError` maps them before it sends) and never reach the wire; the
+gateway was first built on them and refused every payment:
 
-| Constant (L:919-951) | HTTP | Emitted when |
+| Internal constant (L:919-951), never sent | `Status` on the wire | Emitted when |
 |---|---|---|
-| `OK_RESPONSE` = 0 | 200 | every successful response (L:691) — **and every JSON-RPC-level error too**, see below |
-| `UNAUTHORIZED_RESPONSE` = 1 | 401 | **never sent by this client** — defined only |
-| `FORBIDDEN_RESPONSE` = 2 | 403 | **never sent by this client** — defined only |
-| `NOT_FOUND_RESPONSE` = 3 | 404 | no wallet owns that suffix, or wallet gone mid-flight (`wallets.js:1159`, `:1273`, `:1290`); unsupported `API` (`api.js:8077`); interaction arriving on a socket the client has already abandoned (L:1359-1376) |
-| `UNSUPPORTED_MEDIA_TYPE_RESPONSE` = 4 | 415 | non-JSON `Type`, undecodable `Data`, malformed fields (L:1293, L:1353; `api.js:191`, `:8059`, `:8067`) |
+| `OK_RESPONSE` (0) | 200 | every successful response (L:691) — **and every JSON-RPC-level error too**, see below |
+| `UNAUTHORIZED_RESPONSE` (1) | 401 | **never sent by this client** — defined only |
+| `FORBIDDEN_RESPONSE` (2) | 403 | **never sent by this client** — defined only |
+| `NOT_FOUND_RESPONSE` (3) | 404 | no wallet owns that suffix, or wallet gone mid-flight (`wallets.js:1159`, `:1273`, `:1290`); unsupported `API` (`api.js:8077`); interaction arriving on a socket the client has already abandoned (L:1359-1376) |
+| `UNSUPPORTED_MEDIA_TYPE_RESPONSE` (4) | 415 | non-JSON `Type`, undecodable `Data`, malformed fields (L:1293, L:1353; `api.js:191`, `:8059`, `:8067`) |
 
 ⚠ **A rejected payment is still HTTP 200.** `respondWithError` only leaves the 200 when
 `data` is a bare **number** (L:761-764); a JSON-RPC error object (user declined, invalid

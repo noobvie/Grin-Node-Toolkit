@@ -140,7 +140,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
  * state the hub built for it.
  *
  * Note what this deliberately does NOT do: construct that state itself. The
- * shape (owned, pending, opened, nextInteraction…) belongs to listen_route, and
+ * shape (owned, pending, opened…) belongs to listen_route, and
  * a test carrying its own copy of it would go on passing while the real one
  * drifted — the exact failure this suite's header warns about. Only the socket
  * is a double, and it carries a real 'close' so the hub's own teardown, which is

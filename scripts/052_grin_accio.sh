@@ -392,7 +392,12 @@ acc_install() {
     else
         echo -e "  Site       ${BOLD}${scheme}://${domain}${RESET}"
         if [[ "$scheme" == "http" ]]; then
-            echo -e "             ${YELLOW}no certificate yet — \"4) Nginx, SSL & onion\"${RESET}"
+            if [[ -f "/etc/letsencrypt/live/$domain/fullchain.pem" ]]; then
+                echo -e "             ${RED}DOWN: a certificate exists but the HTTPS vhost did not load.${RESET}"
+                echo -e "             ${YELLOW}Fix the nginx error above, then \"4) Nginx, SSL & onion\" → 1.${RESET}"
+            else
+                echo -e "             ${YELLOW}no certificate yet — \"4) Nginx, SSL & onion\"${RESET}"
+            fi
         fi
     fi
     echo -e "  Gateway    ${DIM}$ACC_SERVICE — 127.0.0.1:$ACC_PORT${RESET}"
@@ -449,10 +454,11 @@ acc_rebuild() {
         echo -e "  ${YELLOW}No domain recorded in $ACC_CONF yet.${RESET}"
         echo -e "  ${DIM}Example: wallet.grin.money  (testnet: testwallet.grin.money)${RESET}"
         echo ""
-        echo -ne "${BOLD}Domain for this deployment: ${RESET}"
+        echo -ne "${BOLD}Domain for this deployment (q = cancel): ${RESET}"
         read -r domain || true
-        domain="${domain// /}"
-        if [[ -z "$domain" ]]; then
+        # Lowercase, as a browser sends it: the gateway compares the Origin exactly.
+        domain="${domain// /}"; domain="${domain,,}"
+        if [[ -z "$domain" || "$domain" == "q" ]]; then
             warn "No domain given — nothing was built."
             pause; return 0
         fi
@@ -462,7 +468,9 @@ acc_rebuild() {
         # into canonical URLs, hreflang and the web manifest, so an unusable one
         # accepted here is discovered by acn_deploy_web AFTER a full build has
         # already shipped it.
-        if [[ ! "$domain" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$ ]]; then
+        # The dot is required on top of that test: a bare word cannot get a
+        # certificate, so it is a slip of the keyboard, not a domain.
+        if [[ ! "$domain" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$ || "$domain" != *.* ]]; then
             error "Not a usable domain name: $domain"
             warn "Nothing was built and nothing was recorded."
             pause; return 0
@@ -861,7 +869,7 @@ network_menu() {
         echo -e "  ${RED}0${RESET}) Back"
         echo ""
         echo -ne "${BOLD}Select [1-7 / 0]: ${RESET}"
-        local choice; read -r choice || true
+        local choice; read -r choice || choice=0   # EOF → Back, not an endless redraw
         case "$choice" in
             1) acc_install        || true ;;
             2) acc_rebuild        || true ;;
@@ -900,7 +908,7 @@ select_network() {
         echo -e "  ${RED}0${RESET}) Back"
         echo ""
         echo -ne "${BOLD}Select [1-2 / 0]: ${RESET}"
-        local choice; read -r choice || true
+        local choice; read -r choice || choice=0   # EOF → Back, not an endless redraw
         case "$choice" in
             1) acc_set_network testnet && network_menu || true ;;
             2) acc_set_network mainnet && network_menu || true ;;

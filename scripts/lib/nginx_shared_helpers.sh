@@ -240,7 +240,11 @@ nginx_install_with_certbot() {
         info "Installing:$pkgs"
         apt-get update && apt-get install -y $pkgs || { error "apt install failed"; return 1; }
     elif [[ -f /etc/redhat-release ]]; then
-        local pkgs="epel-release"
+        # EPEL first, in its own transaction: certbot lives there, and one yum
+        # call naming both fails whole because certbot is not known yet.
+        rpm -q epel-release >/dev/null 2>&1 || yum install -y epel-release \
+            || warn "Could not install epel-release — certbot may not be found."
+        local pkgs=""
         $need_nginx   && pkgs+=" nginx"
         $need_certbot && pkgs+=" certbot python3-certbot-nginx"
         info "Installing:$pkgs"

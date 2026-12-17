@@ -107,8 +107,13 @@ _acg_ensure_tor() {
             return 0
         fi
         if command -v apt-get &>/dev/null; then
+            # A fresh image can have empty package lists, where install finds nothing.
+            apt-get update || warn "apt-get update failed — trying the install anyway."
             apt-get install -y tor || { error "apt-get install tor failed."; return 1; }
         else
+            # tor is in EPEL, not in the RHEL/Rocky/Alma base repos.
+            rpm -q epel-release >/dev/null 2>&1 || yum install -y epel-release \
+                || warn "Could not install epel-release — tor may not be found."
             yum install -y tor || { error "yum install tor failed."; return 1; }
         fi
     fi
@@ -351,7 +356,11 @@ CONF
     # to the service" is a claim, and a chmod that failed while the install
     # printed nothing is that claim quietly becoming false.
     chown -R root:root "$app_dir" || { error "Could not chown $app_dir to root."; pause; return 0; }
-    chmod -R go-w "$app_dir"      || { error "Could not drop group/other write on $app_dir."; pause; return 0; }
+    chmod -R go-w,a+rX "$app_dir" || { error "Could not drop group/other write on $app_dir."; pause; return 0; }
+    # The service user must be able to walk down to both: under a 077 umask these
+    # two directories come out 700 root. Traverse only, nothing is made listable.
+    chmod a+x "$(dirname "$ACC_DIR")" "$ACC_DIR" \
+        || warn "Could not open $ACC_DIR for traversal — the service may not start."
     chown root:"$ACG_USER" "$conf_json" 2>/dev/null || true
     chmod 640 "$conf_json"        || { error "Could not chmod 640 $conf_json."; pause; return 0; }
 
@@ -445,6 +454,8 @@ Description=Accio gateway [$ACC_NET_LABEL] — Tor forwarder + inbound listen ra
 Documentation=file://$app_dir/README.md
 After=network.target tor.service
 Wants=tor.service
+# In [Unit]: systemd ignores this key in [Service]. 0 = never give up restarting.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -456,7 +467,6 @@ Environment="ACCIO_GATEWAY_CONF=$conf_json"
 ExecStart=$node_bin $app_dir/server.js
 Restart=always
 RestartSec=5
-StartLimitIntervalSec=0
 UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -504,7 +514,7 @@ acg_nginx_glue() {
     echo -e "\n${BOLD}${CYAN}── Accio gateway [$ACC_NET_LABEL] — nginx glue ──${RESET}\n"
 
     if ! command -v nginx &>/dev/null; then
-        error "nginx is not installed. Deploy the site first (packet S2)."
+        error "nginx is not installed. Run \"4) Nginx, SSL & onion\" first."
         pause; return 0
     fi
 
@@ -554,7 +564,7 @@ acg_nginx_glue() {
     vhost="$(_acg_find_vhost)"
     if [[ -z "$vhost" ]]; then
         warn "No Accio vhost found under /etc/nginx/sites-available."
-        echo -e "  ${DIM}Deploy the site first (packet S2); it will carry the include itself.${RESET}"
+        echo -e "  ${DIM}Run \"4) Nginx, SSL & onion\" first; it writes the include itself.${RESET}"
         pause; return 0
     fi
     if grep -qF "$(_acg_snippet_path)" "$vhost" 2>/dev/null; then
@@ -775,7 +785,10 @@ _acg_write_snippet() {
 # front of it at all. Nothing here is the only copy of a control — except
 # limit_req, which needs the real client IP that only nginx knows.
 
-location ~ ^/tor/(https?):/{1,2}(.+/.*)\$ {
+# ⚠ THE QUOTES AROUND THIS REGEX AND THE /wallet/ ONE ARE SYNTAX. nginx ends an
+#   unquoted word at "{" and opens a block there, so a bare {1,2} or {4,64} is
+#   "unknown directive" and the whole config, every site on the box, is refused.
+location ~ "^/tor/(https?):/{1,2}(.+/.*)\$" {
 $lr_tor
     # Matches the gateway's own max_body_bytes default. The gateway enforces its
     # own copy — this one only spares us carrying a body we would then refuse.
@@ -854,7 +867,7 @@ $lr_listen
     gzip_vary off;
 }
 
-location ~ ^/wallet/[a-zA-Z0-9]{4,64}/v2/foreign\$ {
+location ~ "^/wallet/[a-zA-Z0-9]{4,64}/v2/foreign\$" {
 $lr_wallet
 
     # ⚠ SET EXPLICITLY. Upstream's own /wallet/ location sets no
@@ -1030,8 +1043,8 @@ _acg_reload_nginx() {
 # of the address table, which no probe can express). All against 127.0.0.1,
 # none contacting Tor or leaving the box, so this runs in under a second and
 # can be repeated after any change.
-# The design's stated check — "a /tor/http://127.0.0.1:3413/... request is
-# refused" — is probe 3.
+# The design's stated check, that a /tor/ request to loopback is refused, is
+# probes 2 and 4; probe 3 is the .onion-only rule.
 #
 # What this does NOT prove is the end-to-end send; that needs a real payee and
 # is the browser half of S3's verification.
@@ -1070,15 +1083,19 @@ acg_selftest() {
 
     echo ""
     echo -e "  ${DIM}The SSRF guard — the reason this gateway is ours and not a module${RESET}"
+    # No port in these on purpose. Port 80 is allowed, so only a HOST rule can
+    # refuse them; with :3413 the port rule answers first and hides the host rules.
+    # The .invalid name never resolves: it is refused by the .onion-only rule, and
+    # with allow_clearnet_destinations on it answers 502, so this probe goes red.
     _acg_probe 403 "loopback destination refused" \
         -X POST -H 'Content-Type: application/json' --data '{}' \
-        "$base/tor/http://127.0.0.1:3413/v2/foreign"
-    _acg_probe 403 "loopback refused via the merged-slash form too" \
+        "$base/tor/http://127.0.0.1/v2/foreign"
+    _acg_probe 403 "clearnet destination refused, in the merged-slash form" \
         -X POST -H 'Content-Type: application/json' --data '{}' \
-        "$base/tor/http:/127.0.0.1:3413/v2/foreign"
+        "$base/tor/http:/accio-selftest.invalid/v2/foreign"
     _acg_probe 403 "'localhost' name refused" \
         -X POST -H 'Content-Type: application/json' --data '{}' \
-        "$base/tor/http://localhost:3413/v2/foreign"
+        "$base/tor/http://localhost/v2/foreign"
     _acg_probe 403 "malformed onion label refused" \
         -X POST -H 'Content-Type: application/json' --data '{}' \
         "$base/tor/http://evil.onion/v2/foreign"
@@ -1147,8 +1164,8 @@ acg_selftest() {
     echo ""
     if [[ "$fail" -eq 0 ]]; then
         success "$pass/$((pass + fail)) probes passed."
-        echo -e "  ${DIM}Still owed, and it needs a browser: send tGRIN from the wallet page${RESET}"
-        echo -e "  ${DIM}to a Fidelius onion address and confirm it arrives.${RESET}"
+        echo -e "  ${DIM}Still owed, and it needs a browser: send a small amount from the${RESET}"
+        echo -e "  ${DIM}wallet page to a grin-wallet onion address and confirm it arrives.${RESET}"
     else
         error "$fail of $((pass + fail)) probes failed — do not proceed to a real send."
         echo -e "  ${DIM}journalctl -u $ACC_SERVICE -n 40${RESET}"
@@ -1406,7 +1423,7 @@ acg_gateway_menu() {
         echo -e "  ${RED}0${RESET}) Back"
         echo ""
         echo -ne "${BOLD}Select [1-9 / 0]: ${RESET}"
-        local choice; read -r choice || true
+        local choice; read -r choice || choice=0   # EOF → Back, not an endless redraw
         case "$choice" in
             1) acg_install_gateway   || true ;;
             2) acg_nginx_glue        || true ;;

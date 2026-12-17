@@ -1648,9 +1648,14 @@ class SettingsSection extends Section {
 				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr isn\'t connected. Check the Nostr relays in the settings.')));
 			}
 
-			// Otherwise list the relays in use and each wallet's npub, which a sender pays
+			// Otherwise list the relays in use, the ones that don't deliver, and each wallet's npub, which a sender pays
 			else {
-				lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr relays in use: %1$y'), [status["relays"].join(", ")]));
+				if(status["relays"]["length"] !== 0) {
+					lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr relays in use: %1$y'), [status["relays"].join(", ")]));
+				}
+				if(status["silentRelays"]["length"] !== 0) {
+					lines.push(Language.createTranslatableContainer("<p>", Language.getDefaultTranslation('Nostr relays not delivering messages to every wallet now: %1$y'), [status["silentRelays"].join(", ")]));
+				}
 				for(var i = 0; i < status["wallets"]["length"]; ++i) {
 					var wallet = status["wallets"][i];
 					lines.push("<p>" + Language.createTranslatableContainer("<span>", (wallet["name"] === Wallet.NO_NAME) ? Language.getDefaultTranslation('Wallet %1$s') : "%1$y", [(wallet["name"] === Wallet.NO_NAME) ? wallet["walletKeyPath"].toFixed() : wallet["name"]]) + "<span class=\"npub\">" + Common.htmlEncode(wallet["npub"]) + "</span></p>");

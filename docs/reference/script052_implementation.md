@@ -1,7 +1,7 @@
 # Script 052 — Accio: implementation
 
 > **Covers code as of:** 2026-08-24 · **Last verified:** 2026-08-24, PARTIAL — the doc's own record of `bash -n` 5/5 and `node --check` 9/9 over the tree; no systematic doc-vs-code pass
-> **Product code last changed:** 2026-12-14 — two send-dialog fixes on the Nostr rail (P13b): a chosen response file consumes the pending send, so a reply that comes while the file is read is dropped (`nostr_rail.js`), and an error in the dialog's wait for the publish rejects the dialog (`api.js`, one `.catch(reject)` inserted in `getSlateResponse`'s file-send branch); no file added, 207 published (see *Nostr rail (Goblin)* → *Pending sends*). Before that, 2026-12-13 — the Nostr rail wired into the page (P13-2): Settings → *Nostr Settings* (off by default) and its status, the rail started at unlock and stopped first at lock (`wallets.js`), the send screen's npub / NIP-05 destination (`send_payment_section.js`), and the send dialog's Nostr branch, inserted into `Api.getSlateResponse`'s file-send branch only (`api.js`); `nostr_rail.js` gained `NostrRailControl`; `index.html`, `styles/settings_section.css`, `settings_section.js`, five catalogs and `privacy_policy.txt` (no file added, 207 published; see *Nostr rail (Goblin)*). Before that, 2026-12-12 — the core of the Nostr rail (P13-1), which nothing in the page starts yet: `scripts/nostr_protocol.js` and `scripts/nostr_rail.js`, with `nostr-tools` 2.26.1 vendored byte for byte and its licence (203 → 207 published); golden now sees WebSockets, holds an unlocked wallet to its own listener, and gains probe 11 with an outside value for the Nostr identity (see *Nostr rail (Goblin)*, *Invariants*). Earlier the same day — integrity and caching (P12b), shell only, no build byte changed: `/standalone.html` is verified like the site (the build records `current.html.sha256` and prints the page's hash for an off-box copy; `accio_verify_standalone` re-checks it on Status and after an install; audit A-12), the files reached at fixed URLs (`robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png`, every `*license.txt`) are `no-cache` instead of `immutable` in both vhosts (audit A-32), a failed pre-swap build step removes its manifest `.tmp`, and Verify canonicalises a relative site path (see *Build and roll back*, *Nginx, TLS and the onion service*). Earlier the same day — the UI pass (P12): the theme was rendered for the first time and fixed where it failed (a wallet's colour is a stripe handed over as `--wallet-color`, button ink on the focused and pressed fills, placeholders and timestamps on `--acc-hint`, a dark scrollbar via `color-scheme`, a label that showed through a hidden row), `index.html` gained the experimental badge (D19) and privacy-policy links in About and the cookie notice (audit A-33), the IE conditional comments left `index.html` and the error pages, and `web/052_accio/test/ui/` renders every screen at three widths and fails on low contrast (see *Theme — "Orbital Dawn"*, *Invariants*). Before that, 2026-12-11 — the 25th word has its own AES-GCM IV (audit A-24): wallet records carry `Encryption Version` and `BIP39 Salt Initialization Vector`, `Wallet.open` picks the word's IV by the version and refuses a malformed shape, and `Wallets.unlock` re-encrypts every older record before it sets the password, in one transaction (`src/scripts/wallet.js`, `wallets.js`; see *Invariants*, *Build and roll back*). Before that, 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
+> **Product code last changed:** 2026-12-16 — fixes from a rehearsal on a development PC (real page, real gateway, grin-wallet and a local chain; Goblin's own code; three browser engines): gateway statuses, interaction ids and re-sent answers (`listen_route.js`), nginx quoting, onion/domain sync and HTTPS recovery (`052_lib_*.sh`), the Nostr rail against strict and hostile relays, Firefox's storage prompt, the phone cookie notice, 76 translations (see *Build notes*). Before that, 2026-12-14 — two send-dialog fixes on the Nostr rail (P13b): a chosen response file consumes the pending send, so a reply that comes while the file is read is dropped (`nostr_rail.js`), and an error in the dialog's wait for the publish rejects the dialog (`api.js`, one `.catch(reject)` inserted in `getSlateResponse`'s file-send branch); no file added, 207 published (see *Nostr rail (Goblin)* → *Pending sends*). Before that, 2026-12-13 — the Nostr rail wired into the page (P13-2): Settings → *Nostr Settings* (off by default) and its status, the rail started at unlock and stopped first at lock (`wallets.js`), the send screen's npub / NIP-05 destination (`send_payment_section.js`), and the send dialog's Nostr branch, inserted into `Api.getSlateResponse`'s file-send branch only (`api.js`); `nostr_rail.js` gained `NostrRailControl`; `index.html`, `styles/settings_section.css`, `settings_section.js`, five catalogs and `privacy_policy.txt` (no file added, 207 published; see *Nostr rail (Goblin)*). Before that, 2026-12-12 — the core of the Nostr rail (P13-1), which nothing in the page starts yet: `scripts/nostr_protocol.js` and `scripts/nostr_rail.js`, with `nostr-tools` 2.26.1 vendored byte for byte and its licence (203 → 207 published); golden now sees WebSockets, holds an unlocked wallet to its own listener, and gains probe 11 with an outside value for the Nostr identity (see *Nostr rail (Goblin)*, *Invariants*). Earlier the same day — integrity and caching (P12b), shell only, no build byte changed: `/standalone.html` is verified like the site (the build records `current.html.sha256` and prints the page's hash for an off-box copy; `accio_verify_standalone` re-checks it on Status and after an install; audit A-12), the files reached at fixed URLs (`robots.txt`, `privacy_policy.txt`, `favicon.ico`, `apple-touch-icon.png`, every `*license.txt`) are `no-cache` instead of `immutable` in both vhosts (audit A-32), a failed pre-swap build step removes its manifest `.tmp`, and Verify canonicalises a relative site path (see *Build and roll back*, *Nginx, TLS and the onion service*). Earlier the same day — the UI pass (P12): the theme was rendered for the first time and fixed where it failed (a wallet's colour is a stripe handed over as `--wallet-color`, button ink on the focused and pressed fills, placeholders and timestamps on `--acc-hint`, a dark scrollbar via `color-scheme`, a label that showed through a hidden row), `index.html` gained the experimental badge (D19) and privacy-policy links in About and the cookie notice (audit A-33), the IE conditional comments left `index.html` and the error pages, and `web/052_accio/test/ui/` renders every screen at three widths and fails on low contrast (see *Theme — "Orbital Dawn"*, *Invariants*). Before that, 2026-12-11 — the 25th word has its own AES-GCM IV (audit A-24): wallet records carry `Encryption Version` and `BIP39 Salt Initialization Vector`, `Wallet.open` picks the word's IV by the version and refuses a malformed shape, and `Wallets.unlock` re-encrypts every older record before it sets the password, in one transaction (`src/scripts/wallet.js`, `wallets.js`; see *Invariants*, *Build and roll back*). Before that, 2026-12-10 — no inline code is left in a served page, so the CSP drops `'unsafe-inline'` from `script-src` and `style-src`: `index.html`'s three scripts and two stylesheets and the error pages' blocks are files under `scripts/` and `styles/` (13 new, 190 → 203 published), the 148 `onerror` / `onload` handlers are one capture-phase listener (`scripts/loading_check.js`) reading `data-loading-check`, the error pages' per-language text is a JSON data block, the two run-time `style=` attributes are a class and a CSSOM write, and golden now sees violations in the workers, the service worker and every error page (see *The CSP, answered against the source*, *Invariants*). Earlier the same day — the security review (P11): the served site is re-verified against its build on Status and after an install, with a hash for the operator to keep off the box (`accio_verify_deployed`, audit A-12), and the build installs its manifest only after the swap; the CSP drops `'unsafe-eval'` and golden serves the production headers and fails on any CSP violation; Permissions-Policy denies USB and Bluetooth, `Vary` is gone, the service worker script is `no-cache`; Smaz is deleted (3 files, 193 → 190) and so is the `__Host-Language` cookie; the build refuses `<!--` and `<script` in an inline script; the privacy policy names the node and payment-proof addresses (see *Invariants*, *Site build (Node)* and the audit). Earlier the same day — the bash side runs on Node only: `052_lib_build.sh` lost every PHP-era and bash-standalone function (1,572 → 734 lines), its post-condition now refuses the build-only inputs `src/site.json` lists, `052_lib_vendor.sh` and menu key 5 are gone (Standalone 5, Status 6, Uninstall 7), Node is installed on demand by `_acc_ensure_node` in `052_grin_accio.sh` (shared with the gateway installer), and a site rebuild also rebuilds a published standalone artefact (see *Build (site and standalone)*, *Build and roll back*, *First-run bootstrap*). Before that, 2026-12-09 — upstream's icon set left `src/`: the 32 PNGs nothing linked (`images/app_icons/app_icon-*.png`, `images/touch_icons/`, `images/tile_images/`) are deleted and `apple-touch-icon.png` is the Accio mark; the last three extension-only translation keys went, the delete warnings were re-translated (cs-CZ both, zh-CN "This wallet"), and three dead entries left the node failover lists (see *Four decisions* and *Deletion passes*). Before that, 2026-12-06 — strings and branding: the client-side brand map left `scripts/language.js` (every string is now final where it is written), the dead extension / mobile-app wording branches were folded to their site arm, prices became opt-in, the cookie banner and the privacy policy name the two cookies, the copyright line names this project and credits upstream, `favicon.ico` became the Accio mark, and the build refuses a string the `js` escape cannot carry (see *Overlay, branding and the MQS reduction* and *Site build (Node)*). Earlier the same day — the V2/V3 and compact "Slatepack" slate formats left `src/` wherever a Grin wallet cannot reach them, and `scripts/mqs.js` with them (see *Deletion passes*); the two V2 serializers the mining API's `build_coinbase` answer uses stay, now pinned by a golden probe. Before that, 2026-12-05 — the MWC wallet-type code paths left `src/` (every `case Consensus.MWC_WALLET_TYPE` arm, `MWC_WALLET_TYPE` itself, the MQS send path and the members only those read; see *Deletion passes*), after the Epic Cash paths the same day (every `case Consensus.EPIC_WALLET_TYPE` arm, the Epic-only constants and the unreachable `getWalletTypeUpstream()`). Before that, 2026-12-04 — Ledger / Trezor support left `src/` (11 files and every call site; see *Deletion passes*), then the arms it kept were re-indented (whitespace only), after the leaf deletions the same day: the 3D logo + Tetris, the MWC/Epic glyph fonts, the update check, the maintenance notice and the add-on/app store links (19 files). Before that, 2026-12-03 — `vendor/` + `patches/` moved into `web/052_accio/src/`; then PHP removed: the site and standalone builds are `web/052_accio/build/build.js` (Node), i18n is `src/i18n/*.json`, SRI hashes and `?N` versions are computed. `scripts/052_grin_accio.sh`, `scripts/lib/052_lib_build.sh`, `scripts/lib/052_lib_nginx.sh`. Sections below that describe the pin, the overlay or PHP are as-built history until the rebuild's docs fold rewrites them; *Current state*, *Invariants*, *Site build (Node)* and *Vendor, pin and integrity* are current.
 > Prose last edited 2026-12-14 (*Acceptance runs owed* and *Open items* aligned with mainnet-only acceptance; the first-build log counts re-measured, the onion-port step given mainnet ports). Before that, 2026-10-13 (the session log re-sectioned to the implementation template: as-built by subject · runbook · *Build notes — obstacles & lessons* · open items; the per-session verification lists, the review plan and its hunt lists dropped, raw text in git at `e8932ab`). A re-section, not a verification.
 
 **Product:** Accio, the public self-custodial browser wallet — our own wallet tree (`web/052_accio/src/`, derived from upstream mwcwallet.com, not tracked since 2026-12-03), a zero-dependency Node gateway and a nginx/Tor front. Design → [`script052_design.md`](script052_design.md); findings → [`script052_security_audit.md`](script052_security_audit.md); what differs from upstream → `web/052_accio/docs/changes-from-upstream.md`.
@@ -41,12 +41,12 @@ This file is the as-built record and the handoff to the acceptance session: if a
 | Upstream pin (wallet) | `adef11daadf04e4ec259d6febcc720da3daaa6c7` (v2.8.2, MIT) |
 | Upstream pin (build script) | `043c2ddc8105721a0b75ece3f614d44b66c79150` (MIT) — a spec, never run |
 | Manifest | `vendor/SHA256SUMS` retired with `vendor/` (2026-12-03). The hosted build publishes 207 files (`oracle/node_hosted.SHA256SUMS`; at 190 they were 25 rendered, 165 copied, 10 build-only excluded) (256 before the 2026-12-04 leaf deletions, 237 between them and the hardware-wallet deletion, 226 until `mqs.js` went on 2026-12-06, 225 until upstream's 32 icon PNGs went on 2026-12-09, 193 until Smaz went on 2026-12-10, 190 until the inline code became 13 files the same day, 203 until the Nostr rail's three scripts and one licence on 2026-12-12) |
-| Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **78 tests, 78 pass, 0 fail** under `node --test` (measured 2026-08-12). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
+| Gateway modules | **9**, still **zero npm dependencies**. Regression suite `gateway/test/` — 4 files, **88 tests, 88 pass, 0 fail** under `node --test` (measured 2026-12-16). Run it from `web/052_accio/gateway/`; **`node --test test/` fails on Windows** — use no argument, or `node --test "test/*.test.js"` |
 | Libraries | **3** — `052_lib_build.sh` (site + standalone), `052_lib_gateway.sh`, `052_lib_nginx.sh`. `052_lib_vendor.sh` was deleted 2026-12-10 with menu key 5 (uncalled since 2026-12-03) |
 | Gateway state | `/opt/grin/accio-<net>/gateway-state/` — the suffix ↔ session table. **Losing it changes every wallet's receiving address.** The only `ReadWritePaths` in the unit |
 
 **Verified 2026-08-24, on the tree as it stood then** (vendor/ and the PHP brand map no longer exist): `bash -n` 5/5 · `node --check` 9/9 ·
-`node --test` **78 pass / 0 fail** · `sha256sum -c vendor/SHA256SUMS` 274/274, zero mismatches ·
+`node --test` **88 pass / 0 fail** · `sha256sum -c vendor/SHA256SUMS` 274/274, zero mismatches ·
 `git status --short -- web/052_accio/vendor/` empty · the two brand phrase maps parsed out of
 `backend/language.php` and `scripts/language.js` and compared as ordered pairs — **12 entries
 each, identical, same order** · no `TODO`/`FIXME`/stub anywhere in the product · working tree
@@ -773,7 +773,7 @@ re-deriving them.
 | 3 | 16 suffixes/session, 100 000 global, 8 sockets/session, 512 global, 20 msg/s (burst 60) per socket |
 | 4 | Suffixes die **with their session** (90-day rolling ttl). No separate suffix ttl: one outliving its session could never be claimed again, and one expiring inside a live session would change a working address under a user who did nothing wrong. Orphaned `Create URL`s are reclaimed by evicting the oldest **unverified** suffix when the per-session cap bites — `Own URL` is the only signal the protocol gives that a client actually kept what we minted |
 | 5 | Offline payee → **503 immediately** with `Retry-After`, not parked. Upstream holds the request for `proxy_read_timeout 208w`; a wallet that is not open genuinely cannot receive, and saying so lets the sender retry. Connected-but-silent tab → cancel + **504** at 180 s |
-| 6 | Interaction ids: per-connection integers from 1. `Number.isSafeInteger` guarded, because `toFixed()` is called on them to build event namespaces |
+| 6 | Interaction ids: random integers below 2^47. Integers because `toFixed()` is called on them to build event namespaces; never reused, not even after a restart, because the tab re-sends an unacknowledged answer on its next socket under the old id (see *Ordering that is money-relevant*); random because a socket holding only a stolen cookie could guess a counter and cancel its owner's calls |
 | 7 | Inbound body cap **1 MB**, set explicitly in *both* nginx and the gateway (upstream sets none and silently inherits nginx's default) |
 | 8 | Server pings every **25 s**, pong deadline 20 s; config refuses a ping interval ≥ 55 s outright |
 | 9 | Unknown request name → `Error` response, never silence (silence costs the client a 120 s stall). A request with no numeric `Index` is dropped — there is nothing to correlate a reply to |
@@ -795,6 +795,21 @@ and sends `{"Status":"Succeeded"}` only once the bytes have actually flushed (`f
 this into "ack then respond" reintroduces the case where the tab records a payment the sender
 never received. A JSON-RPC-level rejection still travels as **HTTP 200** and must not be
 translated to a 4xx.
+
+**A re-sent answer gets the first one's outcome.** When its socket drops before the ack, the tab
+sends the same answer again on the new socket, for up to 120 s. The hub remembers the outcome of
+every answered interaction for 5 minutes (`outcomes`, at most 20,000): sender served → acked again,
+so the tab records the payment the sender will finalise; write failed, or the sender gave up before
+the answer came → `Error`, so the tab drops it at once; still being written → nothing yet. The
+outcome goes to every live socket of the session, because after quick reconnects the hub cannot tell
+which one the tab still reads; a tab ignores an id it is not waiting for. An id of another session is answered as unknown.
+
+**A re-send can arrive while the old socket still looks alive.** The call is then still open there. The
+hub fails it (payer 503) and refuses the re-send, so both sides agree that nothing was paid and the
+payer's retry works. It does not accept the answer from the new socket: the re-send comes before that
+socket's `Own URL`, and a cookie alone must never be able to answer a payment (A-1, A-18). The limit:
+outcomes are in memory, so a gateway killed in the moment between the payer's 200 and the ack leaves the
+tab without a record. The coins are not lost; the next chain sync finds them, without id or proof.
 
 ### The deploy side
 
@@ -1312,12 +1327,19 @@ real Goblin wallet: that is P14 (*Acceptance runs owed* → *Nostr rail (P14)*).
 **Identity** — see *Invariants*. One key per wallet and network, shown only as its npub.
 
 **Inbound**, `handleWrap`, synchronous from the seen check to the dispatch, every failure silent
-and counted: the wrap's shape and size; a wrap already seen this session; the recipient by its
-`p` tag; the unwrap budget, **120 unwraps a minute shared by every wallet**, a wrap over it left
-unmarked so the next catch-up reads it again; the wrap marked seen **before** anything can wait,
-so the same wrap from two relays runs once; the unwrap (seal signature, rumor author = seal
-signer, both the library's); the rumor's field types; kind 14; size; not our own; age; **30
-messages an hour per sender**; exactly one plain (mode 0) slatepack. A Standard1 goes to the
+and counted: the wrap's shape; a wrap already seen this session; size; the recipient by its
+`p` tag; a forged wrap opened before; the unwrap budget, **120 unwraps a minute for each relay**,
+shared by every wallet, so one relay's made-up wraps spend nothing of another's: a wrap over it is left
+unmarked so the next catch-up reads it again, or, if its wallet waits for a reply, queued (500 per relay
+at most) and opened one per 250 ms, so a flood cannot hide the reply; the
+wrap's own hash and signature, **before** its ID is marked seen, so a forged copy cannot suppress the
+real one; the wrap marked seen before anything can wait, so the same wrap from two relays runs once;
+the unwrap (seal signature, rumor author = seal signer, both the library's); the rumor's field
+types; kind 14; size; not our own; age, except for an S2 whose slate ID is that of an open send and
+whose sender is the key that send paid, so a wrong PC clock cannot lose a reply; **30 messages an
+hour per sender**; exactly one plain (mode 0) slatepack of at most 4,096 characters (a real one takes
+under 2,000; Base58 decoding is quadratic, and 28,000 characters stop the page for 2 s). The seen set holds 10,000 IDs; a wrap
+forgotten and sent again is stopped by the slate ID in the wallet or by the consumed send. A Standard1 goes to the
 wallet's listener as a foreign-API `receive_tx` and is **never awaited**: a send holds its
 wallet's lock until its reply comes, and the reply comes through this same pipeline (golden probe
 11's lock order fails if the dispatch is awaited). A Standard2 goes to the pending send with its
@@ -1341,8 +1363,16 @@ R13 found both gaps (R13-1, R13-2); P13b closed them (2026-12-14).
 `localhost` / `.local` / `.localhost`, no userinfo, at most three, written without a trailing
 slash as Goblin writes them. A payment goes to the union of ours and the recipient's kind-10050
 list (a 10-second query; a relay of theirs is a transient client that authenticates with the
-sending wallet's key only). NIP-42: an AUTH challenge is answered with one kind-22242 event per
-wallet, then the subscription and any event refused as `auth-required` are sent again. No pings:
+sending wallet's key only). One
+connection serves a relay until it sends a NIP-42 challenge; then each wallet gets its own, eight
+at most per relay, the last one shared, because a strfry relay gives a connection only the messages
+of the first key it authenticated. A challenge is answered once (three per socket at most: some
+relays send a new one for every request), and the subscription and any event refused as
+`auth-required` go out again only after the relay's OK. After a refused answer or a CLOSED the rail
+asks again after 5 s, doubling to 10 minutes; meanwhile that relay's OK to a payment **we send** does
+not count as accepted, since a relay that will not let us read would never bring the reply. ⚠ The rule
+must never cover our reply to a payment we receive: the payer reads that with another key and can then
+finalize, so any relay's OK counts there, or a payment that goes through would leave no record. No pings:
 a dropped socket reconnects with a backoff from 1 s to 60 s while the rail runs. The subscription
 looks back three days (NIP-59 dates a wrap up to two days early). Publishing the kind-10050 list is
 `publishRelayLists()`, which `start()` does not call: the caller publishes when the rail is
@@ -1355,7 +1385,8 @@ section's own text says what the relays see (the IP address, each wallet's npub,
 is online), that Tor Browser on the onion site hides the IP, and that while "Require Payment
 Proof" is on Nostr receives nothing from Goblin wallets (they attach no proof). Below the
 settings, a status shown only while Nostr is on: that warning again when the setting is on, the
-relays refused by the filter, "Nostr relays in use: …" or "Nostr isn't connected", and each
+general sentence when the filter refused a relay, "Nostr relays in use: …" (only those that deliver to every wallet now; the others are named on a
+line of their own) or "Nostr isn't connected", and each
 unlocked wallet's npub (selectable, never its key). Off: no socket, no npub anywhere.
 
 **`NostrRailControl`** (`nostr_rail.js`, so D79's two files stay two) owns the two settings and
@@ -1369,7 +1400,9 @@ path (`wallets.js`, the `REQUEST_RECEIVE_EVENT` handler). A lock between the wal
 reply and the responder sending it leaves no record: the responder refuses once the rail stopped,
 and the listener records a received payment only after `respond()` resolves (golden's step 5b).
 
-**Sending** — the destination grammar applies only while Nostr is on: an `npub1…`, or a
+**Sending** — the destination grammar applies only while Nostr is on: an `npub1…` or `nprofile1…`,
+either with `nostr:` in front (an nprofile's relay hints are ignored; any text holding an `nsec` is
+refused and not shown again), or a
 `name@domain` resolved by NIP-05 (15 s; the library returns `names[name]` unchecked, so only a
 64-character lower-case hex key counts, and `__proto__`, which finds `Object.prototype`, leads
 nowhere). A bare name, a bad npub or a bad name is refused
@@ -1391,7 +1424,8 @@ no socket, the NIP-44 vectors (and the spec's extended-length table, which the v
 predates), NIP-59's worked example and a forged seal. `build/test/nostr_protocol.test.js`: Goblin's
 own tests from `protocol.rs` on the same inputs, the PREAMBLE and caps byte for byte, the header
 read on golden's S1 and grin-wallet's S2, the destination grammar, the relay filter, the 10050
-pick. Golden probe 11 and `nostr_identity.js`, and golden's nostr phase, which drives the setting, the
+pick. `build/test/nostr_rail.test.js`: the rail against hostile and strict relays in memory (forged
+IDs, AUTH on every request, refusals, the caps, the queue, the age exception). Golden probe 11 and `nostr_identity.js`, and golden's nostr phase, which drives the setting, the
 rail, a relay change while on, a receive, a lock mid-receive, sends (a reply held across a stop, a
 reply after a chosen file), the send dialog's code and its own file pickers (the `showOpenFilePicker`
 one through a stand-in), NIP-05, NIP-42 and the
@@ -1719,7 +1753,7 @@ calls the same function, so whichever runs first installs it.
 
 ## Running the gateway tests
 
-`node --test` from `web/052_accio/gateway/` (bare, auto-discovery: 78 tests across four files; `node --test "test/*.test.js"` gives 77). `node --test test/` fails on Windows with `MODULE_NOT_FOUND`. The suites use no sockets, exit on their own and are not deployed. Quote the runner, never a remembered count.
+`node --test` from `web/052_accio/gateway/` (bare, auto-discovery, 88 tests across four files). `node --test test/` fails on Windows with `MODULE_NOT_FOUND`. The suites use no sockets, exit on their own and are not deployed. Quote the runner, never a remembered count.
 
 ---
 
@@ -1983,6 +2017,23 @@ each. Empty sessions are never persisted, creation is capped and evicts empties 
 owns an address), unclaimed sessions are swept after an hour, a full address table evicts the oldest
 *unverified* suffix loudly (`bdf1afa`).
 
+### Every inbound payment was refused: the status table held the wrong column
+**Symptom:** each answer from the tab became `502 "the payee wallet sent a malformed response"`; no
+receive over `/wallet/<suffix>` could work, and 78/78 tests passed. Nothing was lost: the tab was told
+to drop it and the payer got no response. **Cause:** the client sends HTTP numbers (200, 401, 403,
+404, 415); `CLIENT_STATUS_TO_HTTP` was keyed on its internal 0-4, copied from the wrong column of the
+protocol table, and the tests sent `Status: 0` from the same table. **Fix:** key on the wire numbers; a
+test now reads them out of the client's own `common.js` and `listener.js`. **Lesson:** a fake on our
+side of a seam repeats our own misreading; take the value from the other side's source, or run the
+other side. Found by the first run of the real page against the real gateway.
+
+### An ack for one payment could commit another
+**Symptom:** a payer told 503 was still recorded as "Payment Received". **Cause:** interaction ids
+restarted at 1 on every socket. After a drop the tab re-sent its unacknowledged answer; the hub did
+not know the id and said nothing; the next call to any wallet of that profile got the same id, and
+its ack committed the old payment. **Fix:** ids that are never reused, and an answer for every
+re-send (see *Ordering that is money-relevant*).
+
 ### A read error on the snapshot destroyed every receiving address
 **Cause:** invalid JSON and a wrong `version` moved the file aside; any other read error logged and
 started empty, so the next `flush()` renamed over live addresses — rename takes its permission from the
@@ -2034,6 +2085,43 @@ which reaches `uncaughtException`. Coerced with `String()` (`bdf1afa`).
 still answered 200 after ~4 s. No bug; recorded so `send_timeout_ms` (120 s) beside `inbound_timeout_ms`
 (180 s) is not re-opened.
 
+## Nostr rail
+
+### A rule for payments we send was applied to our replies
+**Symptom:** on a relay that refused our reading, the payer got our Standard2 and could finalize, and
+the wallet recorded nothing. **Cause:** "a relay that will not let us read does not count" sat in
+`publish()`, which both directions share. **Fix:** `startSend` alone asks for it (`waitsForReply`). Found by
+a second reviewer before any real use; every test was green, because none looked at what a received payment
+does with the relay's answer. `nostr_rail.test.js` does now, for an OK, a refusal and silence.
+
+## Wallet pages
+
+### Firefox kept the recovery words behind a permission prompt
+**Symptom:** in Firefox, Create and Recover stayed busy for ever; after a reload the wallet existed and
+its words had never been shown. **Cause:** the code waited for `navigator.storage.persist()` after saving
+the wallet, and Firefox settles that only when the user answers its prompt. Chromium never asks.
+**Fix:** ask, but do not wait: the answer changes nothing that follows. **Lesson:** run each browser as a
+person meets it, prompts included; a headless run that auto-answers them hides this.
+
+### The cookie notice covered the password form on phones
+It is opened over the bottom of the page and took 367 of 664 px. At 700 px and below it is now only the
+cookie sentence and the privacy link, 65 to 124 px. Measured in all six languages at 320x640, 360x640, 390x664
+and 601x700: both password fields and Create stay clear. Measure every language after a text change:
+the first version was clear in English and covered Create in Greek, German and Czech.
+
+### 76 strings had no translation, and nothing said so
+A missing key shows its English text, which is also the key, so the page looks merely untidy.
+Scam warnings and file errors were among them. `build/test/catalogs.test.js` now fails on any string in use that a
+translated catalog lacks, and on a translation whose placeholders differ.
+
+### A standalone page cannot link to its own files
+The build turned the privacy-policy link into a `data:` URL, and all three browser engines refuse to open
+one as a page. `build/lib/standalone.js` now points such `<a>` links at the hosted site, like the licence links.
+
+### A password change could end on the fatal-error page
+The wallets were saved in parallel in one transaction; when one save failed with others pending, the
+abort failed too. Nothing was half-written. They are saved one after another now, like the migration's.
+
 ## Nginx, TLS, onion and installer
 
 ### `add_header` in a child block drops the parent's set — five times
@@ -2084,6 +2172,25 @@ The `/listen` probe wanted 400; `server.js` answers 426 Upgrade Required, delibe
 that cries wolf teaches the operator to read past a red self-test, on the screen that gates the first
 real send. The probe now wants 426 (`bdf1afa`).
 
+### The rate limit dropped the wallet's own answers
+**Symptom:** 40 harmless calls a second to one address for 12 s, and every payer got 503 "too many
+requests in flight" for up to three minutes. **Cause:** the tab's answers spent the same message tokens
+as its requests (20/s); an answer over the limit was dropped in silence and its call stayed open until
+`inbound_timeout_ms`. **Fix:** the answer to a call that is open on that socket costs no token. A frame
+that is also a `Request` still does.
+
+### The self-test stayed green with the destination rule off
+Its loopback probes named port 3413, which the port rule refuses first, so they said nothing about the
+host rules. They now name no port, and one probe asks for a `.invalid` name: refused by the
+`.onion`-only rule, 502 (red) when `allow_clearnet_destinations` is on. Run both ways against the real
+gateway.
+
+### The gateway never learned its own onion
+**Symptom:** the onion page loaded and every `/listen` and `/tor/` from it was 403. **Cause:** the
+Origin allowlist comes from `domain` and `onion` in `gateway.json`, written only by *Install /
+update*; the onion is minted, and the domain can change, in the nginx menu later. **Fix:**
+`_acn_gateway_sync` writes them where they are recorded, and restarts a running gateway if one changed.
+
 ### Redeploying took HTTPS down, and the TLS vhost contradicted its own ACME reasoning
 The HTTP bootstrap carries no `/.well-known/acme-challenge/` location because every build replaces the
 site directory by atomic rename, yet the TLS vhost's port-80 block had one — removed; `certbot --nginx`
@@ -2098,6 +2205,13 @@ harmless only because it named nothing real. `http2 on;` is unknown below nginx 
 `filename=\"…\"` collapsed to three nginx arguments; the quotes were dropped. All three would have failed
 `nginx -t` — and on this box that means every other vhost goes with it. Found by rendering offline and
 reading the output (`bdf1afa`).
+
+### An unquoted `{` in a regex location
+**Symptom:** `unknown directive "1,2}(.+/.*)$"`: nginx refused the gateway snippet on every install
+path, and the recovery then took the new HTTPS site down. **Cause:** nginx ends an unquoted word at
+`{` and opens a block there, so `{1,2}` and `{4,64}` need the whole regex in double quotes. Earlier
+offline checks used a simulator with the regexes typed into it and never read the rendered file.
+**Fix:** quoted. **Lesson:** parse what the script writes. No real `nginx -t` has read it yet.
 
 ### `try_files` and `gzip` in the gateway locations
 `try_files` at server level is inherited by locations that define none and runs before the content phase,
@@ -2137,6 +2251,12 @@ failure the bootstrap goes back and `ACCIO_HTTPS` goes off) and `_acn_apply_onio
 reload with the listener check; on failure the onion vhost is removed — nothing else includes it), used
 by every caller; every `cat >`, `ln -sf` and `mkdir` returns 1 with an error (`a450044`). **Lesson:**
 the rollback was right in one caller and copied into none.
+
+The bootstrap only redirects to `https://`, so falling back to it takes a working site down. It is the
+last resort now: `_acn_apply_ssl_vhost` first puts back the TLS vhost it replaced, if that was for the
+same domain and still loads, and `ACCIO_HTTPS` goes off only when the bootstrap is what remains.
+`nginx -t` reads every file on the box, so a failure is not proof against our file: when the config
+also fails without our vhost, or only the reload fails, the working vhost stays.
 
 ### "Remove the web front" kept the onion in the config
 **Symptom:** remove, then redeploy: the new TLS vhost carried `Onion-Location` for an onion whose torrc
@@ -2263,7 +2383,7 @@ correct code because it checked that the text was absent, not that no second hea
 A review of the doc's own numbers (`17 files / 567 kB`, `25` markers, `96` assertions, "10 fixed, 6 open")
 found four stale and then invalidated two of its own by adding markers and comments in the same session.
 **Lesson:** measure with a command, say where to run it — and `node --test test/` fails on Windows with
-`MODULE_NOT_FOUND`; use bare `node --test` (78, auto-discovery) from `web/052_accio/gateway/`, or
+`MODULE_NOT_FOUND`; use bare `node --test` (auto-discovery) from `web/052_accio/gateway/`, or
 `node --test "test/*.test.js"` (77).
 
 ---
@@ -2624,7 +2744,7 @@ concurrent download during a rebuild to prove it. As ever: **nothing here has ru
    all pass on the box (16 since the `/listen` rail; see the next list).
 2. `→ 2) nginx glue`, then confirm `nginx -t` and that `/tor/` reaches the gateway.
 3. The real thing: from the browser wallet, **send a small amount of GRIN to the onion address of
-   a grin-wallet you control (Fidelius, or a CLI wallet's listener) and have it arrive.** Then re-confirm that `curl` of `/tor/http://127.0.0.1:3413/v2/foreign` is
+   a grin-wallet you control (Fidelius, or a CLI wallet's listener) and have it arrive.** Then re-confirm that `curl` of `/tor/http://127.0.0.1/v2/foreign` is
    refused.
 4. Confirm the box is running stock nginx: no `load_module`, no `.so` referenced in any conf,
    no `php-fpm` process.
@@ -2634,8 +2754,9 @@ concurrent download during a rebuild to prove it. As ever: **nothing here has ru
 1. `→ 3) Self-test` now runs **16** probes; all must pass, including the durability check.
 2. `→ 2) nginx glue` on a box that already has the `/tor/`-era zone file — confirm the regeneration path
    runs and `nginx -t` is clean **before** any reload.
-3. The real thing: **have Fidelius pay a browser wallet's `/wallet/<suffix>` address and watch
-   it arrive**, then confirm the receiving address is unchanged after `systemctl restart`.
+3. The real thing: **pay a browser wallet's `/wallet/<suffix>` address from a second Accio
+   wallet and watch it arrive**. No grin-wallet can do it: 5.5.0 refuses an `https://` address and
+   5.4.1 (Fidelius) only tries Tor. Then confirm the receiving address is unchanged after `systemctl restart`.
 4. Confirm stock nginx (no `load_module`, no `.so` in any conf) and no `php-fpm`.
 
 **Entry script and uninstall:**
@@ -2667,8 +2788,11 @@ Everything the install review touched is still un-run. Two acceptance steps it a
 
 - **Blocking, and upgraded from a curiosity by C1:** watch a real client send `Own URL` for every
   held suffix on reconnect. With the fallback gone, a client that does not claim cannot receive at
-  all. `inbound_unclaimed` in `/health` is the instrument — it should be near zero in steady state
-  and non-zero only around reconnects.
+  all. The instrument is a harmless call to each address, before and after a reload and a gateway
+  restart: `curl -X POST -H 'Content-Type: application/json' --data
+  '{"jsonrpc":"2.0","id":1,"method":"check_version","params":[]}'
+  https://<domain>/wallet/<suffix>/v2/foreign` must answer 200. `inbound_unclaimed` alone proves
+  nothing: it moves only when a call arrives.
 - Confirm a receive still works with the body cap at 128 KiB. Nothing we ship composes a slate
   anywhere near it, but the first real receive is what would find out.
 

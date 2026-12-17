@@ -209,6 +209,36 @@ test("the destination grammar: npub, name@domain, and what keeps its meaning", (
     }
 });
 
+test("the destination grammar: what Goblin copies (nprofile) and shows as a QR code (nostr:), and no other Nostr entity", () => {
+    const { P, NostrTools } = load();
+    const { decode, npubEncode, nprofileEncode, noteEncode, neventEncode, naddrEncode, nsecEncode } = NostrTools.nip19;
+    const key = "82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2";
+    const dest = (t) => plain(P.parseDestination(t, decode));
+    const pays = { type: "npub", publicKey: key };
+    const refused = { type: "refused", reason: "name" };
+    const npub = npubEncode(key);
+    const nprofile = nprofileEncode({ pubkey: key, relays: ["wss://relay.floonet.dev", "wss://evil.example"] });
+    for (const t of [nprofile, "nostr:" + nprofile, "nostr:" + npub, "NOSTR:" + npub, ("nostr:" + nprofile).toUpperCase(), ("nostr:" + npub).toUpperCase(), "  nostr:" + nprofile + " \n", nprofileEncode({ pubkey: key })]) {
+        // The key alone: the relays an nprofile names are not returned
+        assert.deepEqual(dest(t), pays, t);
+    }
+    assert.deepEqual(dest("nostr:" + npub.slice(0, -1) + (npub.endsWith("q") ? "p" : "q")), { type: "refused", reason: "npub" }, "bad checksum after nostr:");
+    for (const t of [nprofile.slice(0, -1) + (nprofile.endsWith("q") ? "p" : "q"), nprofile.slice(0, 20) + nprofile.slice(20).toUpperCase(), "nprofile1", "nostr:", "nostr:alice", "nostr:alice@goblin.st", "nostr:https://x.y", "nostr:nostr:" + npub,
+        noteEncode(key), "nostr:" + noteEncode(key), neventEncode({ id: key }), naddrEncode({ identifier: "x", pubkey: key, kind: 30023 })]) {
+        assert.deepEqual(dest(t), refused, t);
+    }
+    // A secret key is refused wherever it stands, before anything could send it to a name's server or show it
+    const nsec = nsecEncode(hex("01".repeat(32)));
+    for (const t of [nsec, nsec.toUpperCase(), "nostr:" + nsec, nsec + "@goblin.st", "https://njump.me/" + nsec, "nsec1 " + nsec.slice(5), nsec.slice(0, 5) + "\u200b" + nsec.slice(5), nsec.slice(0, 20) + "\n" + nsec.slice(20), "ncryptsec1" + "q".repeat(60)]) {
+        const got = dest(t);
+        assert.deepEqual(got, refused, t.slice(0, 12));
+        assert.ok(!JSON.stringify(got).toLowerCase().includes("sec1"), "a secret key in the answer");
+    }
+    // A name that only looks like one keeps its meaning
+    assert.equal(dest("nprofile1@goblin.st").type, "nip05");
+    assert.equal(dest("nsec@goblin.st").type, "nip05");
+});
+
 test("a NIP-05 answer: only a 64-character lower-case hex key resolves", () => {
     const { P, inRealm } = load();
     const key = "ab".repeat(32);

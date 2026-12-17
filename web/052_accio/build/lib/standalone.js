@@ -90,8 +90,11 @@ function stripHead(index) {
 }
 
 // ── B ─────────────────────────────────────────────────────────────────────
-function inlineImages(root, index, w) {
+function inlineImages(root, index, w, origin) {
     let text = read(index), n = 0;
+    // A link the visitor opens (the privacy policy) goes to the hosted site, as the
+    // licence links do: browsers refuse to open a data: URL as a page.
+    text = text.replace(/(<a [^>\n]*href=")\.(\/[^"\n]+")/g, (m, before, rest) => before + origin + rest);
     const refs = uniqSorted(allMatches(text, /(src|href)="\.\/[^"\n]+"/g).map((m) => m.replace(/^(src|href)="/, "").slice(0, -1)));
     for (const ref of refs) {
         const file = path.join(root, ref.slice(2));
@@ -319,12 +322,13 @@ function inlinePage(root, index) {
 }
 
 // Folds the rendered tree at `root` into its index.html, in place. Returns the
-// artefact's bytes. `log(msg)` receives warnings and progress lines.
-function fold(root, log) {
+// artefact's bytes. `origin` is the hosted site's, for links that leave the page.
+// `log(msg)` receives warnings and progress lines.
+function fold(root, origin, log) {
     const index = path.join(root, "index.html");
     const w = makeWarner(log);
     stripHead(index);
-    log("inlined " + inlineImages(root, index, w) + " image reference(s) into index.html");
+    log("inlined " + inlineImages(root, index, w, origin) + " image reference(s) into index.html");
     log("inlined " + inlineJsResources(root, w) + " script resource(s) (WASM, the startup logo)");
     log("inlined " + inlineCss(root, w) + " font/image reference(s) into stylesheets");
     log("inlined " + inlineWorkerImports(root, w) + " importScripts() dependency/ies into the workers");

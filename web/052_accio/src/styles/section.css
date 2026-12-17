@@ -333,7 +333,7 @@ main > div.unlocked > div > div > div.sections > div > div > div > div.disabled 
 main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button > span {
 	min-height: auto;
 	position: absolute;
-	left: 56%;
+	left: -1%;
 	width: 44%;
 	height: 110%;
 	background: white;
@@ -352,7 +352,7 @@ main > div.unlocked > div > div > div.sections > div > div > div > div > div.val
 }
 
 main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button.enabled > span {
-	left: -1%;
+	left: 56%;
 }
 
 main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button:focus > span::after, main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button.clicked > span::after {
@@ -372,8 +372,11 @@ main > div.unlocked > div > div > div.sections > div > div > div > div > div.val
 	}
 	
 	main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button > span {
-		left: 57%;
 		width: 43%;
+	}
+	
+	main > div.unlocked > div > div > div.sections > div > div > div > div > div.value > button.enabled > span {
+		left: 57%;
 	}
 }
 

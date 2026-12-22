@@ -27,12 +27,22 @@
     return m < 120 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
   }
 
+  // Event lists show only this many rows so the cards stay short. The publisher writes
+  // them newest first, so these are the latest; the windows table counts every event.
+  const LIST_MAX = 10;
+
   // One line per event: "date · duration · extra". Empty list shows the fallback.
   function lines(id, rows, none) {
-    const kids = rows.filter(isObj).slice(0, 50).map(r =>
+    const all = rows.filter(isObj);
+    const kids = all.slice(0, LIST_MAX).map(r =>
       el('div', [day(r.date), dur(r.duration_min),
         r.kind ? String(r.kind).slice(0, 80) : '',
         r.error ? String(r.error).slice(0, 80) : ''].filter(Boolean).join(' · ')));
+    if (all.length > LIST_MAX) {
+      const more = el('div', '+ ' + (all.length - LIST_MAX) + ' older, counted in the table above');
+      more.className = 'tx-card-sub';
+      kids.push(more);
+    }
     put(id, ...(kids.length ? kids : [el('div', none)]));
   }
 
@@ -55,7 +65,7 @@
     const d = isObj(c.d30) ? c.d30 : {};
     const kids = [el('div', 'Last 30 d: ' + (num(d.count) ?? 0) + ' · median ' + secs(d.median_s) +
       ' · max ' + secs(d.max_s))];
-    (Array.isArray(c.last) ? c.last : []).filter(isObj).slice(0, 10)
+    (Array.isArray(c.last) ? c.last : []).filter(isObj).slice(0, LIST_MAX)
       .forEach(x => kids.push(el('div', day(x.date) + ' · ' + secs(x.duration_s))));
     put('av-compactions', ...kids);
   }
